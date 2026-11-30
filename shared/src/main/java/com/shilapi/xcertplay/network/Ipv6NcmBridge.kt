@@ -3,6 +3,7 @@ package com.shilapi.xcertplay.network
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.util.Log
+import com.shilapi.xcertplay.orchestration.ConnectionDiagnosticLines
 import com.shilapi.xcertplay.transport.EthernetIpv6Codec
 import com.shilapi.xcertplay.transport.NcmUsbBridge
 import com.shilapi.xcertplay.transport.UsbNeighborDiscovery
@@ -56,6 +57,10 @@ internal class Ipv6NcmBridge(
     private val hostAddress: ByteArray,
     /** Runs first on each pump thread; a failure leaves that thread at its default priority. */
     private val raisePumpPriority: () -> Unit = ::raiseToAudioPriority,
+    /** The scheduling priority the calling thread really has, read after the raise for the report. */
+    private val pumpPriority: () -> Int = ::currentThreadPriority,
+    /** Takes one report line per pump thread when it starts; it must not block. */
+    private val onDiagnostic: (String) -> Unit = {},
     private val onError: (Throwable) -> Unit,
 ) : Closeable {
     constructor(
@@ -64,7 +69,10 @@ internal class Ipv6NcmBridge(
         hostMac: ByteArray,
         hostAddress: ByteArray,
         onError: (Throwable) -> Unit,
-    ) : this(UsbIpv6NcmTransport(ncm), DescriptorIpv6Tun(tun), hostMac, hostAddress, onError = onError)
+    ) : this(
+        UsbIpv6NcmTransport(ncm), DescriptorIpv6Tun(tun), hostMac, hostAddress,
+        onDiagnostic = ncm::diagnostic, onError = onError,
+    )
 
     init {
         require(hostMac.size == EthernetIpv6Codec.MAC_BYTES) { "hostMac must be 6 bytes" }
@@ -111,7 +119,7 @@ internal class Ipv6NcmBridge(
     }
 
     private fun runNcmToTun() {
-        runCatching(raisePumpPriority)
+        raiseAndReportPriority("in")
         val output = tun.output()
         try {
             while (running.get()) {
@@ -158,7 +166,7 @@ internal class Ipv6NcmBridge(
     }
 
     private fun runTunToNcm() {
-        runCatching(raisePumpPriority)
+        raiseAndReportPriority("out")
         val input = tun.input()
         val buffer = ByteArray(TUN_READ_BYTES)
         try {
@@ -206,6 +214,19 @@ internal class Ipv6NcmBridge(
             if (running.get()) onError(error)
         } catch (error: RuntimeException) {
             if (running.get()) onError(error)
+        }
+    }
+
+    /**
+     * A refused raise leaves no other trace, and a report then reads "priority did not help" for a change that
+     * never applied (#1177). Nothing here may throw into the pump.
+     */
+    private fun raiseAndReportPriority(pump: String) {
+        val refused = runCatching(raisePumpPriority).exceptionOrNull()
+        runCatching {
+            val nice = runCatching(pumpPriority).getOrNull()
+            val refusedBy = refused?.javaClass?.simpleName?.ifEmpty { "Throwable" }
+            onDiagnostic(ConnectionDiagnosticLines.ncmPumpPriority(pump, nice, refusedBy))
         }
     }
 
@@ -259,3 +280,5 @@ internal class Ipv6NcmBridge(
  * neither holds a core at this priority.
  */
 private fun raiseToAudioPriority() = Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+
+private fun currentThreadPriority(): Int = Process.getThreadPriority(Process.myTid())
