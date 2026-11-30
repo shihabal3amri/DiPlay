@@ -48,6 +48,8 @@ class NcmUsbBridgeLinkStatsTest {
                 "NCM bulk-out ready after 1 dropped frames",
                 "NCM link stats outFrames=2 outBytes=${2 * frame.size} outDropped=1 outWriteMaxMs=2000 " +
                     "outWriteTotalMs=2005 inReads=1 inBytes=${block.size} inFrames=1 inGapMaxMs=0 windowMs=5005",
+                // The session's own totals, written when the bridge closes.
+                NcmUsbBridge.resyncTotals(resyncs = 0, skippedBytes = 0, inBytes = block.size.toLong()),
             ),
             diagnostics,
         )
@@ -56,7 +58,10 @@ class NcmUsbBridgeLinkStatsTest {
     @Test fun aSessionShorterThanOneWindowAddsNoLine() {
         NcmLinkStatsReplay.writes.addAll(listOf(1L to true, 1L to true))
         val diagnostics = withBridge { ncm -> repeat(2) { assertTrue(ncm.send(frame, 2_000)) } }
-        assertEquals(listOf("NCM bulk-out ready after 0 dropped frames"), diagnostics)
+        assertEquals(
+            listOf("NCM bulk-out ready after 0 dropped frames", NcmUsbBridge.resyncTotals(0, 0, 0)),
+            diagnostics,
+        )
     }
 
     private fun withBridge(block: (NcmUsbBridge) -> Unit): List<String> {
