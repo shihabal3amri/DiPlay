@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.TextView
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.network.WifiP2pChannels
 import com.shilapi.xcertplay.orchestration.CarPlayRuntimeConfig
@@ -204,6 +205,20 @@ class WifiDirectChannelSettingsTest {
                     WifiChannelScanner.warnsOfBandChange(current, supported, enabled))
             }
         }
+    }
+
+    @Test fun theScanResultLineTakesNoRoomBeforeTheFirstScan() {
+        fun resultLabel() = scanField("wifiChannelScanResultLabel").get(activity) as TextView
+        controls()
+        val first = resultLabel()
+        assertEquals(View.GONE, first.visibility)
+        // Robolectric grants no location permission, so the scan answers at once without a radio.
+        DiPlayActivity::class.java.getDeclaredMethod("startWifiChannelScan").apply { isAccessible = true }.invoke(activity)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.VISIBLE, first.visibility)
+        controls()
+        assertEquals(View.VISIBLE, resultLabel().visibility)
+        assertEquals(activity.getString(R.string.settings_wifi_channel_scan_needs_location), resultLabel().text.toString())
     }
 
     private fun scanField(name: String) = DiPlayActivity::class.java.getDeclaredField(name).apply { isAccessible = true }

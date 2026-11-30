@@ -3840,7 +3840,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         wifiChannelScanResultLabel = label(
             wifiChannelScanSummary ?: "",
             15, MUTED,
-        ).apply { setPadding(0, dp(10), 0, 0) }
+        ).apply {
+            setPadding(0, dp(10), 0, 0)
+            // No blank line under the description before the first scan.
+            visibility = if (wifiChannelScanSummary == null) View.GONE else View.VISIBLE
+        }
         card.addView(wifiChannelScanResultLabel)
         // A scan takes the single radio off the CarPlay channel, so it stays off while a session runs.
         wifiChannelScanButton = button(
@@ -3882,7 +3886,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (CarPlayBackgroundSession.hasSession()) return
         wifiChannelScanInProgress = true
         wifiChannelScanButton?.apply { isEnabled = false; text = getString(R.string.settings_wifi_channel_scan_scanning) }
-        wifiChannelScanResultLabel?.text = getString(R.string.settings_wifi_channel_scan_scanning)
+        wifiChannelScanResultLabel?.apply {
+            text = getString(R.string.settings_wifi_channel_scan_scanning)
+            visibility = View.VISIBLE
+        }
         WifiChannelScanner(this).scanOnce { outcome ->
             if (isFinishing || isDestroyed) return@scanOnce
             wifiChannelScanInProgress = false
