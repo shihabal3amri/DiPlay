@@ -74,9 +74,10 @@ internal object TcpLiveness {
 
     /**
      * The same tuning on Android 7. The setter is not in the SDK before API 26, so [findAndroid7Setter] looks it
-     * up by name. When any step fails, the socket keeps SO_KEEPALIVE with the kernel's default timing (about two
-     * hours), which is all Android 7 had before this path existed. The report line then starts with the text
-     * those units always logged ("unavailable: API 25") and adds the failure and the step it happened at.
+     * up by name. When the descriptor, the lookup or the first option fails, the socket keeps SO_KEEPALIVE with
+     * the kernel's default timing (about two hours), which is all Android 7 had before this path existed. Options
+     * set before a later one fails stay set. The report line then starts with the text those units always logged
+     * ("unavailable: API 25") and adds the failure and the step it happened at.
      */
     private fun tuneAndroid7(socket: Socket, findAndroid7Setter: () -> IntSocketOption): String {
         var step = "descriptor"
