@@ -1951,8 +1951,12 @@ private class AudioRenderer(
     /** Set once, when [trackStall] asks for a new track; writes stop until the worker has built it. */
     @Volatile private var rebuildPending = false
     private var awaitingRebuiltTrack = false
-    /** Music only, set with the track; see [MediaFocusRestart]. */
-    @Volatile private var focusRestart: MediaFocusRestart? = null
+    /**
+     * Music only; see [MediaFocusRestart]. It exists before the track, so a gain between "Audio: starting" and the
+     * track is kept. The channel is the one createTrack() maps: both depend only on what this renderer was built with.
+     */
+    private val focusRestart =
+        if (!speakerphoneCall && mappedSelection().channel == AudioChannel.MEDIA) MediaFocusRestart() else null
     /** Reads Android's music volume for the report; a property like [callBufferMillis]. */
     var readMusicVolume: () -> MusicVolume? = { null }
     private var musicVolume: MusicVolume? = null
@@ -2214,7 +2218,6 @@ private class AudioRenderer(
         val capacityBytes = built.bufferSizeInFrames * frameBytes
         startThresholdBytes = MediaAudioBuffer.startBytesFor(plan.startBytes, capacityBytes, PREBUFFER_WRITE_CHUNK_BYTES)
         if (streamChannel() == AudioChannel.MEDIA && trackStall == null) trackStall = MediaTrackStall()
-        if (streamChannel() == AudioChannel.MEDIA && focusRestart == null) focusRestart = MediaFocusRestart()
         // Only music plays long enough for the clocks to drift apart; calls keep their echo reference exact.
         clockTrim = if (streamChannel() == AudioChannel.MEDIA) MediaClockTrim(format.sampleRate, (startThresholdBytes / frameBytes).toLong(),
             measuresTarget = true) else null
@@ -2751,20 +2754,22 @@ private class AudioRenderer(
     }
 
     /**
-     * Worker: once DiPlay has music focus back, starts a track again whose start the car refused while another app
-     * held focus. Only play() again: the track keeps what it holds, and [trackStall] keeps its evidence and rebuild.
+     * Worker: once DiPlay has music focus back, starts a track again whose start the car refused, and again a little
+     * later while the car still refuses it. Only play() again: the track keeps what it holds, and [trackStall] keeps
+     * its evidence and rebuild.
      */
     private fun restartRefusedStart() {
         val restart = focusRestart ?: return
         val track = track ?: return
         if (!running || rebuildPending) return
-        val due = restart.due {
+        val due = restart.due(nanoTime()) {
             (playbackStarted && track.playState == AudioTrack.PLAYSTATE_PLAYING) to track.playbackHeadPosition
         } ?: return
         diagnosticStage = "track-restart"
         underrunsAtPlaybackStart = track.underrunCount
         clockTrim?.measureAgain()
-        runCatching { track.play() }
+        // A track that cannot be told to play was not started again, so the report does not say it was.
+        if (runCatching { track.play() }.isFailure) return
         restart.played()
         val line = MediaAudioLines.startNotAccepted(due.zeroWrites, due.number)
         Log.w(TAG, line)

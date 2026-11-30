@@ -95,17 +95,19 @@ internal class MediaTrackStall {
 }
 
 /**
- * Starts a music track again whose start the car did not accept because another app held media focus (#1229).
+ * Starts a music track again whose start the car did not accept (#1229).
  *
  * On a DiLink 3.0 (Android 9) a music track started while the car's Bluetooth music or its telephony (Siri over
  * Bluetooth) held focus was never activated: AudioFlinger logged no `AT::add` for it, while Java said PLAYING, the
  * head stayed at 0 and every write returned 0. Java's play() runs the native start again, and a start that was
  * refused leaves the native track inactive, so the same track can be started again once DiPlay has focus back.
  *
- * Each focus gain allows one new start, for a track that plays with its head at 0 and has refused a write since it
- * was last started. A gain waits for that write, because the buffer may still be filling. A later focus change
- * replaces the gain, and a head that leaves 0 uses it up. A stream is started again at most [MAX_RESTARTS] times;
- * the rebuild in [MediaTrackStall] keeps its own budget.
+ * A focus gain allows new starts for a track that plays with its head at 0 and has refused a write since it was
+ * last started. The gain may arrive before the track exists or while its buffer still fills; it waits for that
+ * write. The car may still be leaving its phone state when the gain arrives, so a start that is refused again is
+ * tried again [RETRY_AFTER_NS] after the first one for that gain. Two starts are never closer than [MIN_GAP_NS]. A
+ * later loss cancels the gain, and a head that leaves 0 uses it up. A stream is started again at most
+ * [MAX_RESTARTS] times, however many gains arrive; the rebuild in [MediaTrackStall] keeps its own budget.
  */
 internal class MediaFocusRestart {
     data class Restart(val zeroWrites: Int, val number: Int)
@@ -118,6 +120,12 @@ internal class MediaFocusRestart {
     private var armed = false
     private var refusedWrites = 0
     private var restarts = 0
+    private var startsOnGain = 0
+    private var firstStartOnGainNs = 0L
+    private var lastStartNs = 0L
+
+    /** How many focus changes arrived. */
+    val focusChanges: Long get() = focus shr 1
 
     /** Any thread: DiPlay's media audio focus changed. */
     @Synchronized
@@ -140,11 +148,14 @@ internal class MediaFocusRestart {
      * Worker: whether to start the track again now. [track] returns whether it plays and its head; it is read only
      * while a gain waits.
      */
-    fun due(track: () -> Pair<Boolean, Int>): Restart? {
+    fun due(nowNs: Long, track: () -> Pair<Boolean, Int>): Restart? {
         val current = focus
         if (current != seenFocus) {
             seenFocus = current
-            armed = current and 1L == 1L && restarts < MAX_RESTARTS
+            val gained = current and 1L == 1L && restarts < MAX_RESTARTS
+            // A gain on top of one that still waits is the same focus: its schedule goes on.
+            if (!gained || !armed) startsOnGain = 0
+            armed = gained
         }
         if (!armed) return null
         val (playing, head) = track()
@@ -153,15 +164,27 @@ internal class MediaFocusRestart {
             armed = false
             return null
         }
-        if (!playing || refusedWrites == 0) return null
-        armed = false
+        if (!playing || refusedWrites == 0 || !waited(nowNs)) return null
+        if (startsOnGain++ == 0) firstStartOnGainNs = nowNs
+        lastStartNs = nowNs
         val zeroWrites = refusedWrites
         refusedWrites = 0
-        return Restart(zeroWrites, ++restarts)
+        if (++restarts >= MAX_RESTARTS) armed = false
+        return Restart(zeroWrites, restarts)
+    }
+
+    /** Whether the next start has waited long enough after the earlier ones. */
+    private fun waited(nowNs: Long): Boolean {
+        if (restarts == 0) return true
+        if (nowNs - lastStartNs < MIN_GAP_NS) return false
+        return startsOnGain == 0 || nowNs - firstStartOnGainNs >= RETRY_AFTER_NS[minOf(startsOnGain, RETRY_AFTER_NS.size) - 1]
     }
 
     companion object {
         const val MAX_RESTARTS = 3
+        const val MIN_GAP_NS = 250_000_000L
+        /** When a start that was refused again is tried again, counted from the first start for the same gain. */
+        val RETRY_AFTER_NS = longArrayOf(250_000_000L, 1_000_000_000L)
     }
 }
 
@@ -185,8 +208,9 @@ object MediaAudioLines {
 
     fun consumingAgain(headFrames: Long) = "Audio: car consumes CarPlay audio after the rebuild head=$headFrames"
 
-    fun startNotAccepted(zeroWrites: Int, restart: Int) = "Audio: media track start not accepted; focus held elsewhere; " +
-        "starting it again on focus gain (head=0, zeroWrites=$zeroWrites, restart=$restart/${MediaFocusRestart.MAX_RESTARTS})"
+    /** Why the car did not accept the start is not known here, only that focus has come back since. */
+    fun startNotAccepted(zeroWrites: Int, restart: Int) = "Audio: media track start not accepted; " +
+        "starting it again after focus gain (head=0, zeroWrites=$zeroWrites, restart=$restart/${MediaFocusRestart.MAX_RESTARTS})"
 
     /** [streamOverride] is the legacy stream music was moved to, whose volume may be another one; 0 for none. */
     fun started(volume: MusicVolume?, routeType: Int?, streamOverride: Int) = "Audio: media start " +

@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 /**
  * The music renderer on the #1229 head unit when its track was started while another app held media focus: the car
  * never activates it, Java says PLAYING, the head stays at 0 and writes return 0. Once DiPlay has focus back the
- * renderer plays the same track again, once per gain.
+ * renderer plays the same track again, and again a little later while the car still refuses the start.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25, 28, 33], manifest = Config.NONE, shadows = [CarTrack::class])
@@ -91,6 +91,8 @@ class MediaTrackRestartTest {
     }
 
     private fun restartLines() = reports.filter { it.startsWith("Audio: media track start not accepted") }
+    /** How many focus changes reached the music renderer. */
+    private fun focusChanges() = (get("focusRestart") as MediaFocusRestart).focusChanges
     private fun stallLines() = reports.filter { it.startsWith("Audio: car is not consuming") }
     private fun track(index: Int) = CarTrack.tracks[index]
 
@@ -108,9 +110,85 @@ class MediaTrackRestartTest {
         assertTrue(track(0).head > 0)
         assertEquals(1, CarTrack.tracks.size)
         assertTrue(restartLines().single(), restartLines().single().matches(Regex(
-            "Audio: media track start not accepted; focus held elsewhere; starting it again on focus gain " +
+            "Audio: media track start not accepted; starting it again after focus gain " +
                 "\\(head=0, zeroWrites=\\d+, restart=1/3\\)")))
         assertTrue(stallLines().isEmpty())
+    }
+
+    @Test fun aGainBeforeTheTrackExistsStillStartsARefusedTrackAgain() {
+        // Report 11, 18:07:18: the gain came at .036, between "Audio: starting" and "Audio: ready" at .091.
+        CarTrack.startAccepted = { track(it).plays > 1 }
+        sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
+        open()
+        play(1_000)
+        assertEquals(2, track(0).plays)
+        assertTrue(track(0).head > 0)
+        assertEquals(1, restartLines().size)
+        assertTrue(stallLines().isEmpty())
+    }
+
+    @Test fun aGainBeforeTheTrackExistsLeavesAHealthyStartAlone() {
+        sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
+        open()
+        play(2_000)
+        assertEquals(1, track(0).plays)
+        assertTrue(track(0).head > 0)
+        // The first head movement used the gain up: a track that stops later is left to the rebuild.
+        CarTrack.consumes = { false }
+        play(1_000)
+        assertEquals(1, track(0).plays)
+        assertTrue(restartLines().isEmpty())
+    }
+
+    @Test fun aStartTheCarRefusesRightAfterTheGainIsTriedAgainLater() {
+        // Report 11, 18:02:53: the gain came at .353, before the car left its phone state (.363) and routing (.444).
+        focusElsewhere = true
+        open()
+        play(1_000)
+        sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
+        play(100)
+        assertEquals(2, track(0).plays)
+        assertEquals(0, track(0).head)
+        // No further focus change arrives; the car only finishes what the gain began.
+        focusElsewhere = false
+        play(400)
+        assertEquals(3, track(0).plays)
+        assertTrue(track(0).head > 0)
+        assertEquals(listOf("1/3", "2/3"), restartLines().map { it.substringAfter("restart=").removeSuffix(")") })
+        play(3_000)
+        assertEquals(3, track(0).plays)
+        assertEquals(1, CarTrack.tracks.size)
+        assertTrue(stallLines().isEmpty())
+    }
+
+    @Test fun newStartsAfterOneGainAreSpreadOverOneSecond() {
+        focusElsewhere = true
+        open()
+        play(1_000)
+        sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
+        val gainNs = nowNs
+        val startedAfterMs = mutableListOf<Long>()
+        repeat(100) {
+            val plays = track(0).plays
+            val beforeNs = nowNs
+            packet()
+            if (track(0).plays > plays) startedAfterMs += (beforeNs - gainNs) / 1_000_000L
+        }
+        // A packet is 20 ms long, so 250 ms is first reached at 260 ms.
+        assertEquals(listOf(0L, 260L, 1_000L), startedAfterMs)
+        assertEquals(1 + MediaFocusRestart.MAX_RESTARTS, track(0).plays)
+        assertEquals(1, CarTrack.tracks.size)
+    }
+
+    @Test fun aNewStartThatThrowsIsNotReported() {
+        focusElsewhere = true
+        open()
+        play(1_000)
+        CarTrack.startAccepted = { error("released") }
+        sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
+        play(400)
+        assertTrue(track(0).plays > 1)
+        assertTrue(restartLines().isEmpty())
     }
 
     @Test fun focusThatComesBackBeforeTheBufferIsFullWaitsForTheFirstRefusedWrite() {
@@ -150,11 +228,11 @@ class MediaTrackRestartTest {
         focusElsewhere = true
         open()
         play(1_000)
-        // The gain arrives, but the car still refuses the start.
+        // The gain arrives, but the car still refuses the start, each time it is tried.
         sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
         play(9_000)
-        assertEquals(2, track(0).plays)
-        assertEquals(1, restartLines().size)
+        assertEquals(1 + MediaFocusRestart.MAX_RESTARTS, track(0).plays)
+        assertEquals(MediaFocusRestart.MAX_RESTARTS, restartLines().size)
         // #1376 still rebuilds once, 3 s after the first refused write, and only once.
         assertEquals(listOf(true, false), stallLines().map { it.endsWith("rebuilding the track once") })
         assertTrue(stallLines()[0], stallLines()[0].contains("media track never started (head=0 for 3 s"))
@@ -162,13 +240,14 @@ class MediaTrackRestartTest {
         assertEquals(1, track(1).plays)
     }
 
-    @Test fun eachGainStartsTheTrackOnceAndAStreamAtMostThreeTimes() {
+    @Test fun aStreamIsStartedAgainAtMostThreeTimesHoweverManyGainsArrive() {
         focusElsewhere = true
         open()
         play(1_000)
-        repeat(4) {
+        repeat(5) {
             sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
             play(400)
+            sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_LOSS)
         }
         assertEquals(1 + MediaFocusRestart.MAX_RESTARTS, track(0).plays)
         assertEquals(listOf("1/3", "2/3", "3/3"), restartLines().map { it.substringAfter("restart=").removeSuffix(")") })
@@ -236,13 +315,22 @@ class MediaTrackRestartTest {
         play(1_000)
         val coordinator = AndroidMediaSink::class.java.getDeclaredField("audioFocusCoordinator")
             .apply { isAccessible = true }.get(sink) as AudioFocusCoordinator
+        assertEquals(0L, focusChanges())
         coordinator.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
-        play(400)
+        assertEquals(1L, focusChanges())
+        play(200)
         assertEquals(2, track(0).plays)
-        // The media-key session's change reaches the renderer once, not again through the coordinator.
+        assertEquals(1, restartLines().size)
+        // The media-key session's change reaches the renderer once, not again through the coordinator: a second
+        // delivery of a loss and a gain would each count here.
+        sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_LOSS)
+        assertEquals(2L, focusChanges())
         sink.onMediaAudioFocusChanged(AudioManager.AUDIOFOCUS_GAIN)
+        assertEquals(3L, focusChanges())
+        focusElsewhere = false
         play(400)
         assertEquals(3, track(0).plays)
+        assertTrue(track(0).head > 0)
         assertEquals(2, restartLines().size)
     }
 
