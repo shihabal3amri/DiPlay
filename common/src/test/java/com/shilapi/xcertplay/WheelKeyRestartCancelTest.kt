@@ -1,9 +1,12 @@
 package com.shilapi.xcertplay
 
+import android.app.AlertDialog
+import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import android.os.ParcelUuid
 import android.provider.Settings
 import com.shilapi.xcertplay.WheelKeyServiceReset.Outcome
 import com.shilapi.xcertplay.adb.LocalAdb
@@ -91,6 +94,9 @@ class WheelKeyRestartCancelTest {
         WheelKeyServiceReset.resetForTest()
         WheelKeyLog.reset()
         AppAppearanceRuntime.resetForTest()
+        StartupPhonePicker.coveredAutomaticQuestion = false
+        StartupPhonePicker.lastOutcome = null
+        StartupPhonePicker.connectionStateReadable = null
     }
 
     private fun shell(command: String): String {
@@ -425,6 +431,59 @@ class WheelKeyRestartCancelTest {
         home.pause()
         assertNull(opened(home))
         home.stop().destroy()
+    }
+
+    /** Ask which iPhone is on and two iPhones are paired; the one [heldLaunch] saves is the last used. */
+    private fun twoIphonesAndTheQuestion() {
+        DiPlayPreferences.saveAskWhichIphone(app, true)
+        val adapter = app.getSystemService(BluetoothManager::class.java).adapter
+        val iphones = listOf("00:11:22:33:44:55" to "Test iPhone", "00:11:22:33:44:66" to "Other iPhone").map { (address, name) ->
+            adapter.getRemoteDevice(address).also {
+                shadowOf(it).setName(name)
+                shadowOf(it).setUuids(arrayOf(ParcelUuid.fromString(StartupPhonePicker.IAP2_IPHONE_UUID)))
+            }
+        }
+        shadowOf(adapter).setEnabled(true)
+        shadowOf(adapter).setBondedDevices(iphones.toSet())
+    }
+
+    private fun question(home: ActivityController<DiPlayActivity>): AlertDialog? =
+        ReflectionHelpers.getField(home.get(), "startupPickerDialog")
+
+    /** How many CarPlay screens DiPlay started since the last call. */
+    private fun carPlayStarts(home: ActivityController<DiPlayActivity>): Int =
+        generateSequence { shadowOf(home.get()).nextStartedActivity }
+            .count { it.component?.className == CarPlayHostActivity::class.java.name }
+
+    @Test fun theHeldLaunchAsksWhichIphoneOnceTheHoldEnds() {
+        twoIphonesAndTheQuestion()
+        val home = heldLaunch()
+        assertNull("nothing is asked while the restart may still end DiPlay", question(home))
+        // The connection that was held back asks, as the automatic start it is.
+        main.idleFor(Duration.ofMillis(WheelKeyServiceReset.HOLD_MILLIS + 100))
+        assertTrue(question(home)!!.isShowing)
+        assertTrue(ReflectionHelpers.getField<Boolean>(home.get(), "startupPickerAutomatic"))
+        assertEquals(0, carPlayStarts(home))
+        answer()
+        // Nobody taps: the countdown connects the last iPhone, once.
+        assertNothingSent()
+        assertEquals(1, carPlayStarts(home))
+        home.pause().stop().destroy()
+    }
+
+    @Test fun aCoveredQuestionThatReturnsOnAHeldLaunchTakesTheRestartBackAndStartsCarPlayOnce() {
+        twoIphonesAndTheQuestion()
+        // Left over in a process the head unit kept: an automatic question that another screen covered.
+        StartupPhonePicker.coveredAutomaticQuestion = true
+        val home = heldLaunch()
+        // It is back at once and, as every connection, it takes the restart back.
+        assertTrue(question(home)!!.isShowing)
+        assertFalse(StartupPhonePicker.coveredAutomaticQuestion)
+        answer()
+        // The countdown connects, and the end of the hold does not connect a second time.
+        assertNothingSent()
+        assertEquals(1, carPlayStarts(home))
+        home.pause().stop().destroy()
     }
 
     @Test fun aLaunchOnACarWithoutProofConnectsAtOnce() {
