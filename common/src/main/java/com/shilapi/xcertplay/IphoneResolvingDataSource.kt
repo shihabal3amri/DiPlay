@@ -2,7 +2,6 @@ package com.shilapi.xcertplay
 
 import android.net.Uri
 import android.os.SystemClock
-import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -101,8 +100,9 @@ internal class IphoneResolvingDataSource(
             if (resolved.status == 507) throw IphoneVideoResourceRejectedException("storage_pressure")
             throw IOException("iPhone status ${resolved.status}")
         }
-        // Legacy app-scheme loads can still apply offsets locally to the complete response.
-        if (resolved.status == 206) { resolved.file?.close(); throw IOException("Unexpected partial iPhone response") }
+        // The relay never sends a range, so a 206 is unexpected there. Legacy app-scheme loads keep 0.2.22's
+        // handling: offsets are applied locally to the answer.
+        if (useIphoneNetwork && resolved.status == 206) { resolved.file?.close(); throw IOException("Unexpected partial iPhone response") }
         responseHeaders = resolved.headers
         resolved.file?.let { file ->
             if (file.length > VideoInCar.MAX_RESOURCE_BYTES) { file.close(); throw IOException("iPhone video resource exceeds size limit") }
