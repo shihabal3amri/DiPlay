@@ -3811,8 +3811,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
      * Null when the platform cannot answer: `is5GHzBandSupported` is API 21 and
      * minSdk is 24, so the call itself always exists — null only means there is
      * no WifiManager, the same runCatching pattern WifiP2pGroupManager uses.
-     * Callers treat null as "unknown" and keep the current behaviour; only an
-     * explicit false skips the band warning.
+     * Callers treat null as "unknown" and keep the band warning; an explicit false
+     * skips it only while Wi-Fi is on (see [wifiEnabled]).
      */
     private fun wifi5GhzSupported(): Boolean? =
         runCatching {
@@ -3821,7 +3821,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     /**
      * Null when the platform cannot answer. `is5GHzBandSupported` also reads false
-     * while Wi-Fi is off, so the band warning is skipped only when Wi-Fi is on.
+     * while Wi-Fi is off, so that false is only believed while Wi-Fi is on; with Wi-Fi
+     * off or unknown the band warning stays.
      */
     private fun wifiEnabled(): Boolean? =
         runCatching {
@@ -3858,8 +3859,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val recommended = wifiChannelScanRecommendedChannel
         if (recommended != null) {
             val current = AirPlayPersistence.loadWifiP2pPreferredChannel(this)
-            if ((current == WifiP2pChannels.AUTO || current == WifiP2pChannels.AUTO_5_GHZ ||
-                current >= 36) && wifi5GhzSupported() != false && wifiEnabled() == true) {
+            if (WifiChannelScanner.warnsOfBandChange(current, wifi5GhzSupported(), wifiEnabled())) {
                 card.addView(label(getString(R.string.settings_wifi_channel_scan_band_change,
                     wifiDirectChannelLabel(current), recommended), 15, WARNING).apply {
                     setPadding(0, dp(10), 0, 0)
