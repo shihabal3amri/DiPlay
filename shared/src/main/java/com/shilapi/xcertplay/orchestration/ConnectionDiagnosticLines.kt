@@ -64,9 +64,16 @@ object ConnectionDiagnosticLines {
         inGapMaxMs: Long,
         windowMs: Long,
     ): String =
-        "NCM link stats outFrames=$outFrames outBytes=$outBytes outDropped=$outDropped " +
+        "$NCM_LINK_STATS outFrames=$outFrames outBytes=$outBytes outDropped=$outDropped " +
             "outWriteMaxMs=$outWriteMaxMs outWriteTotalMs=$outWriteTotalMs inReads=$inReads inBytes=$inBytes " +
             "inFrames=$inFrames inGapMaxMs=$inGapMaxMs windowMs=$windowMs"
+
+    /**
+     * True for a report line that carries [ncmLinkStats]. A running link repeats that line, so it is written
+     * only while the CarPlay screen's log is open: the few lines a log still takes after it closed are for
+     * teardown evidence (SessionLogFile.appendAfterClose).
+     */
+    fun isNcmLinkStats(line: String): Boolean = " $NCM_LINK_STATS " in line
 
     fun bond(bondState: Int): String = when (bondState) {
         BluetoothDevice.BOND_NONE -> "NONE"
@@ -74,4 +81,6 @@ object ConnectionDiagnosticLines {
         BluetoothDevice.BOND_BONDED -> "BONDED"
         else -> "UNKNOWN"
     }
+
+    private const val NCM_LINK_STATS = "NCM link stats"
 }
