@@ -89,6 +89,36 @@ class DiagnosticRedactorTest {
         } finally { folder.deleteRecursively() }
     }
 
+    // #1177: the two lines that show where a wired picture waited, at the largest values they can carry.
+    @Test fun wiredLinkStatsAndVideoSenderLagReachTheSavedLog() {
+        val link = "12:00:00.000  CONNECTION_DIAGNOSTIC attempt=2147483647 run=2147483647 phase=USB_DISCOVERY " +
+            ConnectionDiagnosticLines.ncmLinkStats(
+                outFrames = Int.MAX_VALUE, outBytes = Long.MAX_VALUE, outDropped = Int.MAX_VALUE,
+                outWriteMaxMs = Long.MAX_VALUE, outWriteTotalMs = Long.MAX_VALUE, inReads = Int.MAX_VALUE,
+                inBytes = Long.MAX_VALUE, inFrames = Int.MAX_VALUE, inGapMaxMs = Long.MAX_VALUE,
+                windowMs = Long.MAX_VALUE,
+            )
+        // VideoStatsTest pins the senderLag field and its 999999 ms limit; the rest is a line from a T507 report.
+        val video = "12:00:00.000  Video: video stats rx=19.2fps shown=19.4fps maxGap=273ms kbps=3514 recoveries=0 " +
+            "touch2frame avg=-1ms max=0ms n=0 touchSendMax=0ms decode p50=58ms p90=163ms late=0 delay=120ms " +
+            "senderLag min=999999ms max=999999ms"
+        val lines = listOf(link, video)
+        for (line in lines) {
+            assertTrue("New fields must fit the export cap: ${line.length}", line.length < 700)
+            assertEquals(line, DiagnosticRedactor.redact(line))
+        }
+        val folder = Files.createTempDirectory("diplay-wired-link-stats").toFile()
+        try {
+            val file = folder.resolve("diplay.log")
+            SessionLogFile(file).use { log ->
+                log.reset("header")
+                lines.forEach(log::append)
+                assertTrue(log.awaitIdle(10_000))
+            }
+            assertEquals(listOf("header") + lines, file.readLines())
+        } finally { folder.deleteRecursively() }
+    }
+
     @Test fun savedDriveReportKeepsMediaPerformanceCounters() {
         val folder = Files.createTempDirectory("diplay-media-report").toFile()
         try {

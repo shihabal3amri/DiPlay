@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.network
 
+import android.os.Process
 import com.shilapi.xcertplay.transport.EthernetIpv6Codec
 import java.io.ByteArrayOutputStream
 import java.io.PipedInputStream
@@ -64,10 +65,60 @@ class Ipv6NcmBridgeTest {
         assertTrue(transport.writerFinished)
     }
 
-    private fun withBridge(transport: FakeTransport, block: (FakeTun) -> Unit) {
+    // #1177: at the default priority both pumps ran below the audio threads that wait for their packets.
+    @Test fun bothPumpThreadsRunAtAudioPriority() {
+        val transport = FakeTransport(true)
+        withBridge(transport) {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+            var priorities = pumpPriorities()
+            while (priorities != expectedPumpPriorities && System.nanoTime() < deadline) {
+                Thread.sleep(5)
+                priorities = pumpPriorities()
+            }
+            assertEquals(expectedPumpPriorities, priorities)
+        }
+    }
+
+    @Test fun eachPumpThreadRaisesItsOwnPriorityOnce() {
+        val raisedOn = mutableListOf<String>()
+        val raised = CountDownLatch(2)
+        val raise = {
+            synchronized(raisedOn) { raisedOn.add(Thread.currentThread().name) }
+            raised.countDown()
+        }
+        withBridge(FakeTransport(true), raise) { assertTrue(raised.await(2, TimeUnit.SECONDS)) }
+        assertEquals(listOf("ncm-ipv6-in", "ncm-ipv6-out"), synchronized(raisedOn) { raisedOn.sorted() })
+    }
+
+    @Test fun aRefusedPriorityChangeLeavesBothPumpsMovingPackets() {
+        val transport = FakeTransport(true)
+        withBridge(transport, { throw SecurityException("priority refused") }) { tun ->
+            transport.inbound.put(frame())
+            assertTrue(transport.advertised.await(2, TimeUnit.SECONDS))
+            tun.toBridge.write(solicitation())
+            assertTrue(transport.writerStarted.await(2, TimeUnit.SECONDS))
+        }
+    }
+
+    private val expectedPumpPriorities = mapOf(
+        "ncm-ipv6-in" to Process.THREAD_PRIORITY_AUDIO,
+        "ncm-ipv6-out" to Process.THREAD_PRIORITY_AUDIO,
+    )
+
+    /** Robolectric keeps each thread's priority under its Java thread id. */
+    private fun pumpPriorities(): Map<String, Int> = Thread.getAllStackTraces().keys
+        .filter { it.isAlive && it.name.startsWith("ncm-ipv6-") }
+        .associate { it.name to Process.getThreadPriority(it.id.toInt()) }
+
+    private fun withBridge(transport: FakeTransport, raisePumpPriority: (() -> Unit)? = null, block: (FakeTun) -> Unit) {
         val tun = FakeTun()
         val errors = mutableListOf<Throwable>()
-        val bridge = Ipv6NcmBridge(transport, tun, hostMac, host) { synchronized(errors) { errors.add(it) } }
+        val onError = { error: Throwable -> synchronized(errors) { errors.add(error) }; Unit }
+        val bridge = if (raisePumpPriority == null) {
+            Ipv6NcmBridge(transport, tun, hostMac, host, onError = onError)
+        } else {
+            Ipv6NcmBridge(transport, tun, hostMac, host, raisePumpPriority, onError)
+        }
         bridge.start()
         try { block(tun) } finally { bridge.close() }
         assertTrue("unexpected bridge errors: $errors", errors.isEmpty())
