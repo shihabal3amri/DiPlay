@@ -288,7 +288,12 @@ class CarPlayVideoActivity : Activity() {
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
         val factory = IphoneResolvingDataSource.Factory(
             DefaultDataSource.Factory(this, http), useIphoneNetwork, CarPlayVideo::noteRelay,
-        ) { CarPlayVideo.resolveOnIphone(it, generation, useIphoneNetwork) }
+        ) {
+            // Relay off: loads through the iPhone follow the current item, as on 0.2.22. A direct stream is not
+            // reloaded when the same URL is queued again, so a captured generation would go stale and fail
+            // the stream's app-scheme keys and playlists.
+            if (useIphoneNetwork) CarPlayVideo.resolveOnIphone(it, generation, true) else CarPlayVideo.resolveOnIphone(it)
+        }
         val media = DefaultMediaSourceFactory(factory)
         if (useIphoneNetwork) media.setLoadErrorHandlingPolicy(IphoneVideoPlaybackPolicy(CarPlayVideo::noteRelay))
         player.setMediaSource(media.createMediaSource(item),
