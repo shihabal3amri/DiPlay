@@ -26,9 +26,11 @@ object AppLocale {
 
     const val ITALIAN = "it"
     const val TURKISH = "tr"
+    const val VIETNAMESE = "vi"
+    const val FRENCH = "fr"
     const val PORTUGUESE_BR = "pt-BR"
 
-    val ALL = listOf(SYSTEM, ENGLISH, SIMPLIFIED_CHINESE, TRADITIONAL_CHINESE, ARABIC, RUSSIAN, SPANISH, UKRAINIAN, JAPANESE, KOREAN, ITALIAN, TURKISH, PORTUGUESE_BR)
+    val ALL = listOf(SYSTEM, ENGLISH, SIMPLIFIED_CHINESE, TRADITIONAL_CHINESE, ARABIC, RUSSIAN, SPANISH, UKRAINIAN, JAPANESE, KOREAN, ITALIAN, TURKISH, VIETNAMESE, FRENCH, PORTUGUESE_BR)
 
     private const val PREFS = "diplay"
     private const val KEY_LANGUAGE = "app_language"
@@ -146,11 +148,13 @@ object AppLocale {
         KOREAN -> "한국어"
         ITALIAN -> "Italiano"
         TURKISH -> "Türkçe"
+        VIETNAMESE -> "Tiếng Việt"
+        FRENCH -> "Français"
         PORTUGUESE_BR -> "Português (Brasil)"
         else -> language
     }
 
-    private fun locale(language: String): Locale? = when (language) {
+    internal fun locale(language: String): Locale? = when (language) {
         ENGLISH -> Locale.ENGLISH
         SIMPLIFIED_CHINESE -> Locale.SIMPLIFIED_CHINESE
         TRADITIONAL_CHINESE -> Locale.TRADITIONAL_CHINESE
@@ -162,6 +166,8 @@ object AppLocale {
         KOREAN -> Locale.KOREAN
         ITALIAN -> Locale.ITALIAN
         TURKISH -> Locale("tr")
+        VIETNAMESE -> Locale("vi")
+        FRENCH -> Locale.FRENCH
         PORTUGUESE_BR -> Locale("pt", "BR")
         else -> null
     }
