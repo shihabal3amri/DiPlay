@@ -95,6 +95,18 @@ class IphoneResolvingDataSourceTest {
         source.close()
     }
 
+    // 0.2.22 took a partial answer for an app's own scheme and applied the offsets itself; only the relay refuses it.
+    @Test fun legacyAppSchemeLoadStillAcceptsAPartialIphoneAnswer() {
+        val source = IphoneResolvingDataSource(RecordingSource()) {
+            CarPlayVideo.LoadedUrl(206, byteArrayOf(1, 2, 3, 4), null)
+        }
+        assertEquals(2L, source.open(DataSpec.Builder().setUri("appvideo://segment").setPosition(1).setLength(2).build()))
+        val bytes = ByteArray(2)
+        assertEquals(2, source.read(bytes, 0, 2))
+        assertArrayEquals(byteArrayOf(2, 3), bytes)
+        source.close()
+    }
+
     @Test fun failedHttpOpenClosesTheSelectedDelegateAndAllowsRetry() {
         val upstream = RecordingSource().apply { failNextOpen = true }
         val delegate = DefaultDataSource.Factory(context, DataSource.Factory { upstream }).createDataSource()
