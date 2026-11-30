@@ -60,6 +60,13 @@ internal class MediaClockTrim(
     private var overflowRecovery = false
     /** The measurement began at play(), with the start threshold queued, not after the lag guard cut the queue. */
     private var measuringFromStart = true
+    private var lastMeasured: Measured? = null
+
+    /** What a measurement found as it ended, in frames: the target it set and the shortfall added to reach it. */
+    class Measured(val targetFrames: Long, val startFrames: Long, val shortfallFrames: Long)
+
+    /** The measurement that ended since the last call, once, for the diagnostic report; null otherwise. */
+    fun takeMeasured(): Measured? = lastMeasured.also { lastMeasured = null }
 
     /**
      * Measure the target again: after play() by default, or [afterCut] when the lag guard cut queued music, which
@@ -156,6 +163,7 @@ internal class MediaClockTrim(
         if (measured > targetFrames) overflowRecovery = true
         level = error(earlier.mean)
         measuring = null
+        lastMeasured = Measured(targetFrames, startTargetFrames, late.roundToLong())
     }
 
     private fun error(frames: Double): Double = (frames - targetFrames) / targetFrames
@@ -218,4 +226,14 @@ internal class MediaClockTrim(
         /** The drift the last music stream settled on. Each process plays to one head unit. */
         @Volatile var learnedTrim = 0.0
     }
+}
+
+/** The text of the report line about the level the clock trim holds: numbers and fixed words only. */
+object MediaClockTrimLines {
+    /**
+     * A measurement ended (#1177): the level the trim now steers to, the start threshold, and how far below it the
+     * writes left the level, which was added to the target. A shortfall above 0 means music was late as it started.
+     */
+    fun measured(targetFrames: Long, startFrames: Long, shortfallFrames: Long) =
+        "Audio: clock trim measured targetFrames=$targetFrames startFrames=$startFrames shortfallFrames=$shortfallFrames"
 }
