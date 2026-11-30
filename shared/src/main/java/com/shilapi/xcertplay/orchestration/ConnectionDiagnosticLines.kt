@@ -48,9 +48,11 @@ object ConnectionDiagnosticLines {
 
     /**
      * One window of wired USB network traffic (NcmLinkStats), about every five seconds while frames move (#1177).
-     * `out` is DiPlay to the iPhone: frames the link took and their bytes, frames it did not take before the
-     * write's timeout, the longest bulk OUT write and the time spent in all of them. `in` is the iPhone to
-     * DiPlay: bulk IN completions and their bytes, frames handed on, and the longest wait between completions.
+     * `out` is DiPlay to the iPhone: frames the link took and their bytes, frames it did not take (`outDropped`
+     * counts every such write, one that timed out or one that failed, not only the 2 s timeouts), the longest
+     * bulk OUT write and the time spent in all of them. `in` is the iPhone to DiPlay: bulk IN completions and
+     * their bytes, frames handed on, and the longest wait between completions. The times are wall time on the
+     * pump threads, so a pump that waits for the CPU reads the same as a slow link.
      */
     fun ncmLinkStats(
         outFrames: Int,

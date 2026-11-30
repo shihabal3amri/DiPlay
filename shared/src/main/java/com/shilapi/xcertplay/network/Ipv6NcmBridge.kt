@@ -276,8 +276,8 @@ internal class Ipv6NcmBridge(
  * Every wired packet passes through the two pump threads: the audio that the receive thread waits for at audio
  * priority (#737), and the TCP acknowledgements without which the iPhone stops sending video. At the default
  * priority they ran below the audio threads they feed. Whether that is what holds the picture back behind a
- * 360° camera is not established (#1177). Both threads block on USB or on the tunnel between packets, so
- * neither holds a core at this priority.
+ * 360° camera is not established (#1177). On a working link both threads block on USB or on the tunnel between
+ * packets, so neither holds a core at this priority.
  */
 private fun raiseToAudioPriority() = Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
 

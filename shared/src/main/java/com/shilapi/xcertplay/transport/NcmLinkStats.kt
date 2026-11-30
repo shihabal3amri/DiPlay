@@ -8,6 +8,11 @@ import com.shilapi.xcertplay.orchestration.ConnectionDiagnosticLines
  * takes DiPlay's frames slowly, TCP acknowledgements among them), in frames the link did not take, or in a
  * bulk IN pipe that brings less. Counts and times only; no frame is read. Free of Android types for JVM tests.
  *
+ * The times are wall time on the pump threads. A write lasts from just before the transfer until the thread
+ * runs again after it. A read gap runs from one reaped completion to the next and includes handing the
+ * frames in between to the tunnel, because the single IN request is queued again only after that. A pump
+ * that waits for the CPU therefore shows as a long write or a long gap, the same as a slow link.
+ *
  * Counting starts with the first frame the link takes. Until then the iPhone NAKs the pipe, and
  * [NcmUsbBridge] reports the frames it drops on its own line.
  *
@@ -37,7 +42,7 @@ internal class NcmLinkStats(
 
     /**
      * One bulk OUT write of a [frameBytes] Ethernet frame that began at [startNanos] and has just returned.
-     * [delivered] is false when the link did not take the whole frame before the write's timeout.
+     * [delivered] is false when the link did not take the whole frame: the write timed out or failed.
      */
     fun wrote(frameBytes: Int, startNanos: Long, delivered: Boolean) {
         val now = nanoTime()
