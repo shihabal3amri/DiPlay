@@ -14,6 +14,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.shilapi.xcertplay.network.WifiChannelRanker
+import com.shilapi.xcertplay.network.WifiP2pChannels
 
 /**
  * One-shot 2.4 GHz Wi-Fi scan for the channel scanner next to the Wi-Fi Direct
@@ -146,5 +147,20 @@ class WifiChannelScanner(context: Context) {
     companion object {
         /** Long enough for a full 2.4 GHz sweep on a slow head unit, short enough to stay useful. */
         const val SCAN_TIMEOUT_MILLIS = 12_000L
+
+        /**
+         * Whether "Use channel N" needs the "will switch Wi-Fi Direct to 2.4 GHz" warning:
+         * the saved choice [current] is Auto, Auto · 5 GHz or a 5 GHz channel, and the head
+         * unit is not known to be 2.4 GHz only. Same rule as
+         * WifiP2pGroupManager.checkPrerequisites: "no 5 GHz" is only believed while Wi-Fi is
+         * on, because `is5GHzBandSupported` also reads false while Wi-Fi is off. Null means
+         * the platform could not answer, which keeps the warning.
+         */
+        fun warnsOfBandChange(current: Int, fiveGhzSupported: Boolean?, wifiEnabled: Boolean?): Boolean {
+            val mayUse5Ghz = current == WifiP2pChannels.AUTO || current == WifiP2pChannels.AUTO_5_GHZ ||
+                current >= 36
+            val no5Ghz = fiveGhzSupported == false && wifiEnabled == true
+            return mayUse5Ghz && !no5Ghz
+        }
     }
 }

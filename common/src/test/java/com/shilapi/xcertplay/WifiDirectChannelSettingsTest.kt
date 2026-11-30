@@ -3,6 +3,7 @@ package com.shilapi.xcertplay
 import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
@@ -169,6 +170,43 @@ class WifiDirectChannelSettingsTest {
         AirPlayPersistence.saveWirelessHotspotMode(activity, WirelessHotspotMode.EXISTING_WIFI)
         assertNull(findSwitch(controls(), title))
     }
+
+    // #1354: is5GHzBandSupported also reads false while Wi-Fi is off, so "no 5 GHz" only hides the warning while Wi-Fi is on.
+    @Test fun aScanRecommendationWarnsOfTheBandChangeUnlessWifiIsOnAndReportsNo5Ghz() {
+        val wifi = activity.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        fun warned(wifiOn: Boolean, fiveGhz: Boolean): Boolean {
+            @Suppress("DEPRECATION") wifi.setWifiEnabled(wifiOn)
+            shadowOf(wifi).setIs5GHzBandSupported(fiveGhz)
+            return findText(controls(), activity.getString(R.string.settings_wifi_channel_scan_band_change, "Auto", 6))
+        }
+        // No recommendation yet: nothing to warn about.
+        assertFalse(warned(wifiOn = true, fiveGhz = true))
+        scanField("wifiChannelScanRecommendedChannel").set(activity, 6)
+        assertTrue(warned(wifiOn = true, fiveGhz = true))
+        // A 2.4 GHz-only head unit: the channel does not change the band.
+        assertFalse(warned(wifiOn = true, fiveGhz = false))
+        // Wi-Fi turned off after the scan: the flag is not believed, so the warning stays.
+        assertTrue(warned(wifiOn = false, fiveGhz = false))
+        assertTrue(warned(wifiOn = false, fiveGhz = true))
+        assertNotNull(findButton(controls(), activity.getString(R.string.settings_wifi_channel_scan_apply, 6)))
+    }
+
+    @Test fun theBandWarningRuleCoversAutoAnd5GhzChoicesOnly() {
+        val answers = listOf(true, false, null)
+        for (supported in answers) for (enabled in answers) {
+            val expected = !(supported == false && enabled == true)
+            for (current in listOf(WifiP2pChannels.AUTO, WifiP2pChannels.AUTO_5_GHZ, 36, 149, 165)) {
+                assertEquals("channel=$current fiveGhz=$supported wifiOn=$enabled", expected,
+                    WifiChannelScanner.warnsOfBandChange(current, supported, enabled))
+            }
+            for (current in listOf(WifiP2pChannels.AUTO_2_4_GHZ, 1, 6, 11)) {
+                assertFalse("channel=$current fiveGhz=$supported wifiOn=$enabled",
+                    WifiChannelScanner.warnsOfBandChange(current, supported, enabled))
+            }
+        }
+    }
+
+    private fun scanField(name: String) = DiPlayActivity::class.java.getDeclaredField(name).apply { isAccessible = true }
 
     private fun findButton(view: View, text: String): Button? {
         if (view is Button && view.text.toString() == text) return view
