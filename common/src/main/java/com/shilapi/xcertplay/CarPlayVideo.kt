@@ -496,10 +496,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
             try { onSending() } catch (_: Exception) { }
             // A reply that cannot be sent must never take CarPlay down with it.
             val sent = runCatching { target.sendVideoMessage(streamId, message) }
-                .onFailure { Log.w(TAG, "reply ${message["type"]} failed: ${it.javaClass.simpleName}") }
+                .onFailure { note("reply ${VideoDiagnostics.word(message["type"])} failed: ${it.javaClass.simpleName}", warn = true) }
                 .getOrDefault(false)
             try { onSent(sent) } catch (_: Exception) { }
-            if (!sent) Log.w(TAG, "reply ${message["type"]} not sent")
+            if (!sent) note("reply ${VideoDiagnostics.word(message["type"])} not sent", warn = true)
         }
         sender.execute(work)
         return work
