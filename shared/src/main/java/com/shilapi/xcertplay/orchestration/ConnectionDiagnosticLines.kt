@@ -75,6 +75,15 @@ object ConnectionDiagnosticLines {
      */
     fun isNcmLinkStats(line: String): Boolean = " $NCM_LINK_STATS " in line
 
+    /**
+     * One line from each wired USB network pump thread ([pump] is `in` or `out`) when it starts (#1177): the
+     * scheduling priority the thread really has after it asked for audio priority, read back on that thread
+     * (-16 is audio priority, 0 the default; `unknown` when the read failed), and the class of the exception
+     * when Android refused the raise.
+     */
+    fun ncmPumpPriority(pump: String, nice: Int?, refused: String? = null): String =
+        "NCM pump priority pump=$pump nice=${nice ?: "unknown"}" + (refused?.let { " refused=$it" } ?: "")
+
     fun bond(bondState: Int): String = when (bondState) {
         BluetoothDevice.BOND_NONE -> "NONE"
         BluetoothDevice.BOND_BONDING -> "BONDING"

@@ -68,7 +68,8 @@ class Ipv6NcmBridgeTest {
     // #1177: at the default priority both pumps ran below the audio threads that wait for their packets.
     @Test fun bothPumpThreadsRunAtAudioPriority() {
         val transport = FakeTransport(true)
-        withBridge(transport) {
+        val report = PumpReport()
+        withBridge(transport, onDiagnostic = report.sink) {
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
             var priorities = pumpPriorities()
             while (priorities != expectedPumpPriorities && System.nanoTime() < deadline) {
@@ -76,6 +77,23 @@ class Ipv6NcmBridgeTest {
                 priorities = pumpPriorities()
             }
             assertEquals(expectedPumpPriorities, priorities)
+            // The report says so too, with the value Android gives back for each thread.
+            assertEquals(
+                listOf("NCM pump priority pump=in nice=-16", "NCM pump priority pump=out nice=-16"),
+                report.lines(),
+            )
+        }
+    }
+
+    // The reporter of #1177 owns the only such unit: the report must say what each thread really got.
+    @Test fun eachPumpThreadReportsThePriorityReadBackOnThatThread() {
+        val report = PumpReport()
+        val readBack = { if (Thread.currentThread().name == "ncm-ipv6-in") -16 else -4 }
+        withBridge(FakeTransport(true), raisePumpPriority = {}, pumpPriority = readBack, onDiagnostic = report.sink) {
+            assertEquals(
+                listOf("NCM pump priority pump=in nice=-16", "NCM pump priority pump=out nice=-4"),
+                report.lines(),
+            )
         }
     }
 
@@ -90,13 +108,37 @@ class Ipv6NcmBridgeTest {
         assertEquals(listOf("ncm-ipv6-in", "ncm-ipv6-out"), synchronized(raisedOn) { raisedOn.sorted() })
     }
 
-    @Test fun aRefusedPriorityChangeLeavesBothPumpsMovingPackets() {
+    @Test fun aRefusedPriorityChangeIsReportedAndLeavesBothPumpsMovingPackets() {
         val transport = FakeTransport(true)
-        withBridge(transport, { throw SecurityException("priority refused") }) { tun ->
+        val report = PumpReport()
+        withBridge(transport, { throw SecurityException("priority refused") }, onDiagnostic = report.sink) { tun ->
             transport.inbound.put(frame())
             assertTrue(transport.advertised.await(2, TimeUnit.SECONDS))
             tun.toBridge.write(solicitation())
             assertTrue(transport.writerStarted.await(2, TimeUnit.SECONDS))
+            assertEquals(
+                listOf(
+                    "NCM pump priority pump=in nice=0 refused=SecurityException",
+                    "NCM pump priority pump=out nice=0 refused=SecurityException",
+                ),
+                report.lines(),
+            )
+        }
+    }
+
+    @Test fun aPriorityThatCannotBeReadOrReportedLeavesBothPumpsMovingPackets() {
+        val transport = FakeTransport(true)
+        val report = PumpReport()
+        val failingSink = { line: String -> report.sink(line); throw IllegalStateException("report failed") }
+        withBridge(transport, {}, { throw IllegalArgumentException("no such thread") }, failingSink) { tun ->
+            transport.inbound.put(frame())
+            assertTrue(transport.advertised.await(2, TimeUnit.SECONDS))
+            tun.toBridge.write(solicitation())
+            assertTrue(transport.writerStarted.await(2, TimeUnit.SECONDS))
+            assertEquals(
+                listOf("NCM pump priority pump=in nice=unknown", "NCM pump priority pump=out nice=unknown"),
+                report.lines(),
+            )
         }
     }
 
@@ -110,14 +152,37 @@ class Ipv6NcmBridgeTest {
         .filter { it.isAlive && it.name.startsWith("ncm-ipv6-") }
         .associate { it.name to Process.getThreadPriority(it.id.toInt()) }
 
-    private fun withBridge(transport: FakeTransport, raisePumpPriority: (() -> Unit)? = null, block: (FakeTun) -> Unit) {
+    /** Collects the line each pump thread writes when it starts. */
+    private class PumpReport {
+        private val written = mutableListOf<String>()
+        private val both = CountDownLatch(2)
+        val sink: (String) -> Unit = { line ->
+            synchronized(written) { written.add(line) }
+            both.countDown()
+        }
+        fun lines(): List<String> {
+            assertTrue(both.await(2, TimeUnit.SECONDS))
+            return synchronized(written) { written.sorted() }
+        }
+    }
+
+    /** A null [raisePumpPriority] or [pumpPriority] leaves the production call in place. */
+    private fun withBridge(
+        transport: FakeTransport,
+        raisePumpPriority: (() -> Unit)? = null,
+        pumpPriority: (() -> Int)? = null,
+        onDiagnostic: (String) -> Unit = {},
+        block: (FakeTun) -> Unit,
+    ) {
         val tun = FakeTun()
         val errors = mutableListOf<Throwable>()
         val onError = { error: Throwable -> synchronized(errors) { errors.add(error) }; Unit }
-        val bridge = if (raisePumpPriority == null) {
-            Ipv6NcmBridge(transport, tun, hostMac, host, onError = onError)
-        } else {
-            Ipv6NcmBridge(transport, tun, hostMac, host, raisePumpPriority, onError)
+        val bridge = when {
+            raisePumpPriority == null ->
+                Ipv6NcmBridge(transport, tun, hostMac, host, onDiagnostic = onDiagnostic, onError = onError)
+            pumpPriority == null ->
+                Ipv6NcmBridge(transport, tun, hostMac, host, raisePumpPriority, onDiagnostic = onDiagnostic, onError = onError)
+            else -> Ipv6NcmBridge(transport, tun, hostMac, host, raisePumpPriority, pumpPriority, onDiagnostic, onError)
         }
         bridge.start()
         try { block(tun) } finally { bridge.close() }

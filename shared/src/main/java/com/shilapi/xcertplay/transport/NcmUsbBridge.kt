@@ -83,6 +83,11 @@ class NcmUsbBridge internal constructor(
         }
     }
 
+    /** A report line from the tunnel pumps that run on this bridge; never throws into the caller. */
+    internal fun diagnostic(line: String) {
+        runCatching { onDiagnostic(line) }
+    }
+
     /** Writes one Ethernet frame; false means the phone did not accept it before the timeout. */
     fun send(frame: ByteArray, timeoutMillis: Int): Boolean = writeLock.withLock {
         sendLocked(frame, timeoutMillis)
