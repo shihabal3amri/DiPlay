@@ -16,12 +16,14 @@ import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
+import org.mockito.stubbing.Answer
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -235,6 +237,30 @@ class DiagnosticReportEvidenceTest {
                 ReflectionHelpers.getField<ExecutorService>(host, name).shutdownNow()
             CarPlayBackgroundSession.clear()
         }
+    }
+
+    // A reply the iPhone never got explains a player that looks stuck, so both lines belong in the report, not only in logcat.
+    @Test fun aReplyThatCannotBeSentReachesTheReport() {
+        val lines = CopyOnWriteArrayList<String>()
+        ReflectionHelpers.setField(CarPlayVideo, "diagnostic", { line: String -> lines += line })
+        val sender = ReflectionHelpers.getField<ExecutorService>(CarPlayVideo, "sender")
+        val closed = mock(CarPlayController::class.java) // no session: sendVideoMessage answers false
+        val failing = mock(CarPlayController::class.java, Answer<Any?> { throw IllegalStateException("closed") })
+        try {
+            for (controller in listOf(closed, failing)) {
+                ReflectionHelpers.setField(CarPlayVideo, "controller", controller)
+                CarPlayVideo.onVideoMessage(7L, mapOf("type" to "seek", "kind" to "request", "messageID" to 1L))
+                shadowOf(Looper.getMainLooper()).idle()
+                sender.submit {}.get(5, TimeUnit.SECONDS)
+            }
+        } finally {
+            ReflectionHelpers.setField(CarPlayVideo, "controller", null)
+        }
+        assertEquals(
+            listOf("Video: reply seek not sent", "Video: reply seek failed: IllegalStateException", "Video: reply seek not sent"),
+            lines.filter { it.startsWith("Video: reply ") },
+        )
+        lines.forEach(::assertKept)
     }
 
     @Test fun videoErrorsEncryptionAndLoadsKeepCodesAndNamesOnly() {
