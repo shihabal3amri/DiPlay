@@ -75,7 +75,8 @@ class NcmUsbBridgeLinkStatsTest {
         fun pumpLines() = diagnostics.filter { it.startsWith("NCM pump priority ") }.sorted()
         val tunFile = File.createTempFile("diplay-ncm-tun", null)
         try {
-            // An empty file: the out pump reads its end at once and stops, the in pump waits on the USB shadow.
+            // An empty file: the out pump reads its end at once and stops. The in pump polls the USB shadow, which has
+            // nothing for it, until the bridge closes.
             val tun = ParcelFileDescriptor.open(tunFile, ParcelFileDescriptor.MODE_READ_WRITE)
             withBridge(diagnostics) { ncm ->
                 val pumps = Ipv6NcmBridge(ncm, tun, ByteArray(6), ByteArray(16)) {}

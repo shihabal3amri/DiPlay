@@ -52,6 +52,7 @@ class Ipv6NcmBridgeTest {
         val transport = FakeTransport(true, blockWriter = true)
         withBridge(transport) { tun ->
             tun.toBridge.write(solicitation())
+            tun.toBridge.flush()
             assertTrue(transport.writerStarted.await(2, TimeUnit.SECONDS))
             // withBridge closes after this callback; a helper releases the writer shortly after.
             Thread {
@@ -115,11 +116,26 @@ class Ipv6NcmBridgeTest {
             transport.inbound.put(frame())
             assertTrue(transport.advertised.await(2, TimeUnit.SECONDS))
             tun.toBridge.write(solicitation())
+            tun.toBridge.flush()
             assertTrue(transport.writerStarted.await(2, TimeUnit.SECONDS))
             assertEquals(
                 listOf(
                     "NCM pump priority pump=in nice=0 refused=SecurityException",
                     "NCM pump priority pump=out nice=0 refused=SecurityException",
+                ),
+                report.lines(),
+            )
+        }
+    }
+
+    @Test fun aRefusalWithoutAClassNameIsStillReported() {
+        val report = PumpReport()
+        val anonymous = { throw object : RuntimeException("priority refused") {} }
+        withBridge(FakeTransport(true), anonymous, onDiagnostic = report.sink) {
+            assertEquals(
+                listOf(
+                    "NCM pump priority pump=in nice=0 refused=Throwable",
+                    "NCM pump priority pump=out nice=0 refused=Throwable",
                 ),
                 report.lines(),
             )
@@ -134,6 +150,7 @@ class Ipv6NcmBridgeTest {
             transport.inbound.put(frame())
             assertTrue(transport.advertised.await(2, TimeUnit.SECONDS))
             tun.toBridge.write(solicitation())
+            tun.toBridge.flush()
             assertTrue(transport.writerStarted.await(2, TimeUnit.SECONDS))
             assertEquals(
                 listOf("NCM pump priority pump=in nice=unknown", "NCM pump priority pump=out nice=unknown"),
@@ -161,8 +178,10 @@ class Ipv6NcmBridgeTest {
             both.countDown()
         }
         fun lines(): List<String> {
-            assertTrue(both.await(2, TimeUnit.SECONDS))
-            return synchronized(written) { written.sorted() }
+            val complete = both.await(2, TimeUnit.SECONDS)
+            val lines = synchronized(written) { written.sorted() }
+            assertTrue("both pumps must write a priority line, got $lines", complete)
+            return lines
         }
     }
 
