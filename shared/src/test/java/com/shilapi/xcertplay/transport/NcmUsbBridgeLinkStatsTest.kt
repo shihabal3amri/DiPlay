@@ -1,0 +1,103 @@
+package com.shilapi.xcertplay.transport
+
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
+import android.hardware.usb.UsbEndpoint
+import android.hardware.usb.UsbRequest
+import java.util.ArrayDeque
+import java.util.concurrent.TimeoutException
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
+
+/** The bridge's own bulk OUT writes and bulk IN completions reach the five-second report line (#1177). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], manifest = Config.NONE,
+    shadows = [NcmLinkStatsConnectionShadow::class, NcmFramingRequestShadow::class])
+class NcmUsbBridgeLinkStatsTest {
+    @Before fun reset() {
+        NcmLinkStatsReplay.reset()
+        NcmFramingReplay.reset()
+    }
+
+    @Test fun acceptedWritesTimeoutsAndReadsMakeOneLine() {
+        val block = Ntb16Codec.build(frame, 1)
+        NcmFramingReplay.chunks.add(block)
+        NcmLinkStatsReplay.writes.addAll(listOf(20L to false, 1L to true, 2_000L to false, 4L to true))
+        val diagnostics = withBridge { ncm ->
+            // The phone still NAKs the pipe: this frame belongs to "ready after 1 dropped frames".
+            assertFalse(ncm.send(frame, 2_000))
+            assertTrue(ncm.send(frame, 2_000))
+            assertFalse(ncm.send(frame, 2_000))
+            assertArrayEquals(frame, ncm.recv(50))
+            NcmLinkStatsReplay.clock += 3_000_000_000L
+            assertTrue(ncm.send(frame, 2_000))
+        }
+        assertEquals(
+            listOf(
+                "NCM bulk-out ready after 1 dropped frames",
+                "NCM link stats outFrames=2 outBytes=${2 * frame.size} outDropped=1 outWriteMaxMs=2000 " +
+                    "outWriteTotalMs=2005 inReads=1 inBytes=${block.size} inFrames=1 inGapMaxMs=0 windowMs=5005",
+            ),
+            diagnostics,
+        )
+    }
+
+    @Test fun aSessionShorterThanOneWindowAddsNoLine() {
+        NcmLinkStatsReplay.writes.addAll(listOf(1L to true, 1L to true))
+        val diagnostics = withBridge { ncm -> repeat(2) { assertTrue(ncm.send(frame, 2_000)) } }
+        assertEquals(listOf("NCM bulk-out ready after 0 dropped frames"), diagnostics)
+    }
+
+    private fun withBridge(block: (NcmUsbBridge) -> Unit): List<String> {
+        val connection = ReflectionHelpers.callConstructor(UsbDeviceConnection::class.java,
+            ClassParameter.from(UsbDevice::class.java, null))
+        fun endpoint(address: Int): UsbEndpoint = ReflectionHelpers.callConstructor(UsbEndpoint::class.java,
+            ClassParameter.from(Int::class.javaPrimitiveType, address),
+            ClassParameter.from(Int::class.javaPrimitiveType, 2),
+            ClassParameter.from(Int::class.javaPrimitiveType, 512),
+            ClassParameter.from(Int::class.javaPrimitiveType, 0))
+        val diagnostics = mutableListOf<String>()
+        val ncm = NcmUsbBridge(connection, endpoint(0x06), endpoint(0x85), null, emptyList(), null, diagnostics::add) {
+            NcmLinkStatsReplay.clock
+        }
+        try { block(ncm) } finally { ncm.close() }
+        return diagnostics
+    }
+
+    private companion object {
+        val frame = byteArrayOf(0x33, 0x33, 0, 0, 0, 1, 0x86.toByte(), 0xdd.toByte())
+    }
+}
+
+object NcmLinkStatsReplay {
+    var clock = 0L
+    /** One entry per bulkTransfer: how many milliseconds it takes, and whether the link takes the frame. */
+    val writes = ArrayDeque<Pair<Long, Boolean>>()
+    fun reset() { clock = 1_000_000_000L; writes.clear() }
+}
+
+@Implements(UsbDeviceConnection::class)
+class NcmLinkStatsConnectionShadow {
+    @Implementation fun bulkTransfer(endpoint: UsbEndpoint, buffer: ByteArray, length: Int, timeout: Int): Int {
+        val (tookMs, taken) = NcmLinkStatsReplay.writes.removeFirst()
+        NcmLinkStatsReplay.clock += tookMs * 1_000_000L
+        return if (taken) length else -1
+    }
+    @Implementation fun requestWait(timeoutMillis: Long): UsbRequest {
+        val chunk = NcmFramingReplay.chunks.pollFirst() ?: throw TimeoutException()
+        NcmFramingReplay.buffer!!.put(chunk)
+        return NcmFramingReplay.request!!
+    }
+    @Implementation fun close() = Unit
+}

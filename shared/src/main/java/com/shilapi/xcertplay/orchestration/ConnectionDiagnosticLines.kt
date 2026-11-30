@@ -46,6 +46,28 @@ object ConnectionDiagnosticLines {
             "attaches=$attaches detaches=$detaches" +
             (permissionRequested?.let { " permissionRequested=$it" } ?: "")
 
+    /**
+     * One window of wired USB network traffic (NcmLinkStats), about every five seconds while frames move (#1177).
+     * `out` is DiPlay to the iPhone: frames the link took and their bytes, frames it did not take before the
+     * write's timeout, the longest bulk OUT write and the time spent in all of them. `in` is the iPhone to
+     * DiPlay: bulk IN completions and their bytes, frames handed on, and the longest wait between completions.
+     */
+    fun ncmLinkStats(
+        outFrames: Int,
+        outBytes: Long,
+        outDropped: Int,
+        outWriteMaxMs: Long,
+        outWriteTotalMs: Long,
+        inReads: Int,
+        inBytes: Long,
+        inFrames: Int,
+        inGapMaxMs: Long,
+        windowMs: Long,
+    ): String =
+        "NCM link stats outFrames=$outFrames outBytes=$outBytes outDropped=$outDropped " +
+            "outWriteMaxMs=$outWriteMaxMs outWriteTotalMs=$outWriteTotalMs inReads=$inReads inBytes=$inBytes " +
+            "inFrames=$inFrames inGapMaxMs=$inGapMaxMs windowMs=$windowMs"
+
     fun bond(bondState: Int): String = when (bondState) {
         BluetoothDevice.BOND_NONE -> "NONE"
         BluetoothDevice.BOND_BONDING -> "BONDING"

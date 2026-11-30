@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay.network
 
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.util.Log
 import com.shilapi.xcertplay.transport.EthernetIpv6Codec
 import com.shilapi.xcertplay.transport.NcmUsbBridge
@@ -53,6 +54,8 @@ internal class Ipv6NcmBridge(
     private val tun: Ipv6Tun,
     private val hostMac: ByteArray,
     private val hostAddress: ByteArray,
+    /** Runs first on each pump thread; a failure leaves that thread at its default priority. */
+    private val raisePumpPriority: () -> Unit = ::raiseToAudioPriority,
     private val onError: (Throwable) -> Unit,
 ) : Closeable {
     constructor(
@@ -61,7 +64,7 @@ internal class Ipv6NcmBridge(
         hostMac: ByteArray,
         hostAddress: ByteArray,
         onError: (Throwable) -> Unit,
-    ) : this(UsbIpv6NcmTransport(ncm), DescriptorIpv6Tun(tun), hostMac, hostAddress, onError)
+    ) : this(UsbIpv6NcmTransport(ncm), DescriptorIpv6Tun(tun), hostMac, hostAddress, onError = onError)
 
     init {
         require(hostMac.size == EthernetIpv6Codec.MAC_BYTES) { "hostMac must be 6 bytes" }
@@ -108,6 +111,7 @@ internal class Ipv6NcmBridge(
     }
 
     private fun runNcmToTun() {
+        runCatching(raisePumpPriority)
         val output = tun.output()
         try {
             while (running.get()) {
@@ -154,6 +158,7 @@ internal class Ipv6NcmBridge(
     }
 
     private fun runTunToNcm() {
+        runCatching(raisePumpPriority)
         val input = tun.input()
         val buffer = ByteArray(TUN_READ_BYTES)
         try {
@@ -245,3 +250,12 @@ internal class Ipv6NcmBridge(
         const val JOIN_TIMEOUT_MILLIS = 2_000L
     }
 }
+
+/**
+ * Every wired packet passes through the two pump threads: the audio that the receive thread waits for at audio
+ * priority (#737), and the TCP acknowledgements without which the iPhone stops sending video. At the default
+ * priority they ran below the audio threads they feed. Whether that is what holds the picture back behind a
+ * 360° camera is not established (#1177). Both threads block on USB or on the tunnel between packets, so
+ * neither holds a core at this priority.
+ */
+private fun raiseToAudioPriority() = Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
