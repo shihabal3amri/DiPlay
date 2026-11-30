@@ -1921,6 +1921,7 @@ private class AudioRenderer(
     private var headAtPlaybackStart = 0
     private var droppedAtLastTrim = 0
     private var discardedAtLastTrim = 0
+    private var trimMeasuredReportCount = 0
     private var clockTrim: MediaClockTrim? = null
     /** Called when this call's track is routed to the earpiece; the sink moves the call to the loudspeaker. */
     @Volatile var onRoutedToEarpiece: (() -> Unit)? = null
@@ -2823,12 +2824,26 @@ private class AudioRenderer(
         }
         trim.sample(queuedFrames, now, compressedPcmFrames,
             headMoving = head != headAtPlaybackStart, arrivedFrameNs = queuedFrameNsSince(trim.lastSampleNs, now))
+        reportTrimMeasured(trim)
         val rate = trim.rateDue(now) ?: return
         val result = runCatching { track.setPlaybackRate(rate) }.getOrDefault(AudioTrack.ERROR)
         if (result != AudioTrack.SUCCESS) {
             // The track keeps its rate; music then plays as it did before the trim.
             clockTrim = null
             report("Audio: clock trim off audioType=${format.audioType} rate=$rate result=$result")
+        }
+    }
+
+    /**
+     * Once per measurement that ended: the level the trim steers to and whether late music at the start raised it,
+     * which the stats line cannot show (#1177). Its own line: the stats line is near the report's 700 characters.
+     */
+    private fun reportTrimMeasured(trim: MediaClockTrim) {
+        val measured = trim.takeMeasured() ?: return
+        if (trimMeasuredReportCount >= MAX_TRIM_MEASURED_REPORTS) return
+        trimMeasuredReportCount++
+        runCatching {
+            report(MediaClockTrimLines.measured(measured.targetFrames, measured.startFrames, measured.shortfallFrames))
         }
     }
 
@@ -3028,5 +3043,7 @@ private class AudioRenderer(
         const val DECODED_BUFFER_LOG_INTERVAL = 50
         const val MAX_REBUFFER_REPORTS = 5
         const val MAX_QUEUE_FULL_REPORTS = 5
+        /** A measurement follows each play() and each lag-guard cut; a stream that keeps rebuffering stops adding lines. */
+        const val MAX_TRIM_MEASURED_REPORTS = 10
     }
 }

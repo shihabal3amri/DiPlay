@@ -265,6 +265,36 @@ class MediaClockTrimTest {
         assertEquals(21_600L, targetAfter { measureAgain(afterCut = true) })
     }
 
+    @Test fun aMeasurementThatEndsSaysOnceWhatItFound() {
+        // As above: each write leaves half the 1000 ms start threshold, and 4 800 frames drain before the next.
+        fun measuredAfter(measureAgain: MediaClockTrim.() -> Unit): List<MediaClockTrim.Measured> {
+            val trim = MediaClockTrim(48_000, 48_000, measuresTarget = true).apply(measureAgain)
+            val found = mutableListOf<MediaClockTrim.Measured>()
+            for (step in 0..40) {
+                val nowNs = step * 100_000_000L
+                trim.sample(24_000, nowNs)
+                trim.takeMeasured()?.let {
+                    // Two halves of 1.5 s after the first sample.
+                    assertEquals(30, step)
+                    assertEquals(trim.targetFrames, it.targetFrames)
+                    found += it
+                }
+                trim.rateDue(nowNs)
+            }
+            return found
+        }
+        val late = measuredAfter { measureAgain() }.single()
+        assertEquals(listOf(45_600L, 48_000L, 24_000L), listOf(late.targetFrames, late.startFrames, late.shortfallFrames))
+        val cut = measuredAfter { measureAgain(afterCut = true) }.single()
+        assertEquals(listOf(21_600L, 48_000L, 0L), listOf(cut.targetFrames, cut.startFrames, cut.shortfallFrames))
+        // A trim with a fixed target measures nothing.
+        val fixed = MediaClockTrim(48_000, 48_000)
+        for (step in 0..40) fixed.sample(24_000, step * 100_000_000L)
+        assertNull(fixed.takeMeasured())
+        assertEquals("Audio: clock trim measured targetFrames=45600 startFrames=48000 shortfallFrames=24000",
+            MediaClockTrimLines.measured(late.targetFrames, late.startFrames, late.shortfallFrames))
+    }
+
     @Test fun overWiFiAMeasuredLevelBelowTheStartThresholdIsKept() {
         // Playback started near the end of a burst, so the drained mean of the 0.4 s bursts sits below the 300 ms start
         // threshold, but each burst leaves more than that queued (#807, #1068). That is the level the link holds:
