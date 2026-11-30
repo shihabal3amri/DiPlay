@@ -190,11 +190,16 @@ class CarPlayMediaEngineSessionProofTest {
                 screenPeer(engine, session, type = 110) { _, send ->
                     send(message)
                     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-                    while (!session.isClosed && System.nanoTime() < deadline) Thread.sleep(5)
+                    while (SESSION_ENDED !in logs && System.nanoTime() < deadline) Thread.sleep(5)
                 }
                 val ended = logs.filter { it.startsWith("screen stream ended ") }
                 assertEquals(logs.toString(), 1, ended.size)
                 assertTrue(ended.single(), ended.single().startsWith(expected))
+                // The reason has to be written before the session closes: after that, the next
+                // connection attempt can already be the current one, and the report drops the line.
+                val closedAt = logs.indexOf(SESSION_ENDED)
+                assertTrue(logs.toString(), closedAt >= 0)
+                assertTrue(logs.toString(), logs.indexOf(ended.single()) < closedAt)
             } finally {
                 engine.onSessionClosed(session)
                 session.close()
@@ -325,6 +330,7 @@ class CarPlayMediaEngineSessionProofTest {
             identity = AirPlayIdentity.generate(), pairings = PairingStore(), mfi = null,
             listener = object : AirPlaySessionListener {
                 override fun onDebugLog(message: String) { logs?.add(message) }
+                override fun onSessionEnded(session: AirPlaySession) { logs?.add(SESSION_ENDED) }
             },
             media = object : AirPlayMediaHandler {},
         )
@@ -335,6 +341,8 @@ class CarPlayMediaEngineSessionProofTest {
     }
 
     private companion object {
+        /** Not a report line: marks where the session told its listener that it had ended. */
+        const val SESSION_ENDED = "<session ended>"
         val NAL = byteArrayOf(0x65, 0x11)
         val ANNEX_B = listOf<Byte>(0, 0, 0, 1, 0x65, 0x11)
         val AVCC = byteArrayOf(1, 0x64, 0, 0x1f, 0xff.toByte(), 0xe1.toByte(), 0, 4, 0x67, 0x64, 0, 0x1f)

@@ -76,7 +76,8 @@ class ScreenStream(
             run(accepted)
         } catch (error: Exception) {
             if (!closed.get()) {
-                endReason = StreamEndDiagnostics.screenAcceptFailed(error)
+                // run() has already given the reason when this is its own onClosed call throwing.
+                if (endReason == null) endReason = StreamEndDiagnostics.screenAcceptFailed(error)
                 listener.onClosed(error)
             }
         }
@@ -122,6 +123,11 @@ class ScreenStream(
         } catch (error: Exception) {
             failure = error
             reason = StreamEndDiagnostics.screenReceiveError(error)
+        } catch (error: Throwable) {
+            // An Error (out of memory for a large body, or one thrown inside the sink) is not the iPhone's EOF.
+            failure = error
+            reason = StreamEndDiagnostics.screenReceiveError(error)
+            throw error
         } finally {
             stats.flush(ended = true)
             if (socket === sock) socket = null

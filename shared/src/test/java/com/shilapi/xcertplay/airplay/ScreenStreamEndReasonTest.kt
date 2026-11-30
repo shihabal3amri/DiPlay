@@ -1,11 +1,14 @@
 package com.shilapi.xcertplay.airplay
 
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +71,64 @@ class ScreenStreamEndReasonTest {
         assertFalse(reason, reason.contains('\n'))
         val message = reason.substringAfter("IllegalStateException: ")
         assertEquals(StreamEndDiagnostics.MAX_MESSAGE_CHARS, message.length)
+    }
+
+    @Test fun anErrorWhileHandlingAFrameIsNotAPeerEofAndStillLeavesTheThread() {
+        // Only Exception was caught, so an Error (out of memory, a missing method in the sink) ended the
+        // stream with the reason it started with: the iPhone's EOF.
+        val thrown = NoSuchMethodError("sink")
+        val uncaught = LinkedBlockingQueue<Throwable>()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            if (thread.name == "airplay-screen") uncaught.add(error) else previous?.uncaughtException(thread, error)
+        }
+        try {
+            assertEquals("receive error NoSuchMethodError: sink", endReason(onFrame = { throw thrown }) {
+                it.write(sealedFrame(0, NAL))
+            })
+            assertSame(thrown, uncaught.poll(5, TimeUnit.SECONDS))
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(previous)
+        }
+    }
+
+    @Test fun aListenerThatThrowsFromOnClosedDoesNotTurnTheEndIntoAnAcceptFailure() {
+        // The engine's onClosed can throw (the sink, or the session's listener). The accept catch then
+        // calls onClosed a second time; that call must keep the reason the stream really ended with.
+        val expected = "peer EOF in header after 10 of 128 bytes"
+        val stream = ScreenStream(key, InetAddress.getLoopbackAddress())
+        val reasons = LinkedBlockingQueue<String>()
+        val calls = AtomicInteger()
+        try {
+            val port = stream.listen(object : ScreenStream.Listener {
+                override fun onClosed(cause: Throwable?) {
+                    reasons.add(stream.endReason ?: "unset")
+                    if (calls.incrementAndGet() == 1) throw IllegalStateException("sink gone")
+                }
+            })
+            Socket(InetAddress.getLoopbackAddress(), port).use { socket ->
+                socket.write(ByteArray(10))
+                Thread.sleep(SETTLE_MILLIS)
+            }
+            assertEquals(expected, reasons.poll(5, TimeUnit.SECONDS))
+            assertEquals(expected, reasons.poll(5, TimeUnit.SECONDS))
+            assertEquals(expected, stream.endReason)
+        } finally { stream.close() }
+    }
+
+    @Test fun aConnectionThatNeverArrivesIsStillAnAcceptFailure() {
+        val stream = ScreenStream(key, InetAddress.getLoopbackAddress())
+        val reasons = LinkedBlockingQueue<String>()
+        try {
+            stream.listen(object : ScreenStream.Listener {
+                override fun onClosed(cause: Throwable?) { reasons.add(stream.endReason ?: "unset") }
+            })
+            // The listening socket goes away under the stream, without DiPlay closing the stream.
+            (ScreenStream::class.java.getDeclaredField("server").apply { isAccessible = true }.get(stream) as ServerSocket)
+                .close()
+            val reason = reasons.poll(5, TimeUnit.SECONDS)
+            assertTrue("$reason", reason != null && reason.startsWith("accept failed SocketException"))
+        } finally { stream.close() }
     }
 
     @Test fun aStreamDiPlayClosesItselfGivesNoReason() {
