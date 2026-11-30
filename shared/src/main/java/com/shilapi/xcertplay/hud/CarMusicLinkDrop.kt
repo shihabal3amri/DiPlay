@@ -12,6 +12,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import com.shilapi.xcertplay.compat.HiddenApiExemptions
+import java.lang.reflect.Method
 
 /** The car's Bluetooth music link (A2DP sink), as far as the drop needs it. */
 internal interface CarMusicLink {
@@ -22,12 +24,23 @@ internal interface CarMusicLink {
     fun connect(address: String): Boolean?
     /** Whether the device is still paired with the car, or null when that can't be read. */
     fun bonded(address: String): Boolean?
+    /** The car's connection setting (priority) for this device's music link, or null when it can't be read. */
+    fun priority(address: String): Int?
+    /** true accepted, false refused, null when the platform has no such call. */
+    fun setPriority(address: String, priority: Int): Boolean?
 }
 
-/** The device whose music link DiPlay dropped, kept across an app kill until it is restored. */
+/** The car's own setting DiPlay changed for one device, to be given back. */
+internal data class HeldPriority(val address: String, val priority: Int)
+
+/** What DiPlay changed on the car's music link, kept across an app kill until it is given back. */
 internal interface CarMusicLinkJournal {
+    /** The device whose music link DiPlay dropped. */
     fun dropped(): String?
     fun write(address: String?): Boolean
+    /** The car's setting DiPlay turned off. */
+    fun held(): HeldPriority?
+    fun writeHeld(held: HeldPriority?): Boolean
 }
 
 /** What to do and what the report says; no Android calls, so every branch is testable. */
@@ -35,6 +48,86 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
     /** Whether the last [drop] disconnected this session's link; counts toward the re-drop cap. */
     var dropped = false
         private set
+
+    /**
+     * Keeps the car from connecting this session's music link again while CarPlay runs: the stock Android 9
+     * sink accepts no link, incoming or its own, from a device whose priority is OFF. The car's setting is
+     * noted first and given back by [restore]. Returns the report line, or null when the hold is already in
+     * place for this iPhone.
+     */
+    fun hold(link: CarMusicLink, address: String): String? {
+        val note = runCatching { journal.held() }.getOrNull()
+        if (note != null && note.address.equals(address, ignoreCase = true)) return holdAgain(link, address)
+        // One note at a time, as for the drop: another iPhone's setting is given back first.
+        val staleLine = if (note != null) release(link) else null
+        return listOfNotNull(staleLine, holdOwn(link, address)).joinToString("; ").ifEmpty { null }
+    }
+
+    private fun holdOwn(link: CarMusicLink, address: String): String? {
+        val before = link.priority(address)
+            ?: return "car Bluetooth music not held off: the car's setting for it can't be read; it is dropped each time it comes back"
+        // Already off in the car (or left off by a session that lost its note): nothing to give back later.
+        if (before == PRIORITY_OFF) return "car Bluetooth music already off in the car's setting for this iPhone"
+        if (!runCatching { journal.writeHeld(HeldPriority(address, before)) }.getOrDefault(false)) {
+            return "car Bluetooth music not held off: the restore note could not be saved"
+        }
+        return when (link.setPriority(address, PRIORITY_OFF)) {
+            true -> "car Bluetooth music held off for this session's iPhone until CarPlay ends (car setting was $before)"
+            false -> {
+                clearHeld()
+                "car Bluetooth music hold refused by the head unit; it is dropped each time it comes back"
+            }
+            null -> {
+                clearHeld()
+                "car Bluetooth music hold unavailable on this head unit; it is dropped each time it comes back"
+            }
+        }
+    }
+
+    /**
+     * A note for this iPhone is already there. A drive usually ends with the head unit switched off in the
+     * middle of a session, so the give-back never ran, and a head unit may put its own setting back at its
+     * next start (an ECARX KX11 does). Turns the setting off again then; null when it is still off.
+     */
+    private fun holdAgain(link: CarMusicLink, address: String): String? {
+        val now = link.priority(address) ?: return null
+        if (now == PRIORITY_OFF) return null
+        // The setting the car has now is the one to give back.
+        if (!runCatching { journal.writeHeld(HeldPriority(address, now)) }.getOrDefault(false)) {
+            return "car Bluetooth music not held off: the restore note could not be saved"
+        }
+        return when (link.setPriority(address, PRIORITY_OFF)) {
+            true -> "car Bluetooth music held off again for this session's iPhone (the car had set it back to $now)"
+            false -> {
+                clearHeld()
+                "car Bluetooth music hold refused by the head unit; it is dropped each time it comes back"
+            }
+            null -> {
+                clearHeld()
+                "car Bluetooth music hold unavailable on this head unit; it is dropped each time it comes back"
+            }
+        }
+    }
+
+    /** Gives back the car's setting DiPlay turned off. Returns the report line, or null when nothing is held. */
+    private fun release(link: CarMusicLink): String? {
+        val note = runCatching { journal.held() }.getOrNull() ?: return null
+        return when (link.setPriority(note.address, note.priority)) {
+            true -> {
+                clearHeld()
+                "car Bluetooth music setting given back (${note.priority})"
+            }
+            // Can't happen after a hold went through, unless the platform changed under a kept note.
+            null -> {
+                clearHeld()
+                "car Bluetooth music setting can't be given back on this head unit; the car resets it at its next start"
+            }
+            false -> "car Bluetooth music setting give-back refused; DiPlay tries again when it opens"
+        }
+    }
+
+    /** Whether DiPlay holds anything of the car's music link that [restore] has to give back. */
+    fun pending(): Boolean = runCatching { journal.dropped() != null || journal.held() != null }.getOrDefault(false)
 
     /** Drops this session's link if it is up, and returns the report line. */
     fun drop(link: CarMusicLink, address: String): String {
@@ -46,7 +139,9 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
         // through (refused, or no connect()), this session's drop still goes ahead and replaces the note, so
         // this iPhone isn't left paused behind a hand-back that can't succeed.
         val stale = runCatching { journal.dropped() }.getOrNull()
-        val staleLine = if (stale != null && !stale.equals(address, ignoreCase = true)) restore(link) else null
+        // Only the link: another iPhone's setting is given back by [hold], and a full [restore] here would also
+        // give back the hold this session has just put in place.
+        val staleLine = if (stale != null && !stale.equals(address, ignoreCase = true)) reconnect(link) else null
         return listOfNotNull(staleLine, dropOwn(link, address)).joinToString("; ")
     }
 
@@ -71,8 +166,14 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
         }
     }
 
-    /** Brings back only a link DiPlay dropped. Returns the report line, or null when nothing was dropped. */
-    fun restore(link: CarMusicLink): String? {
+    /**
+     * Gives back the car's setting, then brings back only a link DiPlay dropped: with the setting still off
+     * the car would refuse the link. Returns the report line, or null when nothing was changed.
+     */
+    fun restore(link: CarMusicLink): String? =
+        listOfNotNull(release(link), reconnect(link)).joinToString("; ").ifEmpty { null }
+
+    private fun reconnect(link: CarMusicLink): String? {
         val address = runCatching { journal.dropped() }.getOrNull() ?: return null
         when (link.bonded(address)) {
             false -> {
@@ -93,7 +194,7 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
                 clear()
                 "car Bluetooth music reconnect requested"
             }
-            // No connect() to call (seen on an ECARX KX11, Android 9): a retry can't help.
+            // No connect() to call, even with the hidden API exemption: a retry can't help.
             null -> {
                 clear()
                 "car Bluetooth music can't be reconnected on this head unit: connect() is not available"
@@ -107,7 +208,14 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
         runCatching { journal.write(null) }
     }
 
+    private fun clearHeld() {
+        runCatching { journal.writeHeld(null) }
+    }
+
     companion object {
+        /** BluetoothProfile.PRIORITY_OFF, hidden from the public SDK. */
+        const val PRIORITY_OFF = 0
+
         /** Why this session leaves the car's music link alone, or null to drop it. */
         fun skipReason(enabled: Boolean, carBluetoothAudio: Boolean, address: String?): String? = when {
             !enabled -> "off in Settings"
@@ -129,11 +237,14 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
  *
  * In the stock Android 9 sink, an A2DP stream that starts while the sink holds no audio focus gets an
  * AVRCP pause straight away, so the iPhone pauses CarPlay music (#877, #1343). Only the music link goes;
- * calls (HFP) and the pairing stay. Some seconds after the session ends, unless a new session took over,
- * only a link DiPlay dropped is connected again, if the iPhone is still paired. A note saved before each drop brings the link back after an app kill.
- * The calls are hidden platform methods; a head unit that refuses them is reported, not retried. On an ECARX
- * KX11 (Android 9) disconnect() works, but connect() throws NoSuchMethodException, so DiPlay can't bring the
- * link back there; after a session it stayed down for at least a minute.
+ * calls (HFP) and the pairing stay. The car's connection setting (priority) for that link is also turned
+ * off for the session, so the car can't bring the link back in the middle of the music; a link that comes
+ * back anyway is dropped again. Some seconds after the session ends, unless a new session took over, the
+ * setting is given back and only a link DiPlay dropped is connected again, if the iPhone is still paired.
+ * A note saved before each change gives everything back after an app kill.
+ * The calls are hidden platform methods; a head unit that refuses them is reported, not retried. Android 9
+ * and 10 hide connect(), getPriority() and setPriority() of the sink from apps (only disconnect() is on the
+ * light greylist), so they are exempted by name when the plain lookup fails.
  */
 object CarMusicLinkDrop {
     private const val TAG = "DiPlay-CarMusicLink"
@@ -143,8 +254,19 @@ object CarMusicLinkDrop {
     private const val PROFILE_A2DP_SINK = 11
     /** BluetoothA2dpSink.ACTION_CONNECTION_STATE_CHANGED, hidden from the public SDK. */
     private const val ACTION_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
-    /** The car may report the link several times in a row; one try per burst. */
+    private const val KEY_HELD_ADDRESS = "held_address"
+    private const val KEY_HELD_PRIORITY = "held_priority"
+    /**
+     * The car may report the link several times in a row; one try per burst. The first report that the link
+     * is connected is acted on at once instead: the sink can pause the iPhone about 165 ms after the link is up.
+     */
     private const val DEBOUNCE_MILLIS = 500L
+    /** The sink's hidden members this drop calls, by exact signature; disconnect() needs none. */
+    internal val HIDDEN_API_EXEMPTIONS = arrayOf(
+        "Landroid/bluetooth/BluetoothA2dpSink;->connect(Landroid/bluetooth/BluetoothDevice;)Z",
+        "Landroid/bluetooth/BluetoothA2dpSink;->getPriority(Landroid/bluetooth/BluetoothDevice;)I",
+        "Landroid/bluetooth/BluetoothA2dpSink;->setPriority(Landroid/bluetooth/BluetoothDevice;I)Z",
+    )
     /**
      * A wireless session that reconnects comes back within seconds; restoring at once would hand the next
      * session a link that pauses its music before it can be dropped again.
@@ -172,6 +294,8 @@ object CarMusicLinkDrop {
     private var restorePending = false
     private var dropMissedProxy = false
     private var capped = false
+    // elapsedRealtime() is never negative, so the first report is always acted on at once (no overflow).
+    private var lastPromptDrop = -DEBOUNCE_MILLIS
     private val dropTimes = ArrayDeque<Long>()
     private val drop = Runnable { withProxy { dropWith(it) } }
     private val restoreLater = Runnable { restore(restoreLog) }
@@ -267,7 +391,7 @@ object CarMusicLinkDrop {
     private fun scheduleRestore(log: (String) -> Unit) {
         val appContext = app ?: return
         if (restorePending) return
-        if (journal(appContext).dropped() == null) {
+        if (!CarMusicLinkGuard(journal(appContext)).pending()) {
             closeProxyIfIdle() // nothing to hand back: release the session's proxy now
             return
         }
@@ -282,7 +406,7 @@ object CarMusicLinkDrop {
         restoreLog = {} // drops the ended controller held by its logger
         val appContext = app ?: return
         if (owner != null) return // a new session took the link over meanwhile
-        if (journal(appContext).dropped() == null) {
+        if (!CarMusicLinkGuard(journal(appContext)).pending()) {
             closeProxyIfIdle()
             return
         }
@@ -301,9 +425,11 @@ object CarMusicLinkDrop {
         dropMissedProxy = open == null
         val link = ProxyLink(open)
         val guard = CarMusicLinkGuard(journal(appContext))
+        // The hold first: from then on the car can't raise the link again while it is being dropped.
+        val holdLine = if (open != null) guard.hold(link, phone) else null
         val line = guard.drop(link, phone)
         if (link.missingDisconnect) unavailable = true
-        log(line)
+        log(listOfNotNull(holdLine, line).joinToString("; "))
         if (guard.dropped) countDrop()
     }
 
@@ -325,6 +451,19 @@ object CarMusicLinkDrop {
         main.postDelayed(drop, DEBOUNCE_MILLIS)
     }
 
+    /**
+     * The link is connected: drop it now. A CONNECTING report just before has nothing to drop yet (only a
+     * connected link is listed), so it must not take this turn. Repeated CONNECTED reports in one burst get
+     * one more try after it.
+     */
+    private fun dropNow() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastPromptDrop < DEBOUNCE_MILLIS) return scheduleDrop()
+        lastPromptDrop = now
+        main.removeCallbacks(drop)
+        main.post(drop)
+    }
+
     private fun register(appContext: Context) {
         val stateReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -335,7 +474,9 @@ object CarMusicLinkDrop {
                     intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                 }
                 val state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
-                if (owner != null && CarMusicLinkGuard.linkUp(state, device?.address, address)) scheduleDrop()
+                if (owner != null && CarMusicLinkGuard.linkUp(state, device?.address, address)) {
+                    if (state == BluetoothProfile.STATE_CONNECTED) dropNow() else scheduleDrop()
+                }
             }
         }
         // Exported: the Bluetooth service sends this system broadcast.
@@ -425,6 +566,15 @@ object CarMusicLinkDrop {
         return object : CarMusicLinkJournal {
             override fun dropped(): String? = prefs.getString(KEY_DROPPED, null)
             override fun write(address: String?): Boolean = prefs.edit().putString(KEY_DROPPED, address).commit()
+            override fun held(): HeldPriority? {
+                val address = prefs.getString(KEY_HELD_ADDRESS, null) ?: return null
+                if (!prefs.contains(KEY_HELD_PRIORITY)) return null
+                return HeldPriority(address, prefs.getInt(KEY_HELD_PRIORITY, 0))
+            }
+            override fun writeHeld(held: HeldPriority?): Boolean = prefs.edit().apply {
+                if (held == null) remove(KEY_HELD_ADDRESS).remove(KEY_HELD_PRIORITY)
+                else putString(KEY_HELD_ADDRESS, held.address).putInt(KEY_HELD_PRIORITY, held.priority)
+            }.commit()
         }
     }
 
@@ -444,6 +594,32 @@ object CarMusicLinkDrop {
         override fun disconnect(address: String): Boolean? = call("disconnect", address)
         override fun connect(address: String): Boolean? = call("connect", address)
 
+        override fun priority(address: String): Int? {
+            val open = proxy ?: return null
+            return try {
+                val device = adapter?.getRemoteDevice(address) ?: return null
+                sinkMethod(open, "getPriority", BluetoothDevice::class.java).invoke(open, device) as? Int
+            } catch (error: Exception) {
+                Log.w(TAG, "car Bluetooth music: getPriority() unavailable", error)
+                null
+            }
+        }
+
+        override fun setPriority(address: String, priority: Int): Boolean? {
+            val open = proxy ?: return false
+            return try {
+                val device = adapter?.getRemoteDevice(address) ?: return false
+                sinkMethod(open, "setPriority", BluetoothDevice::class.java, Int::class.javaPrimitiveType!!)
+                    .invoke(open, device, priority) as? Boolean ?: false
+            } catch (error: NoSuchMethodException) {
+                Log.w(TAG, "car Bluetooth music: no setPriority() here", error)
+                null
+            } catch (error: Exception) {
+                Log.w(TAG, "car Bluetooth music: setPriority() refused", error)
+                false
+            }
+        }
+
         // With Bluetooth off the bonded list is empty, which would read as "no longer paired".
         override fun bonded(address: String): Boolean? = runCatching {
             adapter?.takeIf { it.isEnabled }?.bondedDevices?.any { it.address.equals(address, ignoreCase = true) }
@@ -453,7 +629,7 @@ object CarMusicLinkDrop {
             val open = proxy ?: return false
             return try {
                 val device = adapter?.getRemoteDevice(address) ?: return false
-                open.javaClass.getMethod(name, BluetoothDevice::class.java).invoke(open, device) as? Boolean ?: false
+                sinkMethod(open, name, BluetoothDevice::class.java).invoke(open, device) as? Boolean ?: false
             } catch (error: NoSuchMethodException) {
                 if (name == "disconnect") missingDisconnect = true
                 Log.w(TAG, "car Bluetooth music: no $name() here", error)
@@ -463,6 +639,17 @@ object CarMusicLinkDrop {
                 Log.w(TAG, "car Bluetooth music: $name() refused", error)
                 false
             }
+        }
+
+        /**
+         * The plain lookup first; on Android 9 and 10 a hidden member reads as missing, so the sink's own
+         * members are exempted by name and looked up once more.
+         */
+        private fun sinkMethod(open: BluetoothProfile, name: String, vararg types: Class<*>): Method = try {
+            open.javaClass.getMethod(name, *types)
+        } catch (missing: NoSuchMethodException) {
+            if (!HiddenApiExemptions.add(HIDDEN_API_EXEMPTIONS)) throw missing
+            open.javaClass.getMethod(name, *types)
         }
     }
 }

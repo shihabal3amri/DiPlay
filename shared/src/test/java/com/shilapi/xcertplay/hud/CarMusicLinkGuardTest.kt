@@ -10,11 +10,21 @@ import org.junit.Test
 class CarMusicLinkGuardTest {
     private val phone = "44:A7:F4:3D:E9:17"
 
-    private class FakeJournal(var address: String? = null, var writable: Boolean = true) : CarMusicLinkJournal {
+    private class FakeJournal(
+        var address: String? = null,
+        var writable: Boolean = true,
+        var held: HeldPriority? = null,
+    ) : CarMusicLinkJournal {
         override fun dropped(): String? = address
         override fun write(address: String?): Boolean {
             if (!writable) return false
             this.address = address
+            return true
+        }
+        override fun held(): HeldPriority? = held
+        override fun writeHeld(held: HeldPriority?): Boolean {
+            if (!writable) return false
+            this.held = held
             return true
         }
     }
@@ -24,9 +34,19 @@ class CarMusicLinkGuardTest {
         var disconnectResult: Boolean? = true,
         var connectResult: Boolean? = true,
         var paired: Boolean? = true,
+        var priorities: MutableMap<String, Int>? = mutableMapOf(),
+        var setPriorityResult: Boolean? = true,
+        val calls: MutableList<String> = mutableListOf(),
     ) : CarMusicLink {
         val disconnected = mutableListOf<String>()
         val connectedAgain = mutableListOf<String>()
+        // Bluetooth addresses are compared without case, as the car does.
+        override fun priority(address: String): Int? = priorities?.let { it[address.uppercase()] ?: 100 }
+        override fun setPriority(address: String, priority: Int): Boolean? {
+            calls += "setPriority $address $priority"
+            if (setPriorityResult == true) priorities?.set(address.uppercase(), priority)
+            return setPriorityResult
+        }
         override fun connected(): List<String>? = up
         override fun disconnect(address: String): Boolean? {
             disconnected += address
@@ -34,6 +54,7 @@ class CarMusicLinkGuardTest {
         }
         override fun connect(address: String): Boolean? {
             connectedAgain += address
+            calls += "connect $address"
             return connectResult
         }
         override fun bonded(address: String): Boolean? = paired
@@ -186,5 +207,122 @@ class CarMusicLinkGuardTest {
             assertEquals(phone, journal.address)
             assertTrue(line.contains("car Bluetooth music dropped for this session's iPhone"))
         }
+    }
+
+    @Test
+    fun theHoldNotesTheCarsSettingAndTurnsItOffOncePerIphone() {
+        val journal = FakeJournal()
+        val link = FakeLink(priorities = mutableMapOf(phone to 1000))
+        val guard = CarMusicLinkGuard(journal)
+        val line = guard.hold(link, phone)
+        assertEquals(HeldPriority(phone, 1000), journal.held)
+        assertEquals(CarMusicLinkGuard.PRIORITY_OFF, link.priorities!![phone])
+        assertTrue(line!!.startsWith("car Bluetooth music held off for this session's iPhone"))
+        assertTrue(line.contains("was 1000"))
+        // A re-drop in the same session: the hold is in place, nothing is called or reported again.
+        assertNull(guard.hold(link, phone.lowercase()))
+        assertEquals(1, link.calls.size)
+        assertEquals(HeldPriority(phone, 1000), journal.held)
+    }
+
+    @Test
+    fun aSettingAlreadyOffIsNeitherNotedNorGivenBack() {
+        val journal = FakeJournal()
+        val link = FakeLink(priorities = mutableMapOf(phone to CarMusicLinkGuard.PRIORITY_OFF))
+        assertTrue(CarMusicLinkGuard(journal).hold(link, phone)!!.contains("already off"))
+        assertNull(journal.held)
+        assertTrue(link.calls.isEmpty())
+        assertFalse(CarMusicLinkGuard(journal).pending())
+    }
+
+    @Test
+    fun anUnreadableSettingOrAnUnsavedNoteChangesNothing() {
+        val unreadable = FakeLink(priorities = null)
+        assertTrue(CarMusicLinkGuard(FakeJournal()).hold(unreadable, phone)!!.contains("can't be read"))
+        assertTrue(unreadable.calls.isEmpty())
+
+        val link = FakeLink()
+        val line = CarMusicLinkGuard(FakeJournal(writable = false)).hold(link, phone)
+        assertTrue(line!!.contains("restore note could not be saved"))
+        assertTrue(link.calls.isEmpty())
+    }
+
+    @Test
+    fun aRefusedOrMissingSetPriorityLeavesNoNote() {
+        for (result in listOf(false, null)) {
+            val journal = FakeJournal()
+            val line = CarMusicLinkGuard(journal).hold(FakeLink(setPriorityResult = result), phone)
+            assertNull(journal.held)
+            assertTrue(line!!.contains(if (result == false) "refused" else "unavailable"))
+            assertTrue(line.contains("dropped each time it comes back"))
+        }
+    }
+
+    @Test
+    fun theRestoreGivesTheSettingBackBeforeItReconnects() {
+        // With the setting still off the car would refuse the link, so the order matters.
+        val journal = FakeJournal(address = phone, held = HeldPriority(phone, 100))
+        val link = FakeLink(up = emptyList(), priorities = mutableMapOf(phone to CarMusicLinkGuard.PRIORITY_OFF))
+        val line = CarMusicLinkGuard(journal).restore(link)
+        assertEquals(listOf("setPriority $phone 100", "connect $phone"), link.calls)
+        assertNull(journal.held)
+        assertNull(journal.address)
+        assertEquals("car Bluetooth music setting given back (100); car Bluetooth music reconnect requested", line)
+    }
+
+    @Test
+    fun aHeldSettingAloneIsGivenBackWithoutAReconnect() {
+        // The link was never up in the session, so only the setting goes back.
+        val journal = FakeJournal(held = HeldPriority(phone, 100))
+        assertTrue(CarMusicLinkGuard(journal).pending())
+        val link = FakeLink()
+        assertEquals("car Bluetooth music setting given back (100)", CarMusicLinkGuard(journal).restore(link))
+        assertTrue(link.connectedAgain.isEmpty())
+        assertFalse(CarMusicLinkGuard(journal).pending())
+    }
+
+    @Test
+    fun aRefusedGiveBackKeepsTheNoteForTheNextAppOpen() {
+        val journal = FakeJournal(held = HeldPriority(phone, 100))
+        val line = CarMusicLinkGuard(journal).restore(FakeLink(setPriorityResult = false))
+        assertTrue(line!!.contains("give-back refused"))
+        assertEquals(HeldPriority(phone, 100), journal.held)
+    }
+
+    @Test
+    fun anotherIphonesHeldSettingIsGivenBackBeforeTheNewHold() {
+        val other = "11:22:33:44:55:66"
+        val journal = FakeJournal(held = HeldPriority(other, 1000))
+        val link = FakeLink(priorities = mutableMapOf(other to 0, phone to 100))
+        val line = CarMusicLinkGuard(journal).hold(link, phone)
+        assertEquals(listOf("setPriority $other 1000", "setPriority $phone 0"), link.calls)
+        assertEquals(HeldPriority(phone, 100), journal.held)
+        assertTrue(line!!.startsWith("car Bluetooth music setting given back (1000); car Bluetooth music held off"))
+    }
+
+    @Test
+    fun aNoteLeftByASwitchedOffDriveIsHeldAgainWhenTheCarSetItBack() {
+        // The head unit went off mid-session, so the give-back never ran; at its next start the car put
+        // its own setting back. The next session must turn it off again, not trust the old note.
+        val journal = FakeJournal(held = HeldPriority(phone, 1000))
+        val link = FakeLink(priorities = mutableMapOf(phone to 100))
+        val line = CarMusicLinkGuard(journal).hold(link, phone)
+        assertEquals(listOf("setPriority $phone 0"), link.calls)
+        assertEquals(HeldPriority(phone, 100), journal.held)
+        assertTrue(line!!.contains("held off again"))
+        assertTrue(line.contains("set it back to 100"))
+    }
+
+    @Test
+    fun anotherIphonesDroppedLinkIsHandedBackWithoutUndoingThisSessionsHold() {
+        val other = "11:22:33:44:55:66"
+        val journal = FakeJournal(address = other)
+        val link = FakeLink(up = listOf(phone), priorities = mutableMapOf(phone to 100))
+        val guard = CarMusicLinkGuard(journal)
+        guard.hold(link, phone)
+        guard.drop(link, phone)
+        assertEquals(listOf("setPriority $phone 0", "connect $other"), link.calls)
+        assertEquals(HeldPriority(phone, 100), journal.held)
+        assertEquals(CarMusicLinkGuard.PRIORITY_OFF, link.priorities!![phone])
     }
 }
