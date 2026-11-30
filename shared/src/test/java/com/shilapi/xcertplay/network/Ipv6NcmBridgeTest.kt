@@ -166,7 +166,7 @@ class Ipv6NcmBridgeTest {
         }
     }
 
-    /** A null [raisePumpPriority] or [pumpPriority] leaves the production call in place. */
+    /** Without [raisePumpPriority] the bridge keeps both production calls; without [pumpPriority], the production read. */
     private fun withBridge(
         transport: FakeTransport,
         raisePumpPriority: (() -> Unit)? = null,
