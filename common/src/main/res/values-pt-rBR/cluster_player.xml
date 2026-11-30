@@ -5,7 +5,7 @@
     <string name="settings_cluster_player">Player (experimental)</string>
     <string name="settings_cluster_player_description">Alterna na hora entre o mapa e o player, usando o formato salvo do mapa do painel. O Player pausa o mapa e as cópias dele na tela central; a orientação curva a curva no cluster não fica disponível no Player. Os indicadores nativos continuam controlados pelo carro.</string>
     <string name="settings_cluster_player_speed">Mostrar a velocidade no player</string>
-    <string name="settings_cluster_player_speed_description">Velocidade do veículo em km/h, sem caixa. Exige a leitura do veículo pelo ADB; mostra — sem dados recentes.</string>
+    <string name="settings_cluster_player_speed_description">Velocidade do veículo em km/h, sem caixa. Exige a leitura do veículo pelo ADB; mostra — quando não há dados recentes.</string>
     <string name="settings_cluster_player_idle">Nada tocando</string>
     <string name="settings_cluster_player_vehicle">Mostrar informações do veículo no player</string>
     <string name="settings_cluster_player_vehicle_description">Marcha, porcentagem da bateria e autonomia elétrica, lidas pelo ADB. Leituras indisponíveis ou desatualizadas mostram —. As luzes de advertência e os alertas nativos continuam sendo necessários.</string>
