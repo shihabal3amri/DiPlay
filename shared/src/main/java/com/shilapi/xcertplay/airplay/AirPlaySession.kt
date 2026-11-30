@@ -779,7 +779,6 @@ class AirPlaySession(
                     if (streamResponse != null) {
                         activeStreams.add(type)
                         result.add(streamResponse)
-
                     }
                 }
                 STREAM_TYPE_MAIN_BUFFERED_AUDIO -> {
@@ -795,10 +794,7 @@ class AirPlaySession(
                     val uuid = (stream["clientTypeUUID"] as? String)?.uppercase()
                     val videoControl = config.videoInCar && uuid in VideoInCar.REMOTE_CONTROL_UUIDS &&
                         (stream["controlType"] as? Number)?.toInt() == 1
-                    val streamResponse = if (videoControl && videoControlStreamIds.size >= MAX_VIDEO_CONTROL_STREAMS) {
-                        debugLog("video resource stream rejected reason=stream_limit")
-                        null
-                    } else media.onDataStream(this, stream)
+                    val streamResponse = media.onDataStream(this, stream)
                     debugLog(
                         "airplay data stream type=$type accepted=${streamResponse != null} " +
                             "dataPort=${streamResponse?.get("dataPort") ?: "none"}",
@@ -808,7 +804,13 @@ class AirPlaySession(
                         result.add(streamResponse)
                         val id = (streamResponse["streamID"] as? Number)?.toLong()
                         if (videoControl && id != null && id > 2) {
-                            videoControlStreamIds = videoControlStreamIds + id
+                            // The cap bounds the registry only. A stream is never refused for it: video would stop opening
+                            // until CarPlay reconnects. The iPhone tears each stream down by id; a leftover makes the oldest id go.
+                            val tracked = (videoControlStreamIds + id).toList()
+                            if (tracked.size > MAX_VIDEO_CONTROL_STREAMS) {
+                                debugLog("video resource stream forgotten id=${tracked.first()} reason=stream_limit")
+                            }
+                            videoControlStreamIds = tracked.takeLast(MAX_VIDEO_CONTROL_STREAMS).toSet()
                             debugLog("video resource stream registered id=$id")
                         }
                     }

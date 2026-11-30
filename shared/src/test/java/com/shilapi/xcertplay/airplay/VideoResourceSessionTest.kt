@@ -80,14 +80,16 @@ class VideoResourceSessionTest {
         assertThrows(java.io.IOException::class.java) { p.reply() }
     }
 
-    @Test fun negotiatedStreamRegistryIsBoundedAndTeardownReclaimsItsSlot() = peer { p ->
-        repeat(16) { p.negotiate() }
-        p.negotiate()
-        assertEquals(16, p.logs.count { "video resource stream registered" in it })
-        assertTrue(p.logs.any { "reason=stream_limit" in it })
-        p.teardown(3)
-        p.negotiate()
+    @Test fun negotiatedStreamRegistryIsBoundedWithoutRefusingAStream() = peer { p ->
+        repeat(17) { p.negotiate() }
         assertEquals(17, p.logs.count { "video resource stream registered" in it })
+        assertTrue(p.logs.any { "video resource stream forgotten id=3 reason=stream_limit" in it })
+        p.sendBody(2 * 1024 * 1024, 19)
+        assertEquals("200", p.reply().path)
+        assertTrue(p.logs.any { "bytes=2097152 action=receive" in it })
+        p.teardown(19)
+        p.negotiate()
+        assertEquals(18, p.logs.count { "video resource stream registered" in it })
         p.probe()
     }
 
