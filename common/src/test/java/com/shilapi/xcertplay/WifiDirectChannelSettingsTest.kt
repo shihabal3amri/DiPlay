@@ -221,6 +221,15 @@ class WifiDirectChannelSettingsTest {
         assertEquals(activity.getString(R.string.settings_wifi_channel_scan_needs_location), resultLabel().text.toString())
     }
 
+    // The dBm value is negative. In a right-to-left line the bidi rules would show "dBm 55-",
+    // so the Arabic string isolates the value and its unit as left-to-right.
+    @Test @Config(qualifiers = "ar") fun theArabicScanLineKeepsTheSignalValueLeftToRight() {
+        val line = activity.getString(R.string.settings_wifi_channel_scan_channel, 6, 3, -55)
+        // Digits follow the locale; the sign, the unit and the isolate around them do not.
+        val isolated = line.substringAfter('\u2066', "")
+        assertTrue(line, isolated.startsWith("-") && isolated.endsWith(" dBm\u2069"))
+    }
+
     private fun scanField(name: String) = DiPlayActivity::class.java.getDeclaredField(name).apply { isAccessible = true }
 
     private fun findButton(view: View, text: String): Button? {
