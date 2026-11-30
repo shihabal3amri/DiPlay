@@ -92,11 +92,11 @@ class AirPlayEventPeerTest {
     }
 
     @Test
-    fun theReportSaysTheEventChannelFailedToRead() = withSession(paired = true) { session ->
+    fun theReportSaysTheEventChannelFailed() = withSession(paired = true) { session ->
         eventPeer(session) { socket -> socket.setSoLinger(true, 0) } // Closing now resets the connection.
         awaitLog("airplay event connection closed ")
-        assertTrue(logs.toString(), logs.any { it.startsWith("airplay event read failed error=SocketException: ") })
-        assertTrue(logs.toString(), logs.contains("airplay event connection closed reason=read failed"))
+        assertTrue(logs.toString(), logs.any { it.startsWith("airplay event I/O failed error=SocketException: ") })
+        assertTrue(logs.toString(), logs.contains("airplay event connection closed reason=I/O failed"))
     }
 
     @Test
@@ -116,7 +116,42 @@ class AirPlayEventPeerTest {
             awaitLog("airplay event connection closed ")
         }
         assertTrue(logs.toString(), logs.contains("airplay event connection closed reason=session closed"))
-        assertTrue(logs.toString(), logs.none { it.startsWith("airplay event read failed") })
+        assertTrue(logs.toString(), logs.none { it.startsWith("airplay event I/O failed") })
+    }
+
+    @Test
+    fun aCommandThatFailsOnASocketTheReaderLetGoOfIsNotASecondCause() = withSession(paired = true) { session ->
+        // When the event channel ends, its reader drops eventSocket and closes it before the session is
+        // marked closed. A command that took the socket just before then fails because of an end the
+        // report already has. The command below puts the session in that state while it is encoded,
+        // which is after sendCommand took the socket.
+        eventPeer(session) {
+            val eventSocket = AirPlaySession::class.java.getDeclaredField("eventSocket").apply { isAccessible = true }
+            val command = object : AbstractMap<String, Any?>() {
+                override val entries: Set<Map.Entry<String, Any?>>
+                    get() {
+                        (eventSocket.get(session) as Socket?)?.shutdownOutput()
+                        eventSocket.set(session, null)
+                        return mapOf<String, Any?>("type" to "forceKeyFrame").entries
+                    }
+            }
+            assertFalse(session.sendCommand(command))
+            // The write was tried and failed: only that path closes the session.
+            assertTrue(session.isClosed)
+        }
+        assertTrue(logs.toString(), logs.none { it.startsWith("airplay event command failed") })
+    }
+
+    @Test
+    fun anEofAfterDiPlayClosedTheSessionIsNotTheIphones() = withSession(paired = true) { session ->
+        // A read on a socket DiPlay closed throws, so to get an EOF after the close this takes the
+        // event socket out of the session's hands: close() then leaves it open and the peer ends it.
+        eventPeer(session) {
+            AirPlaySession::class.java.getDeclaredField("eventSocket").apply { isAccessible = true }.set(session, null)
+            session.close()
+        }
+        awaitLog("airplay event connection closed ")
+        assertTrue(logs.toString(), logs.contains("airplay event connection closed reason=session closed"))
     }
 
     /** Connects to the event port as the iPhone, waits for the event keys, then runs [block] and closes. */

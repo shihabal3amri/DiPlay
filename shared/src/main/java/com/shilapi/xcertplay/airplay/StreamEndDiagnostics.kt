@@ -53,7 +53,8 @@ object StreamEndDiagnostics {
     fun eventDecryptFailed(encrypted: Int, error: Throwable): String =
         "airplay event decrypt failed encrypted=$encrypted error=${errorClass(error)}"
 
-    fun eventReadFailed(error: Throwable): String = "airplay event read failed error=${describe(error)}"
+    /** Reading the event channel, writing the reply to one of its messages, or parsing a message failed. */
+    fun eventIoFailed(error: Throwable): String = "airplay event I/O failed error=${describe(error)}"
 
     /** DiPlay could not send its own command [type] on the event channel. */
     fun eventCommandFailed(type: Any?, error: Throwable): String =

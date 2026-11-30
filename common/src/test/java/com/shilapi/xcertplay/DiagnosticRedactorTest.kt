@@ -308,7 +308,7 @@ class DiagnosticRedactorTest {
             StreamEndDiagnostics.screenStreamEnded(111, StreamEndDiagnostics.screenSocketError(reset)),
             StreamEndDiagnostics.screenStreamEnded(110, StreamEndDiagnostics.screenReceiveError(IllegalStateException("decoder gone"))),
             StreamEndDiagnostics.eventDecryptFailed(1_234, AEADBadTagException("Tag mismatch")),
-            StreamEndDiagnostics.eventReadFailed(reset),
+            StreamEndDiagnostics.eventIoFailed(reset),
             StreamEndDiagnostics.eventCommandFailed("forceKeyFrame", SocketException("Broken pipe")),
             StreamEndDiagnostics.eventConnectionClosed("peer EOF"),
             "CONNECTION_DIAGNOSTIC attempt=2 run=1 phase=CONTROL " + NcmUsbBridge.resyncTotals(150, 31_451, 98_765_432),
@@ -324,7 +324,7 @@ class DiagnosticRedactorTest {
                 "screen stream ended type=111 reason=socket error SocketException: Connection reset",
                 "screen stream ended type=110 reason=receive error IllegalStateException: decoder gone",
                 "airplay event decrypt failed encrypted=1234 error=AEADBadTagException",
-                "airplay event read failed error=SocketException: Connection reset",
+                "airplay event I/O failed error=SocketException: Connection reset",
                 "airplay event command failed type=forceKeyFrame error=SocketException: Broken pipe",
                 "airplay event connection closed reason=peer EOF",
                 "CONNECTION_DIAGNOSTIC attempt=2 run=1 phase=CONTROL NCM bulk-in resync totals resyncs=150 skippedBytes=31451 inBytes=98765432",
@@ -344,14 +344,14 @@ class DiagnosticRedactorTest {
     @Test fun aMultilineOrLongErrorStaysOneBoundedLineInTheReport() {
         // A line break would make the redactor drop the line, and with it the reason.
         val error = IOException("first\r\nsecond\t" + "x".repeat(1_000))
-        val line = StreamEndDiagnostics.eventReadFailed(error)
+        val line = StreamEndDiagnostics.eventIoFailed(error)
         assertEquals(line, DiagnosticRedactor.redact(line))
-        assertTrue(line, line.startsWith("airplay event read failed error=IOException: first second x"))
+        assertTrue(line, line.startsWith("airplay event I/O failed error=IOException: first second x"))
         assertEquals(StreamEndDiagnostics.MAX_MESSAGE_CHARS, line.substringAfter("IOException: ").length)
     }
 
     @Test fun anErrorMessageTheRedactorRejectsStillDropsTheLine() {
-        assertNull(DiagnosticRedactor.redact(StreamEndDiagnostics.eventReadFailed(IOException("token=abc"))))
+        assertNull(DiagnosticRedactor.redact(StreamEndDiagnostics.eventIoFailed(IOException("token=abc"))))
         assertNull(DiagnosticRedactor.redact(StreamEndDiagnostics.screenStreamEnded(110,
             StreamEndDiagnostics.screenSocketError(SocketException("peer hostname=Jane's iPhone")))))
     }

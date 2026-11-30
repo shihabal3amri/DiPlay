@@ -368,8 +368,11 @@ class AirPlaySession(
             true
         } catch (error: Exception) {
             Log.w(TAG, "airplay event command failed type=${command["type"]}", error)
-            // A write that fails because the session is already closing is a consequence, not a reason.
-            if (!closed.get()) reportLog(StreamEndDiagnostics.eventCommandFailed(command["type"], error))
+            // A write that fails because the session is already closing, or because the event reader has
+            // just let go of this socket after its own end, is a consequence, not a reason.
+            if (!closed.get() && eventSocket === socket) {
+                reportLog(StreamEndDiagnostics.eventCommandFailed(command["type"], error))
+            }
             close()
             false
         }
@@ -965,7 +968,8 @@ class AirPlaySession(
             while (!closed.get()) {
                 val count = input.read(buffer)
                 if (count < 0) {
-                    endReason = "peer EOF"
+                    // Not the iPhone's EOF when DiPlay is closing the session itself.
+                    if (!closed.get()) endReason = "peer EOF"
                     break
                 }
                 val cipher = eventCipher ?: break
@@ -999,9 +1003,10 @@ class AirPlaySession(
             }
         } catch (error: Exception) {
             if (!closed.get()) {
-                Log.e(TAG, "airplay event read failed", error)
-                reportLog(StreamEndDiagnostics.eventReadFailed(error))
-                endReason = "read failed"
+                // A read, the write of a reply, or a message that does not parse.
+                Log.e(TAG, "airplay event I/O failed", error)
+                reportLog(StreamEndDiagnostics.eventIoFailed(error))
+                endReason = "I/O failed"
             }
         } finally {
             debugLog(StreamEndDiagnostics.eventConnectionClosed(endReason ?: "session closed"))
