@@ -368,6 +368,11 @@ class AirPlaySession(
             true
         } catch (error: Exception) {
             Log.w(TAG, "airplay event command failed type=${command["type"]}", error)
+            // A write that fails because the session is already closing, or because the event reader has
+            // just let go of this socket after its own end, is a consequence, not a reason.
+            if (!closed.get() && eventSocket === socket) {
+                reportLog(StreamEndDiagnostics.eventCommandFailed(command["type"], error))
+            }
             close()
             false
         }
@@ -667,7 +672,11 @@ class AirPlaySession(
 
     private fun debugLog(message: String, uiVisible: Boolean = true) {
         Log.i(TAG, message)
-        if (!uiVisible) return
+        if (uiVisible) reportLog(message)
+    }
+
+    /** The report half of [debugLog], for a line whose logcat entry already carries the stack trace. */
+    private fun reportLog(message: String) {
         try {
             listener.onDebugLog(message)
         } catch (error: Exception) {
@@ -949,6 +958,7 @@ class AirPlaySession(
     }
 
     private fun runEventRead(socket: Socket) {
+        var endReason: String? = null
         try {
             val input = BufferedInputStream(socket.getInputStream())
             val output = BufferedOutputStream(socket.getOutputStream())
@@ -957,13 +967,19 @@ class AirPlaySession(
             val buffer = ByteArray(READ_CHUNK_BYTES)
             while (!closed.get()) {
                 val count = input.read(buffer)
-                if (count < 0) break
+                if (count < 0) {
+                    // Not the iPhone's EOF when DiPlay is closing the session itself.
+                    if (!closed.get()) endReason = "peer EOF"
+                    break
+                }
                 val cipher = eventCipher ?: break
                 encrypted += buffer.copyOf(count)
                 val decrypted = try {
                     cipher.decrypt(encrypted)
                 } catch (error: Exception) {
                     Log.e(TAG, "airplay event decrypt failed encrypted=${encrypted.size}", error)
+                    reportLog(StreamEndDiagnostics.eventDecryptFailed(encrypted.size, error))
+                    endReason = "decrypt failed"
                     break
                 }
                 encrypted = decrypted.rest
@@ -986,9 +1002,14 @@ class AirPlaySession(
                 }
             }
         } catch (error: Exception) {
-            if (!closed.get()) Log.e(TAG, "airplay event read failed", error)
+            if (!closed.get()) {
+                // A read, the write of a reply, or a message that does not parse.
+                Log.e(TAG, "airplay event I/O failed", error)
+                reportLog(StreamEndDiagnostics.eventIoFailed(error))
+                endReason = "I/O failed"
+            }
         } finally {
-            debugLog("airplay event connection closed")
+            debugLog(StreamEndDiagnostics.eventConnectionClosed(endReason ?: "session closed"))
             videoPlaybackAvailability.setEventReady(false)
             if (eventSocket === socket) eventSocket = null
             eventCipher = null
