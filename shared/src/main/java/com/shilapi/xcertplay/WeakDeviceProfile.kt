@@ -5,7 +5,7 @@ import com.shilapi.xcertplay.media.MediaAudioBuffer
 /**
  * "Weak head-unit mode": one switch that trades picture size and music latency for
  * headroom on slow head units (weak SoC, small RAM, lossy 2.4 GHz Wi-Fi). Turning it
- * on applies [targets]; turning it off restores the [Snapshot] saved beforehand, or
+ * on applies [targets] (the display scale is a ceiling: it is lowered to 75% only if it is higher); turning it off restores the [Snapshot] saved beforehand, or
  * [defaults] when nothing was saved. The values themselves are stored by
  * AirPlayPersistence; this object only defines what the mode means, so it stays
  * unit-testable without Android. Only settings that help a weak unit are in the
@@ -14,7 +14,7 @@ import com.shilapi.xcertplay.media.MediaAudioBuffer
  * setting, and Spreadtrum decoder tuning stays out of this mode.
  */
 object WeakDeviceProfile {
-    /** Display scale while the mode is on; the settings screen accepts 30..160%. */
+    /** Display scale ceiling while the mode is on: lowered to 75% only if it is higher; the settings screen accepts 30..160%. */
     const val TARGET_DISPLAY_SCALE_PERCENT = 75
     const val TARGET_DIRECT_VIDEO_OUTPUT = true
     /** Wireless music buffer while the mode is on: the most stable preset, outlasting Wi-Fi gaps. */
