@@ -193,6 +193,8 @@
     <string name="diagnostics">Диагностика</string>
     <string name="discard_changes_and_exit_settings">Отменить изменения и выйти из настроек</string>
     <string name="disconnect">Отключить</string>
+    <string name="session_notification_channel">Подключение CarPlay</string>
+    <string name="session_notification_running">Подключение CarPlay активно</string>
     <string name="discovering_iphone">Поиск iPhone</string>
     <string name="display_and_performance">Экран и производительность</string>
     <string name="done">Готово</string>
