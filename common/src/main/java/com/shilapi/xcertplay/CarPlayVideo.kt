@@ -1,5 +1,10 @@
 package com.shilapi.xcertplay
 
+import com.shilapi.xcertplay.airplay.VideoRequestAdmission
+import com.shilapi.xcertplay.airplay.VideoResourceFile
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -17,7 +22,6 @@ import com.shilapi.xcertplay.orchestration.CarPlayController
 import com.shilapi.xcertplay.orchestration.CarPlayVideoListener
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.security.MessageDigest
@@ -31,7 +35,7 @@ import java.security.MessageDigest
 internal object CarPlayVideo : CarPlayVideoListener {
     private const val TAG = "DiPlay-Video"
     const val SKIP_MILLIS = 10_000
-    private const val URL_TIMEOUT_SECONDS = 10L
+    private const val LEGACY_URL_TIMEOUT_SECONDS = 10L
     private const val BACK_PLAY_GUARD_MILLIS = 2_000L
     private const val LIVE_OPEN_REQUEST_MILLIS = 30_000L
     private const val CARPLAY_TAP_REOPEN_MILLIS = 10_000L
@@ -41,7 +45,9 @@ internal object CarPlayVideo : CarPlayVideoListener {
     private const val EXTRA_PLAYER_GENERATION = "video_player_generation"
 
     private val main = Handler(Looper.getMainLooper())
-    private val sender = Executors.newSingleThreadExecutor { Thread(it, "diplay-video-reply").apply { isDaemon = true } }
+    private val sender = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>()) {
+        Thread(it, "diplay-video-reply").apply { isDaemon = true }
+    }
     @Volatile private var appContext: Context? = null
     @Volatile private var controller: CarPlayController? = null
     @Volatile private var diagnostic: (String) -> Unit = {}
@@ -60,6 +66,8 @@ internal object CarPlayVideo : CarPlayVideoListener {
     var playing = false
         private set
     var pendingSeekMillis: Int? = null
+    @Volatile internal var relayItemGeneration = 0L
+        private set
     // Separate user intent from iPhone playback messages and an Activity start not yet delivered.
     private var dismissedByUser = false
     private var waitingForLiveItem = false
@@ -121,6 +129,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
             resetSession()
         }
         appContext = context.applicationContext
+        if (controller !== next) invalidateIphoneItem()
         controller = next
         diagnostic = log
         next.videoListener = this
@@ -246,6 +255,31 @@ internal object CarPlayVideo : CarPlayVideoListener {
 
     override fun readParked(): Boolean? = appContext?.let(BydNavigationOutputs::parked)
 
+    override fun usesIphoneNetworkForVideo(): Boolean =
+        appContext?.let(AirPlayPersistence::loadVideoUseIphoneNetwork) == true
+
+    fun noteRelay(message: String) = note(message)
+
+    override fun claimVideoResourceResponse(streamId: Long, requestId: Long): Boolean = synchronized(urlRequestLock) {
+        streamId == this.streamId && pendingUrls[requestId]?.isDone == false && claimedReplies.add(requestId)
+    }
+
+    override fun onVideoResourceRejected(streamId: Long, reason: String, bodyBytes: Int) {
+        val item = synchronized(urlRequestLock) {
+            if (streamId != this.streamId) return
+            // The discarded body has no readable FCUP request ID. Fail this stream's bounded
+            // outstanding loads immediately; unrelated streams/items remain untouched.
+            val failed = pendingUrls.entries.count { (id, answer) ->
+                answer.completeExceptionally(IphoneVideoResourceRejectedException(reason, id))
+            }
+            noteRelay("event=resource_rejected stream=$streamId reason=$reason bytes=$bodyBytes failedLoads=$failed")
+            itemUuid
+        }
+        main.post {
+            if (this.streamId == streamId && itemUuid == item) activity?.onResourcePressure(reason)
+        }
+    }
+
     override fun onVideoAllowedChanged(allowed: Boolean) {
         if (!allowed) main.post {
             clearTapRequest()
@@ -331,7 +365,9 @@ internal object CarPlayVideo : CarPlayVideoListener {
         val receivedAt = SystemClock.uptimeMillis()
         val generation = commandGeneration
         main.post {
-            if (generation == commandGeneration) handle(streamId, message, receivedAt)
+            // An iPhone load answer is not a playback command. It always reaches onUrlLoaded, which hands it to the
+            // load still waiting for it or closes it: an answer dropped here would keep its cache file and slot.
+            if (generation == commandGeneration || message["type"] == "unhandledURL") handle(streamId, message, receivedAt)
             else note("video command ignored reason=closed_before_delivery")
         }
     }
@@ -355,7 +391,9 @@ internal object CarPlayVideo : CarPlayVideoListener {
     fun setPlaying(next: Boolean) {
         playbackStateRevision++
         if (next) dismissedByUser = false
+        val wasPlaying = playing
         playing = next
+        if (wasPlaying && !next) cancelPendingUrls()
         activity?.takeUnless { it.isFinishing }?.applyRate()
         streamId?.let {
             note("player state requested stream=$it playing=$next item=${identityFingerprint(itemUuid)}")
@@ -427,7 +465,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
     /** The player closed on the car (Back, or the car left P): pause, so the iPhone shows it paused. */
     fun onPlayerClosed(positionMillis: Int?) {
         positionMillis?.let { startMillis = it }
-        if (playing) setPlaying(false)
+        if (playing) setPlaying(false) else cancelPendingUrls()
     }
 
     /** Pause locally and ignore in-flight play requests briefly while the iPhone catches up. */
@@ -451,6 +489,9 @@ internal object CarPlayVideo : CarPlayVideoListener {
             dismissedLiveApp = itemApp
             streamId?.let { rememberInactiveItem(it, itemUuid) }
             playbackGeneration++
+            // Back on live does not go through onPlayerClosed, which cancels the iPhone loads in flight when the
+            // player closes (also while paused), so the same is done here for the item this Back drops.
+            cancelPendingUrls()
             url = null
             pendingSeekMillis = null
             startMillis = 0
@@ -487,11 +528,17 @@ internal object CarPlayVideo : CarPlayVideoListener {
     }
 
     private fun handle(streamId: Long, message: Map<String, Any?>, receivedAt: Long) {
+        if (message["type"] == "unhandledURL") {
+            onUrlLoaded(streamId, message)
+            return
+        }
         val request = message["kind"] == "request"
         val type = message["type"] as? String
         if (type == "insertPlayQueueItem") {
             val item = message["item"] as? Map<*, *>
-            note("queue item identity stream=$streamId app=${VideoDiagnostics.word(item?.get("clientBundleID"))} " +
+            // The report names no app, so this line carries the same fingerprint as its other identities
+            // instead of the bundle ID.
+            note("queue item identity stream=$streamId app=${identityFingerprint(item?.get("clientBundleID"))} " +
                 "source=${identityFingerprint(item?.get("Content-Location"))} uuid=${identityFingerprint(item?.get("uuid"))} " +
                 "player=${identityFingerprint(item?.get("playerLoggingID"))} " +
                 "playerItem=${identityFingerprint(item?.get("playerItemLoggingID"))} " +
@@ -601,11 +648,20 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 clearLiveWait()
                 clearDeferredOpen()
                 finishIphoneLoads() // a new item replaces one the iPhone did not stop first
-                this.streamId = streamId
-                url = item.url
-                itemUuid = item.uuid
-                streaming = queued?.get("mediaType") == "streaming"
-                note(VideoDiagnostics.queueItem(queued?.get("clientBundleID"), item.url, queued?.get("mediaType")))
+                synchronized(urlRequestLock) {
+                    if (this.streamId != streamId || url != item.url || !sameItemId(itemUuid, item.uuid)) {
+                        // A retained player keeps the data source it was loaded with, and with the relay on that
+                        // source carries the relay generation of its load. A new generation would end every later
+                        // load of that player as playback_ended, so its loads in flight are only cancelled, as on a
+                        // pause, and the player asks again on the new stream with the new item id.
+                        if (retainsSource) cancelPendingUrls() else invalidateIphoneItem()
+                    }
+                    this.streamId = streamId
+                    url = item.url
+                    itemUuid = item.uuid
+                    streaming = queued?.get("mediaType") == "streaming"
+                }
+                note(VideoDiagnostics.queueItem(item.url, queued?.get("mediaType")))
                 note("queue item fields=${VideoDiagnostics.keys(message.keys)} itemFields=${VideoDiagnostics.keys(queued?.keys ?: emptySet<Any>())}")
                 startMillis = resumePosition
                 if (openLiveItem || playLiveItem || openDeferredItem || playDeferredItem || liveHandoff) playing = true
@@ -669,7 +725,9 @@ internal object CarPlayVideo : CarPlayVideoListener {
                     return
                 }
                 if (nextPlaying) dismissedByUser = false
+                val wasPlaying = playing
                 playing = nextPlaying
+                if (wasPlaying && !playing) cancelPendingUrls()
                 // The iPhone starts the item at once, as Apple's receiver plays it straight
                 // away, so open the player now instead of waiting for Now Playing's video button.
                 if (playing) show()
@@ -705,7 +763,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
                     if (ownsItem) playerState() else null)
                 reply(streamId, if (!ownsItem && message["property"] == "hasEnabledAudio") response + ("value" to false) else response)
             }
-            "unhandledURL" -> onUrlLoaded(message)
             "stop", "removePlayQueueItem" -> {
                 val target = (message["item"] as? Map<*, *>)?.get("uuid") ?: message["uuid"]
                 val reason = when {
@@ -798,58 +855,200 @@ internal object CarPlayVideo : CarPlayVideoListener {
     }
 
     /** What the iPhone answered to [resolveOnIphone]. */
-    class LoadedUrl(val status: Int?, val data: ByteArray?, val location: String?)
+    class LoadedUrl(val status: Int?, val data: ByteArray?, val location: String?,
+        val headers: Map<String, List<String>> = emptyMap(), val file: VideoResourceFile? = null)
 
     private val pendingUrls = ConcurrentHashMap<Long, CompletableFuture<Map<*, *>>>()
+    private val claimedReplies = HashSet<Long>() // guarded by urlRequestLock; a subset of pendingUrls
     private val nextUrlRequest = AtomicLong(1)
+    private val urlRequestLock = Any()
+    private val urlAdmission = VideoRequestAdmission()
+    private var urlItemEpoch = 0L // guarded by urlRequestLock, including same-stream replacements
+    private val urlLoadStart = ThreadLocal<(() -> Unit)?>()
+    private val urlLoadRequest = ThreadLocal<((Long) -> Unit)?>()
+
+    internal fun <T> withUrlLoadStart(start: () -> Unit, onRequest: (Long) -> Unit = {}, load: () -> T): T {
+        val previous = urlLoadStart.get()
+        val previousRequest = urlLoadRequest.get()
+        urlLoadStart.set(start)
+        urlLoadRequest.set(onRequest)
+        return try { load() } finally {
+            if (previous == null) urlLoadStart.remove() else urlLoadStart.set(previous)
+            if (previousRequest == null) urlLoadRequest.remove() else urlLoadRequest.set(previousRequest)
+        }
+    }
+
+    internal fun notifyUrlLoadStarted() { urlLoadStart.get()?.invoke() }
+
 
     /**
      * Asks the iPhone to load a URL the car cannot (an app's own scheme), as Apple's receiver
      * does: unhandledURL request with FCUP_Response_URL / _IsContentKeyRequest / _RequestID, answered
      * with FCUP_Response_Data, _StatusCode and _Headers (Location). Blocking; a loader thread.
      */
-    fun resolveOnIphone(url: String): LoadedUrl? {
-        val stream = streamId ?: return null
+    fun resolveOnIphone(url: String): LoadedUrl? = resolveOnIphone(url, relayItemGeneration)
+
+    internal fun resolveOnIphone(url: String, generation: Long, relay: Boolean = false): LoadedUrl? {
         val id = nextUrlRequest.getAndIncrement()
+        urlLoadRequest.get()?.invoke(id)
+        val requestedAt = SystemClock.elapsedRealtime()
+        if (VideoLoadDiagnostics.TRACE_REQUESTS) noteRelay("event=load_enter request=$id generation=$generation urlChars=${url.length}")
+        if (Thread.currentThread().isInterrupted) {
+            noteRelay("event=load_cancelled request=$id reason=interrupted")
+            return null
+        }
+        val (itemEpoch, admissionEpoch) = synchronized(urlRequestLock) {
+            if (generation != relayItemGeneration) {
+                noteRelay("event=load_cancelled request=$id reason=playback_ended")
+                return null
+            }
+            urlItemEpoch to if (relay) urlAdmission.epochToken() else null
+        }
+        val ticket = admissionEpoch?.let { epoch ->
+            var admissionReason: String? = null
+            try {
+                urlAdmission.acquire(url.length, allowWaiting = true, expectedEpoch = epoch) { event ->
+                    if (event.stage == "rejected") admissionReason = event.reason
+                    if (VideoLoadDiagnostics.TRACE_REQUESTS || event.stage == "rejected")
+                        noteRelay("event=load_${event.stage} request=$id generation=$generation reason=${event.reason} " +
+                            "active=${event.active} waiting=${event.waiting} waitedMs=${event.waitedMs} urlChars=${url.length} " +
+                            "reservedBytes=${event.reservedBytes} limitBytes=${event.limitBytes} " +
+                            "availableHeapBytes=${event.availableHeapBytes} headroomBytes=${event.headroomBytes}")
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return null
+            } ?: run {
+                if (synchronized(urlRequestLock) { itemEpoch != urlItemEpoch }) return null
+                throw IphoneVideoResourceRejectedException("request_admission", id, admissionReason)
+            }
+        }
         val answer = CompletableFuture<Map<*, *>>()
-        pendingUrls[id] = answer
-        reply(stream, linkedMapOf(
-            "type" to "unhandledURL",
-            "kind" to "request",
-            "request" to linkedMapOf(
-                "FCUP_Response_URL" to url,
-                "FCUP_Response_IsContentKeyRequest" to false,
-                "FCUP_Response_RequestID" to id,
-            ),
-            "item" to linkedMapOf("uuid" to itemUuid),
-        ))
-        noteIphoneLoad(VideoDiagnostics.IphoneLoads.Kind.ASKED,
-            "asked the iPhone to load a ${VideoDiagnostics.scheme(url)} URL request=$id")
+        val (stream, item) = synchronized(urlRequestLock) {
+            if (generation != relayItemGeneration || itemEpoch != urlItemEpoch || ticket?.isCurrent() == false) {
+                noteRelay("event=load_cancelled request=$id reason=item_changed_before_send")
+                ticket?.close()
+                return null
+            }
+            val stream = streamId
+            val item = itemUuid
+            if (stream == null || item == null) { ticket?.close(); return null }
+            pendingUrls[id] = answer
+            stream to item
+        }
+        val legacyDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(LEGACY_URL_TIMEOUT_SECONDS)
+        fun remainingNanos(): Long = ticket?.remainingNanos() ?: (legacyDeadline - System.nanoTime()).coerceAtLeast(0)
+        var pendingSend: Runnable? = null
+        var outcome = "failed"
         val response = try {
-            answer.get(URL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        } catch (_: Exception) {
-            noteIphoneLoad(VideoDiagnostics.IphoneLoads.Kind.NO_ANSWER,
-                "no iPhone answer for request=$id within ${URL_TIMEOUT_SECONDS}s", warn = true)
+            notifyUrlLoadStarted()
+            pendingSend = reply(stream, linkedMapOf(
+                "type" to "unhandledURL",
+                "kind" to "request",
+                "request" to linkedMapOf(
+                    "FCUP_Response_URL" to url,
+                    "FCUP_Response_IsContentKeyRequest" to false,
+                    "FCUP_Response_RequestID" to id,
+                ),
+                "item" to linkedMapOf("uuid" to item),
+            ), shouldSend = { !answer.isDone && ticket?.isCurrent() != false && remainingNanos() > 0 },
+                onSending = { if (VideoLoadDiagnostics.TRACE_REQUESTS) noteRelay("event=load_sending request=$id") },
+                onSent = { if (VideoLoadDiagnostics.TRACE_REQUESTS || !it) noteRelay("event=load_sent request=$id success=$it") })
+            noteIphoneLoad(VideoDiagnostics.IphoneLoads.Kind.ASKED,
+                "asked the iPhone to load a ${VideoDiagnostics.scheme(url)} URL request=$id")
+            answer.get(remainingNanos(), TimeUnit.NANOSECONDS).also { outcome = "response" }
+        } catch (_: InterruptedException) {
+            outcome = "interrupted"
+            Thread.currentThread().interrupt()
+            null
+        } catch (error: ExecutionException) {
+            noteRelay("event=load_failed request=$id causes=${VideoLoadDiagnostics.causes(error)}")
+            val cause = error.cause
+            if (cause is IphoneVideoResourceRejectedException) throw cause
+            Log.w(TAG, "iPhone load failed request=$id")
+            null
+        } catch (_: java.util.concurrent.TimeoutException) {
+            outcome = "reply_timeout"
+            noteIphoneLoad(VideoDiagnostics.IphoneLoads.Kind.NO_ANSWER, "no iPhone answer for request=$id", warn = true)
+            null
+        } catch (_: java.util.concurrent.CancellationException) {
+            outcome = "cancelled"
+            null
+        } catch (error: Exception) {
+            noteRelay("event=load_failed request=$id causes=${VideoLoadDiagnostics.causes(error)}")
+            Log.w(TAG, "no iPhone answer for request=$id")
             null
         } finally {
-            pendingUrls.remove(id)
+            synchronized(urlRequestLock) {
+                pendingUrls.remove(id)
+                claimedReplies.remove(id)
+                pendingSend?.let { sender.remove(it) }
+                ticket?.close()
+            }
+            if (VideoLoadDiagnostics.TRACE_REQUESTS || outcome != "response" && outcome != "cancelled" && outcome != "interrupted")
+                noteRelay("event=load_finished request=$id outcome=$outcome elapsedMs=${SystemClock.elapsedRealtime() - requestedAt}")
         }
-        response ?: return null
+        if (response == null) {
+            closeResponse(runCatching { answer.getNow(null) }.getOrNull())
+            return null
+        }
+        if (generation != relayItemGeneration || streamId != stream || !sameItemId(itemUuid, item) ||
+            synchronized(urlRequestLock) { itemEpoch != urlItemEpoch }) {
+            noteRelay("event=load_discarded request=$id reason=item_changed_after_response")
+            closeResponse(response); return null
+        }
         val headers = response["FCUP_Response_Headers"] as? Map<*, *>
         return LoadedUrl(
             status = (response["FCUP_Response_StatusCode"] as? Number)?.toInt(),
             data = response["FCUP_Response_Data"] as? ByteArray,
             location = (headers?.get("Location") ?: headers?.get("location")) as? String,
+            headers = headers?.entries?.mapNotNull { (key, value) ->
+                val name = key as? String ?: return@mapNotNull null
+                val text = value as? String ?: return@mapNotNull null
+                name to listOf(text)
+            }?.toMap() ?: emptyMap(),
+            file = response["FCUP_Response_Data"] as? VideoResourceFile,
         )
     }
 
-    private fun onUrlLoaded(message: Map<String, Any?>) {
+    private fun invalidateIphoneItem() {
+        synchronized(urlRequestLock) {
+            relayItemGeneration++
+            cancelPendingUrls()
+        }
+    }
+
+    private fun cancelPendingUrls() {
+        synchronized(urlRequestLock) {
+            urlItemEpoch++
+            urlAdmission.cancelAll()
+            pendingUrls.values.forEach {
+                it.cancel(false)
+            }
+            pendingUrls.clear()
+            claimedReplies.clear()
+        }
+    }
+
+    private fun closeResponse(response: Map<*, *>?) {
+        (response?.get("FCUP_Response_Data") as? VideoResourceFile)?.close()
+    }
+
+    private fun onUrlLoaded(stream: Long, message: Map<String, Any?>) {
         val response = message["response"] as? Map<*, *>
         val id = (response?.get("FCUP_Response_RequestID") as? Number)?.toLong()
         noteIphoneLoad(VideoDiagnostics.IphoneLoads.Kind.ANSWER,
             "iPhone unhandledURL answer request=$id keys=${VideoDiagnostics.keys(message.keys)} " +
                 "responseKeys=${response?.keys?.let(VideoDiagnostics::keys)}")
-        if (id != null) pendingUrls[id]?.complete(response)
+        val accepted = synchronized(urlRequestLock) {
+            stream == streamId && id != null && pendingUrls[id]?.complete(response) == true
+        }
+        val body = response?.get("FCUP_Response_Data")
+        val bytes = (body as? ByteArray)?.size?.toLong() ?: (body as? VideoResourceFile)?.length ?: 0L
+        val status = (response?.get("FCUP_Response_StatusCode") as? Number)?.toInt() ?: -1
+        if (VideoLoadDiagnostics.TRACE_REQUESTS || status !in 200..299 && status != 0)
+            noteRelay("event=load_response request=${id ?: -1} stream=$stream accepted=$accepted status=$status bytes=$bytes")
+        if (!accepted) closeResponse(response)
     }
 
     // While the player is closed the item stays paused where it was, so the iPhone keeps its position.
@@ -865,8 +1064,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
         reply(stream, VideoInCar.playbackStateNotification(playing, itemUuid, playerState()), playbackStateRevision)
     }
 
-    private fun reply(streamId: Long, message: Map<String, Any?>, expectedStateRevision: Long? = null) {
-        val target = controller ?: return
+    private fun reply(streamId: Long, message: Map<String, Any?>, expectedStateRevision: Long? = null,
+        shouldSend: () -> Boolean = { true }, onSending: () -> Unit = {}, onSent: (Boolean) -> Unit = {},
+    ): Runnable? {
+        val target = controller ?: return null
         val expectedSession = commandGeneration
         val expectedItem = itemUuid
         val stateMessage = message["type"] == "playbackState"
@@ -875,27 +1076,32 @@ internal object CarPlayVideo : CarPlayVideoListener {
         if (queueMessage) note("queue notification queued stream=$streamId event=${VideoDiagnostics.word(message["name"])}")
         if (stateMessage) note("playback state notification queued stream=$streamId state=${VideoDiagnostics.word(message["name"])} " +
             "item=${identityFingerprint(expectedItem)}")
-        sender.execute {
+        val work = Runnable {
             if (controller !== target || commandGeneration != expectedSession) {
                 note("video reply skipped reason=old_session stream=$streamId")
-                return@execute
+                return@Runnable
             }
             if (expectedStateRevision != null && (controller !== target || playbackStateRevision != expectedStateRevision ||
                 this.streamId != streamId || !sameItemId(itemUuid, expectedItem) || url == null)) {
                 note("playback state notification skipped reason=stale_state stream=$streamId")
-                return@execute
+                return@Runnable
             }
+            if (!shouldSend()) return@Runnable
+            try { onSending() } catch (_: Exception) { }
             if (stateMessage) note("playback state notification write_begin stream=$streamId " +
                 "state=${VideoDiagnostics.word(message["name"])} item=${identityFingerprint(expectedItem)}")
             // A reply that cannot be sent must never take CarPlay down with it.
             val sent = runCatching { target.sendVideoMessage(streamId, message) }
                 .onFailure { note("reply ${VideoDiagnostics.word(message["type"])} failed: ${it.javaClass.simpleName}", warn = true) }
                 .getOrDefault(false)
+            try { onSent(sent) } catch (_: Exception) { }
             if (!sent) note("reply ${VideoDiagnostics.word(message["type"])} not sent", warn = true)
             if (queueMessage) note("queue notification sent=$sent stream=$streamId event=${VideoDiagnostics.word(message["name"])}")
             if (message["type"] == "playbackState") note("playback state notification sent=$sent stream=$streamId " +
                 "state=${VideoDiagnostics.word(message["name"])} item=${identityFingerprint(expectedItem)}")
         }
+        sender.execute(work)
+        return work
     }
 
     private fun show(retryOnTimeout: Boolean = true) {
@@ -1046,14 +1252,18 @@ internal object CarPlayVideo : CarPlayVideoListener {
         cancelLiveRemoval()
         pendingTappedItem = null
         playbackGeneration++
+        activity?.releasePlaybackResources()
+        synchronized(urlRequestLock) {
+            invalidateIphoneItem()
+            url = null
+            itemUuid = null
+        }
         finishIphoneLoads()
         dismissedByUser = false
         clearLiveWait()
         clearDeferredOpen()
         cancelOpening()
         openAfterClose = false
-        url = null
-        itemUuid = null
         playing = false
         pendingSeekMillis = null
         activity?.finish()
