@@ -200,6 +200,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">Discard changes and exit settings</string>
     <string name="disconnect">Disconnect</string>
+    <string name="session_notification_channel">CarPlay connection</string>
+    <string name="session_notification_running">CarPlay connection running</string>
     <string name="discovering_iphone">Discovering iPhone</string>
     <string name="display_and_performance">Display and performance</string>
     <string name="done">Done</string>
