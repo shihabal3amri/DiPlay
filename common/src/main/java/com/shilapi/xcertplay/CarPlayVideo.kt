@@ -536,9 +536,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
         val type = message["type"] as? String
         if (type == "insertPlayQueueItem") {
             val item = message["item"] as? Map<*, *>
-            // The report names no app, so this line carries the same fingerprint as its other identities
-            // instead of the bundle ID.
-            note("queue item identity stream=$streamId app=${identityFingerprint(item?.get("clientBundleID"))} " +
+            note("queue item identity stream=$streamId " +
                 "source=${identityFingerprint(item?.get("Content-Location"))} uuid=${identityFingerprint(item?.get("uuid"))} " +
                 "player=${identityFingerprint(item?.get("playerLoggingID"))} " +
                 "playerItem=${identityFingerprint(item?.get("playerItemLoggingID"))} " +
