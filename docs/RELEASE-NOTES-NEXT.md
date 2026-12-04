@@ -4,3 +4,4 @@ Changes through DiPlay 0.2.22 are documented in [0.2.22 release notes](RELEASE-N
 
 - Add French. Choose it in **Settings → Language**; on Android 13+ it also appears in Android's per-app language settings. The website is not translated yet.
 - Add Brazilian Portuguese. Choose it in **Settings → Language**; on Android 13+ it also appears in Android's per-app language settings. The website is not translated yet.
+- French also covers the phone pages for settings backup and the access code, and the sample Home and map host apps.
