@@ -792,6 +792,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">请打开车机 Wi-Fi 以扫描网络。</string>
     <string name="settings_wifi_channel_scan_band_change">当前选择为 %1$s。使用信道 %2$d 会将 Wi-Fi Direct 切换到 2.4 GHz。</string>
     <string name="settings_wifi_channel_scan_session_running">CarPlay 连接时无法扫描。</string>
+    <string name="settings_weak_device_mode">低配车机模式（实验性）</string>
+    <string name="settings_weak_device_mode_description" formatted="false">专为低配车机设计的一键开关：将分辨率降至 75%（如果高于 75%），使用直接视频输出，并将音乐缓冲（无线）设为最稳定的值，音乐开始和暂停会稍有延迟。开启期间，画面调整不适用。关闭后会撤销开启期间对这些设置所做的任何更改。下次 CarPlay 连接时生效。</string>
     <string name="settings_fps_counter">FPS 计数器</string>
     <string name="settings_fps_counter_description">在 CarPlay 右上角显示计数器：每秒显示的帧数（50 及以上为绿色，30 及以上为黄色，低于 30 为红色）、每秒从 iPhone 接收的帧数以及解码时间。画面静止时帧数很少，因为 iPhone 不发送帧。</string>
     <string name="car_button_in_carplay">CarPlay 中的车辆按钮</string>

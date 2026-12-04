@@ -826,6 +826,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">네트워크를 스캔하려면 차량 Wi-Fi를 켜세요.</string>
     <string name="settings_wifi_channel_scan_band_change">현재 선택은 %1$s입니다. 채널 %2$d을 사용하면 Wi-Fi Direct가 2.4 GHz로 전환됩니다.</string>
     <string name="settings_wifi_channel_scan_session_running">CarPlay가 연결된 동안에는 스캔할 수 없습니다.</string>
+    <string name="settings_weak_device_mode">저사양 헤드 유닛 모드 (실험 기능)</string>
+    <string name="settings_weak_device_mode_description" formatted="false">느린 헤드 유닛용 스위치 하나: 해상도가 75%보다 높으면 75%로 낮추고, 직접 영상 출력을 사용하며, 음악 버퍼(무선 CarPlay)를 가장 안정적인 값으로 설정합니다(음악 시작과 일시 정지가 늦어집니다). 켜져 있는 동안에는 화면 조정이 적용되지 않습니다. 끄면 켜져 있는 동안 해당 설정에 가한 변경이 모두 되돌려집니다. 다음 CarPlay 연결부터 적용됩니다.</string>
     <string name="settings_fps_counter">FPS 표시기</string>
     <string name="settings_fps_counter_description">CarPlay 오른쪽 위에 초당 표시 프레임 수(50 이상은 녹색, 30 이상은 노란색, 그 미만은 빨간색), iPhone에서 초당 수신한 프레임 수, 디코딩 시간을 표시합니다. 정지 화면에서는 iPhone이 프레임을 보내지 않으므로 표시되는 프레임 수가 적습니다.</string>
     <string name="car_button_in_carplay">CarPlay의 차량 버튼</string>

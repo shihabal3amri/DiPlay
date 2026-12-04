@@ -829,6 +829,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">Bật Wi-Fi của xe để quét các mạng.</string>
     <string name="settings_wifi_channel_scan_band_change">Lựa chọn hiện tại của bạn là %1$s. Dùng kênh %2$d sẽ chuyển Wi-Fi Direct sang 2.4 GHz.</string>
     <string name="settings_wifi_channel_scan_session_running">Không thể quét khi CarPlay đang kết nối.</string>
+    <string name="settings_weak_device_mode">Chế độ hệ thống giải trí yếu (thử nghiệm)</string>
+    <string name="settings_weak_device_mode_description">Một công tắc cho các hệ thống giải trí chậm: giảm Độ phân giải xuống 75% nếu cao hơn, dùng Xuất video trực tiếp và đặt Bộ đệm nhạc (CarPlay không dây) ở giá trị ổn định nhất, nên nhạc sẽ bắt đầu và tạm dừng muộn hơn. Trong khi bật, điều chỉnh hình ảnh không được áp dụng. Tắt sẽ hoàn tác mọi thay đổi đã thực hiện với các cài đặt đó trong khi bật. Áp dụng ở lần kết nối CarPlay tiếp theo.</string>
     <string name="settings_fps_counter">Bộ đếm FPS</string>
     <string name="settings_fps_counter_description">Hiện bộ đếm ở góc trên bên phải của CarPlay: số khung hình hiển thị mỗi giây (xanh lá từ 50, vàng từ 30, đỏ khi thấp hơn), số khung hình nhận từ iPhone mỗi giây và thời gian giải mã. Màn hình đứng yên sẽ hiện ít khung hình vì iPhone không gửi khung nào.</string>
     <string name="car_button_in_carplay">Nút xe trong CarPlay</string>

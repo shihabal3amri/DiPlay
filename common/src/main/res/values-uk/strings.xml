@@ -744,6 +744,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">Увімкніть Wi-Fi автомобіля, щоб сканувати мережі.</string>
     <string name="settings_wifi_channel_scan_band_change">Поточний вибір: %1$s. Використання каналу %2$d перемкне Wi-Fi Direct на 2,4 ГГц.</string>
     <string name="settings_wifi_channel_scan_session_running">Сканування недоступне, доки підключено CarPlay.</string>
+    <string name="settings_weak_device_mode">Режим слабкого головного пристрою (експериментально)</string>
+    <string name="settings_weak_device_mode_description">Один перемикач для повільних головних пристроїв: знижує Роздільну здатність до 75 %, якщо вона вища, вмикає Прямий вивід відео та ставить Буфер музики (бездротовий CarPlay) на найстабільніше значення, тож музика починається і ставиться на паузу пізніше. Поки його ввімкнено, налаштування зображення не застосовуються. Вимкнення скасовує будь-які зміни цих налаштувань, зроблені, поки режим був увімкнений. Застосовується під час наступного підключення CarPlay.</string>
     <string name="settings_fps_counter">Лічильник FPS</string>
     <string name="settings_fps_counter_description">Показує лічильник у правому верхньому куті CarPlay: кадри на екрані за секунду (зелений від 50, жовтий від 30, червоний нижче), кадри від iPhone за секунду і час декодування. На нерухомому екрані кадрів мало, бо iPhone їх не надсилає.</string>
     <string name="car_button_in_carplay">Кнопка автомобіля в CarPlay</string>
