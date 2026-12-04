@@ -573,5 +573,60 @@
     "diagnosticsTitle": "Lütfen 0.2.22'den yeni raporlar gönderin",
     "diagnosticsText": "1. 0.2.22'ye güncelleyin, sorunu yeniden oluşturun ve hatanın saatini not edin. 2. Ayarlar → Teşhis → Teşhis raporunu kaydet'i açın. Android 10+ raporu genellikle Downloads/DiPlay klasörüne kaydeder; Android 7.0–9'da DiPlay depolama izni ister ve aynı yere kaydeder. Depolama veya dosya seçici kullanılamıyorsa yedek onay ekranını izleyin ve Raporu görüntüle/Paylaş'ı kullanın. 3. TXT dosyasını inceleyin ve şifreleri ve kişisel bilgileri silin. Raporlar otomatik olarak yüklenmez. 4. Mevcut kaydınıza ekleyin: https://github.com/shihabal3amri/DiPlay/issues Veya yeni bir kayıt oluşturun: https://github.com/shihabal3amri/DiPlay/issues/new/choose Araç/ana ünite modeli, DiLink/Android/donanım yazılımı, iPhone/iOS, bağlantı türü, kimlik doğrulama yöntemi (Yerel veya USB/CH341), ilgili ayarlar, yeniden oluşturma adımları, beklenen/gerçek sonuç ve hatanın saatini belirtin.",
     "newIssue": "Yeni kayıt oluştur"
+  },
+  "fr": {
+    "name": "Français",
+    "installGuide": "docs/INSTALL.fr.md",
+    "privacyGuide": "docs/PRIVACY.fr.md",
+    "readme": "README.fr.md",
+    "dir": "ltr",
+    "tag": "Projet communautaire indépendant",
+    "badge": "PRÉVERSION PUBLIQUE",
+    "downloads": "{count} téléchargements",
+    "title": "Votre iPhone.\nChez lui dans votre voiture.",
+    "intro": "Cartes, musique et conversations sur l’écran de votre voiture. DiPlay apporte CarPlay filaire et sans fil aux autoradios Android compatibles, avec l’interface familière de DiAuto.",
+    "download": "Télécharger l’APK",
+    "install": "Comment l’installer",
+    "promise": "Aucun jailbreak, dongle, compte ni serveur d’authentification requis.",
+    "requires": "Installez-le sur la voiture, pas sur l’iPhone. Android 7.0+ (API 24) ; la prise en charge d’Android 7.0–8.1 est nouvelle et doit encore être testée sur des véhicules. L’USB et le sans fil sont disponibles ; le sans fil utilise le point d’accès de la voiture, le Wi-Fi Direct ou Wi-Fi existant / même réseau local. La compatibilité dépend de l’autoradio, du micrologiciel et d’iOS.",
+    "gallery": "Une conduite familière",
+    "captions": [
+      "Un écran d’accueil clair, avec des commandes sans fil et USB alignées.",
+      "Ancien écran des paramètres, en anglais. La version 0.2.14 regroupe les paramètres en catégories avec recherche."
+    ],
+    "setup": "Installer sur votre voiture",
+    "steps": [
+      "À l’arrêt, téléchargez l’APK et installez-le avec la méthode prise en charge par votre autoradio.",
+      "Ouvrez DiPlay et autorisez les accès demandés au Bluetooth, au Wi-Fi/à la localisation et au microphone.",
+      "Activez le point d’accès intégré de la voiture (5 GHz si possible). Dans Paramètres → Connexion → Ouvrir la configuration de la connexion, choisissez Point d’accès intégré de la voiture et enregistrez son nom et son mot de passe exacts. Gardez le Wi-Fi et le Bluetooth du téléphone activés, associez-le à la voiture, puis touchez Connecter le téléphone et acceptez les invites du téléphone.",
+      "En filaire, branchez un câble USB de données et choisissez Se connecter en USB. Approuvez toute invite USB, « Se fier » ou VPN local."
+    ],
+    "adb": "Aide à l’installation et à la connexion",
+    "bssid": "ADB n’est pas nécessaire pour un usage courant. Les options d’installation de l’APK dépendent de la voiture. Aucune saisie manuelle d’adresse MAC.",
+    "whats": "Nouveautés de la 0.2.22",
+    "features": [
+      "Le CarPlay sans fil via le point d’accès de la voiture se connecte de nouveau sur les autoradios BYD DiLink 3.0 et 4.0 où la 0.2.21 restait sur « Ouverture de CarPlay ».",
+      "La musique est de nouveau lue à la vitesse de l’iPhone en Wi-Fi, sans l’accélération ni les saccades de la 0.2.21.",
+      "En USB, les messages vocaux WeChat, l’app Dictaphone et la dictée enregistrent votre voix au lieu du silence.",
+      "CarPlay filaire se connecte dès la première tentative après un rebranchement, et l’écran CarPlay indique pourquoi une connexion a échoué et ce qu’il faut changer.",
+      "DiPlay est disponible en coréen et en turc.",
+      "Nouvelles options, désactivées par défaut : garder CarPlay dans la fiche du lanceur, annonces de navigation qui demandent le focus audio, carte du tableau de bord DiLink 3.0 en plein écran et carte du tableau de bord sur le Denza N9. Testez les fonctions facultatives à l’arrêt."
+    ],
+    "compat": "Avant de l’essayer",
+    "compatText": "Une préversion publique, pas un produit certifié Apple. L’authentification utilise une identité d’accessoire expérimentale récupérée dans un micrologiciel public ; son acceptation future n’est pas garantie. Certains autoradios présentent encore des saccades ou ignorent les changements de taille des icônes. Commencez avec 30 fps et le HEVC désactivé ; essayez une résolution plus basse si nécessaire.",
+    "update": "Mises à jour et signature",
+    "updateText": "Installez par-dessus la version publique précédente pour conserver les paramètres ; la clé de signature publique n’a pas changé. Les versions de test utilisent un paquet d’application distinct.",
+    "follow": "Recevoir les mises à jour des versions",
+    "followText": "Actualités et nouvelles versions sur Telegram.",
+    "telegram": "Suivre sur Telegram",
+    "notes": "Notes de version et sommes de contrôle",
+    "source": "Code source",
+    "feedback": "Signaler un problème",
+    "privacy": "Confidentialité",
+    "footer": "Projet indépendant basé sur xcertplay, avec une interface inspirée de DiAuto. Sans affiliation avec Apple ni BYD. CarPlay et son icône appartiennent à Apple Inc.",
+    "supportScope": "Ces projets sont centrés sur les voitures BYD. Ils peuvent fonctionner sur d’autres marques, mais celles-ci ne sont pas prises en charge, et il n’est pas prévu d’en ajouter la prise en charge ni de corriger les incompatibilités propres à une marque.",
+    "diagnosticsTitle": "Merci d’envoyer de nouveaux rapports de la 0.2.22",
+    "diagnosticsText": "1. Passez à la 0.2.22, reproduisez le problème et notez l’heure de la panne. 2. Ouvrez Paramètres → Diagnostics → Enregistrer un rapport de diagnostic. Android 10+ enregistre normalement dans Downloads/DiPlay ; Android 7.0–9 demande l’accès au stockage et enregistre aussi à cet endroit. Si le stockage ou le sélecteur n’est pas disponible, suivez la confirmation de repli et utilisez Afficher le rapport/Partager. 3. Relisez le TXT et retirez les mots de passe et les informations privées. Les rapports ne sont pas envoyés automatiquement. 4. Joignez-le à votre ticket existant : https://github.com/shihabal3amri/DiPlay/issues Ou créez-en un nouveau : https://github.com/shihabal3amri/DiPlay/issues/new/choose Indiquez le modèle du véhicule/de l’autoradio, DiLink/Android/micrologiciel, iPhone/iOS, le type de connexion, le mode d’authentification (Local ou USB/CH341), les paramètres concernés, les étapes pour reproduire, le résultat attendu/obtenu et l’heure de la panne.",
+    "newIssue": "Créer un nouveau ticket"
   }
 }
