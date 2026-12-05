@@ -187,14 +187,18 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
                 Outcome.OTHER_ACTIVE -> publish(Status(State.OTHER))
                 Outcome.UNSUPPORTED -> publish(Status(State.UNSUPPORTED, result?.get("code")))
                 else -> {
-                    // A file that rollback kept, or a selection whose answer never came, may be in use by the cluster.
-                    // Remember it, so the check at the next start finds out even if the probe below gets no answer.
+                    // A file that rollback kept, or a selection whose answer never came, may be in use by the cluster
+                    // even when this probe's read-back still shows the car's own: a selection can be acknowledged
+                    // and land on the cluster much later, after this probe already ran, so one read here proves
+                    // nothing either way. Set the flag after the probe, not before, so a read-back that still shows
+                    // the car's own cannot clear it: only a later, separate check (at the next start, once enough
+                    // time has passed for the cluster to settle) is trusted to give the file up.
+                    probe(app)
                     if (action == BydClusterAdasThemeMain.INSTALL && outcome == Outcome.FAILED &&
                         (result == null || result["code"] == "rollback")
                     ) {
                         BydOutputSettings.setAdasPackInstalled(app, true)
                     }
-                    probe(app)
                 }
             }
             return outcome

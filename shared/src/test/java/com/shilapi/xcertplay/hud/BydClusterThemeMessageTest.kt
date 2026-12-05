@@ -76,6 +76,24 @@ class BydClusterThemeMessageTest {
         assertEquals("", BydClusterThemeMessage.parse(bytes(selectDefault))!!.activePath)
     }
 
+    @Test fun aReplyThatDoesNotLookLikeAHansIsReadAsNoAnswer() {
+        // A real Han's reply never has an empty third string while the first names the resource family: that would
+        // be indistinguishable from "the car's own is active" and let an install go ahead over another app's theme.
+        val emptyThird = BydClusterThemeMessage.parse(
+            BydClusterThemeMessage.packet(1001, 4, 1, listOf("Di3F_DynastyOceanTranslate_V0001", "", "", "", "")),
+        )!!
+        assertEquals("", emptyThird.activePath)
+        // A reply with a path but a different (or missing) resource family is not a Han's reply either.
+        val wrongFamily = BydClusterThemeMessage.parse(
+            BydClusterThemeMessage.packet(1001, 4, 1, listOf("SomeOtherFamily", "", "default", "", "default")),
+        )!!
+        assertEquals("", wrongFamily.activePath)
+        val noFamily = BydClusterThemeMessage.parse(
+            BydClusterThemeMessage.packet(1001, 4, 1, listOf("", "", "default", "", "default")),
+        )!!
+        assertEquals("", noFamily.activePath)
+    }
+
     @Test fun textThatIsNotAscii() {
         val reply = BydClusterThemeMessage.parse(bytes(unicodeReply))!!
         assertEquals(BydClusterThemeMessage.SELECT_REPLY, reply.cmd)

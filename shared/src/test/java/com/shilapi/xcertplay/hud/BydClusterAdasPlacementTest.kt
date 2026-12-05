@@ -175,6 +175,19 @@ class BydClusterAdasPlacementTest {
         assertTrue(BydOutputSettings.adasPackRetired(context))
     }
 
+    @Test fun aFileThatRollbackKeptSurvivesTheSameCallsProbeEvenWhenItStillShowsTheCarsOwn() {
+        // The reply to a selection can land on the cluster long after rollback() already read back the car's own,
+        // so the probe right after a rollback proves nothing either way. The flag must come from the rollback
+        // itself, not from that probe, even when the probe's answer (unlike "no answer") looks conclusive.
+        helper = { command -> if (" install " in command) line(Status.FAILED, "code" to "rollback") else probeReply("NONE") }
+        var outcome: Outcome? = null
+        BydClusterAdasPlacement.install(context) { outcome = it }
+        assertEquals(Outcome.FAILED, outcome)
+        assertEquals(1, helperCommands("probe").size)
+        assertEquals(State.NOT_INSTALLED, BydClusterAdasPlacement.status.state)
+        assertTrue(BydOutputSettings.adasPackInstalled(context))
+    }
+
     @Test fun theRecordOfAKeptFileIsClearedWhenTheNextStartFindsNothingInTheCluster() {
         helper = { command -> if (" install " in command) line(Status.FAILED, "code" to "rollback") else null }
         BydClusterAdasPlacement.install(context) {}
