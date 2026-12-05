@@ -74,6 +74,13 @@ class BydClusterThemeMessageTest {
         )!!
         assertEquals(file, selected.activePath)
         assertEquals("", BydClusterThemeMessage.parse(bytes(selectDefault))!!.activePath)
+        // After the cluster restarts with the car's own resource loaded, a Han reports the translate folder itself,
+        // with no file name: this is the reply format BydClusterAdasTheme.isDefault() treats as the car's own.
+        val folder = "/data/cells/cell2-rw/data/media/0/.cluster/translate/"
+        val afterRestart = BydClusterThemeMessage.parse(
+            BydClusterThemeMessage.packet(1001, 4, 1, listOf("Di3F_DynastyOceanTranslate_V0001", "", folder, "", "default")),
+        )!!
+        assertEquals(folder, afterRestart.activePath)
     }
 
     @Test fun aReplyThatDoesNotLookLikeAHansIsReadAsNoAnswer() {
