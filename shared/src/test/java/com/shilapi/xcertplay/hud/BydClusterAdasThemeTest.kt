@@ -144,6 +144,21 @@ class BydClusterAdasThemeTest {
         assertEquals("UNKNOWN", tool(car(null)).probe()["state"])
     }
 
+    @Test fun anEmptyPathIsNeverReadAsTheCarsOwn() {
+        // "" only comes from BydClusterThemeMessage.Reply.activePath when it could not make sense of the reply
+        // (an empty third string, or a reply that is not a Han's at all); it must never be read as "NONE".
+        assertEquals("OTHER", tool(car("")).probe()["state"])
+    }
+
+    @Test fun anotherAppsResourceInUseIsNeverReplacedWhenTheReplyIsUnrecognised() {
+        val channel = car("")
+        val result = tool(channel).install(30)
+        assertEquals(Status.OTHER_ACTIVE, result.status)
+        assertEquals("", result["path"])
+        assertEquals(emptyList<String>(), channel.calls)
+        assertFalse(translate.exists())
+    }
+
     @Test fun aProbeReportsWhyTheCarsFilesDoNotFit() {
         themeFile.writeBytes(theme(clusterQml.replace("adas2dNaviWindowBg", "other"), centerQml))
         assertEquals("missing-adas2dNaviWindowBg", tool(car()).probe()["code"])

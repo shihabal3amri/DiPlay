@@ -23,16 +23,29 @@ internal object BydClusterThemeMessage {
     private const val FIRST_STRING = 92
     private const val FIELDS = 12
     private const val INTS = 5
+    private const val FAMILY_AT = 0
     private const val ACTIVE_PATH_AT = 2
     private const val MAX_TEXT = 65_536
+
+    /** What a Han always names the resource family as, in the first string of a query reply. */
+    private const val RESOURCE_FAMILY = "Di3F_DynastyOceanTranslate_V0001"
 
     class Reply(val cmd: Int, val sub: Int, val ints: List<Int>, val strings: List<String>) {
         /**
          * The file the cluster has selected. On a Han the first string is always the name of the resource family
          * (`Di3F_DynastyOceanTranslate_V0001`) and the third is the selection: the full path of a file from the
          * translate folder, or `default` for the car's own.
+         *
+         * "" when the reply does not look like a Han's: the third string is empty, which a real reply never sends,
+         * or the first string is not the resource family's name. Callers must treat "" as no answer, never as the
+         * car's own resource selected: a reply in another layout, or one `parse` could not make sense of, would
+         * otherwise read as "the car's own is active" and an install could go ahead over another app's theme.
          */
-        val activePath: String get() = strings.getOrElse(ACTIVE_PATH_AT) { "" }
+        val activePath: String get() {
+            val path = strings.getOrElse(ACTIVE_PATH_AT) { "" }
+            val family = strings.getOrElse(FAMILY_AT) { "" }
+            return if (path.isNotEmpty() && family == RESOURCE_FAMILY) path else ""
+        }
     }
 
     /** Asks which language resource is active: the reply holds its kind in the first integer and its path in [Reply.activePath]. */

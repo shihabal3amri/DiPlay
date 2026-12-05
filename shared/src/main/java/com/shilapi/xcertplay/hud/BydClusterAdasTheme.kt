@@ -254,8 +254,11 @@ internal class BydClusterAdasTheme(
     private fun ownName(path: String): String? = path.substringAfterLast('/').takeIf { OWN_PACK.matches(it) }
 
     // A path that ends at the folder names no file: a Han reports that after the cluster restarts, with its own resource loaded.
+    // An empty path is never the car's own: [BydClusterThemeMessage.Reply.activePath] only reads "" when it could not
+    // make sense of the reply, and such a reply must never be read as "the car's own resource is active". (An empty
+    // path already fails every check below, since "" is neither "default" nor a path ending in "/" or the language file.)
     private fun isDefault(path: String) =
-        path.isEmpty() || path == DEFAULT_SELECTION || path.endsWith("/") || path.substringAfterLast('/') == LANGUAGE_FILE_NAME
+        path == DEFAULT_SELECTION || path.endsWith("/") || path.substringAfterLast('/') == LANGUAGE_FILE_NAME
 
     companion object {
         const val THEME_PATH = "/system/lib64/cluster_theme1.rcc"
