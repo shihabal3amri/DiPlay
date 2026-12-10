@@ -52,8 +52,9 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
     /**
      * Keeps the car from connecting this session's music link again while CarPlay runs: the stock Android 9
      * sink accepts no link, incoming or its own, from a device whose priority is OFF. The car's setting is
-     * noted first and given back by [restore]. Returns the report line, or null when the hold is already in
-     * place for this iPhone.
+     * noted first and given back by [restore]; only a setting that is plain ON is turned off, because that is
+     * the only one an app can give back. Returns the report line, or null when the hold is already in place
+     * for this iPhone.
      */
     fun hold(link: CarMusicLink, address: String): String? {
         val note = runCatching { journal.held() }.getOrNull()
@@ -68,6 +69,7 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
             ?: return "car Bluetooth music not held off: the car's setting for it can't be read; it is dropped each time it comes back"
         // Already off in the car (or left off by a session that lost its note): nothing to give back later.
         if (before == PRIORITY_OFF) return "car Bluetooth music already off in the car's setting for this iPhone"
+        if (before != PRIORITY_ON) return notGivenBack(before)
         if (!runCatching { journal.writeHeld(HeldPriority(address, before)) }.getOrDefault(false)) {
             return "car Bluetooth music not held off: the restore note could not be saved"
         }
@@ -92,6 +94,11 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
     private fun holdAgain(link: CarMusicLink, address: String): String? {
         val now = link.priority(address) ?: return null
         if (now == PRIORITY_OFF) return null
+        if (now != PRIORITY_ON) {
+            // The car has put a value of its own there since; the old note must not overwrite it later.
+            clearHeld()
+            return notGivenBack(now)
+        }
         // The setting the car has now is the one to give back.
         if (!runCatching { journal.writeHeld(HeldPriority(address, now)) }.getOrDefault(false)) {
             return "car Bluetooth music not held off: the restore note could not be saved"
@@ -108,6 +115,15 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
             }
         }
     }
+
+    /**
+     * BluetoothA2dpSink.setPriority() takes only ON and OFF from an app and answers false to any other value,
+     * such as "undefined" (-1) on a head unit that never set one. Such a setting could be turned off but never
+     * given back, so it is left alone.
+     */
+    private fun notGivenBack(priority: Int): String =
+        "car Bluetooth music not held off: the car's setting for it ($priority) is one an app can't give back; " +
+            "it is dropped each time it comes back"
 
     /** Gives back the car's setting DiPlay turned off. Returns the report line, or null when nothing is held. */
     private fun release(link: CarMusicLink): String? {
@@ -215,6 +231,8 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
     companion object {
         /** BluetoothProfile.PRIORITY_OFF, hidden from the public SDK. */
         const val PRIORITY_OFF = 0
+        /** BluetoothProfile.PRIORITY_ON, hidden from the public SDK. */
+        const val PRIORITY_ON = 100
 
         /** Why this session leaves the car's music link alone, or null to drop it. */
         fun skipReason(enabled: Boolean, carBluetoothAudio: Boolean, address: String?): String? = when {
@@ -238,9 +256,10 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
  * In the stock Android 9 sink, an A2DP stream that starts while the sink holds no audio focus gets an
  * AVRCP pause straight away, so the iPhone pauses CarPlay music (#877, #1343). Only the music link goes;
  * calls (HFP) and the pairing stay. The car's connection setting (priority) for that link is also turned
- * off for the session, so the car can't bring the link back in the middle of the music; a link that comes
- * back anyway is dropped again. Some seconds after the session ends, unless a new session took over, the
- * setting is given back and only a link DiPlay dropped is connected again, if the iPhone is still paired.
+ * off for the session when it is plain ON (the value an app can give back), so the car can't bring the link
+ * back in the middle of the music; a link that comes back anyway is dropped again. Some seconds after the
+ * session ends, unless a new session took over, the setting is given back and only a link DiPlay dropped is
+ * connected again, if the iPhone is still paired.
  * A note saved before each change gives everything back after an app kill.
  * The calls are hidden platform methods; a head unit that refuses them is reported, not retried. Android 9
  * and 10 hide connect(), getPriority() and setPriority() of the sink from apps (only disconnect() is on the
