@@ -141,7 +141,8 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
             // Can't happen after a hold went through, unless the platform changed under a kept note.
             null -> {
                 clearHeld()
-                "car Bluetooth music setting can't be given back on this head unit; the car resets it at its next start"
+                "car Bluetooth music setting can't be given back on this head unit: setPriority() is not available; " +
+                    "it stays off until the car's own Bluetooth settings turn it on again"
             }
             false -> "car Bluetooth music setting give-back refused; DiPlay tries again when it opens"
         }

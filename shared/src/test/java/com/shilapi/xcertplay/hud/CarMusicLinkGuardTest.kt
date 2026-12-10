@@ -365,6 +365,16 @@ class CarMusicLinkGuardTest {
     }
 
     @Test
+    fun aGiveBackWithoutSetPriorityDoesNotPromiseTheCarWillResetIt() {
+        val journal = FakeJournal(held = HeldPriority(phone, 100))
+        val line = CarMusicLinkGuard(journal).restore(FakeLink(setPriorityResult = null))
+        assertTrue(line!!.contains("can't be given back on this head unit"))
+        assertTrue(line.contains("the car's own Bluetooth settings"))
+        // Nothing can be called here, so the note isn't retried at every app open.
+        assertNull(journal.held)
+    }
+
+    @Test
     fun aNoteLeftByASwitchedOffDriveIsHeldAgainWhenTheCarSetItBack() {
         // The head unit went off mid-session, so the give-back never ran; at its next start the car put
         // its own setting back. The next session must turn it off again, not trust the old note.
