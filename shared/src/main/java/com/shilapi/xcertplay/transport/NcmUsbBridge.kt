@@ -31,6 +31,7 @@ class NcmUsbBridge internal constructor(
     private val claimedInterfaces: List<UsbInterface>,
     descriptorHostMac: ByteArray?,
     private val onDiagnostic: (String) -> Unit = {},
+    nanoTime: () -> Long = System::nanoTime,
 ) : Closeable {
     private val descriptorMac = descriptorHostMac?.copyOf()
     val hostMac: ByteArray? get() = descriptorMac?.copyOf()
@@ -73,12 +74,18 @@ class NcmUsbBridge internal constructor(
     private val readQueuePolicy = UsbReadQueuePolicy.forCurrentPlatform()
     private val readRequests = UsbRequestQueue(connection, "ncm-read-reaper")
     private val traffic = NcmTrafficCounter()
+    private val linkStats = NcmLinkStats(onDiagnostic, nanoTime)
     private val statusRunning = AtomicBoolean(statusEndpoint != null)
     private val statusThread = statusEndpoint?.let { endpoint ->
         Thread({ drainStatus(endpoint) }, "ncm-status-in").apply {
             isDaemon = true
             start()
         }
+    }
+
+    /** A report line from the tunnel pumps that run on this bridge; never throws into the caller. */
+    internal fun diagnostic(line: String) {
+        runCatching { onDiagnostic(line) }
     }
 
     /** Writes one Ethernet frame; false means the phone did not accept it before the timeout. */
@@ -112,6 +119,7 @@ class NcmUsbBridge internal constructor(
         // timeout, and each USBMUX write of the iAP2 handshake finished only when one expired:
         // ~2 s per step on Android 8.1–14 (#634, #335, #301). Until the phone takes its first
         // frame, a frame that cannot go out at once is dropped, as it was after the full timeout.
+        val writeStarted = linkStats.now()
         val transferred = connection.bulkTransfer(
             outEndpoint,
             block,
@@ -119,6 +127,7 @@ class NcmUsbBridge internal constructor(
             if (bulkOutAccepted) timeoutMillis else minOf(timeoutMillis, NOT_READY_WRITE_TIMEOUT_MILLIS),
         )
         traffic.sent(frame, delivered = transferred == block.size)
+        linkStats.wrote(frame.size, writeStarted, delivered = transferred == block.size)
         // Before StartCarPlaySession the phone keeps the NCM data path NAKed. Android reports the
         // resulting timeout as -1; it is not a detach and later packets must be allowed to retry.
         if (transferred <= 0) {
@@ -354,6 +363,7 @@ class NcmUsbBridge internal constructor(
         val frame = frames.removeFirst()
         queuedBytes -= frame.size
         traffic.received(frame)
+        linkStats.frameRead()
         return frame
     }
 
@@ -410,6 +420,7 @@ class NcmUsbBridge internal constructor(
             val transferred = directReadBuffer.position()
             if (transferred <= 0) return null
             bulkInBytes += transferred
+            linkStats.read(transferred)
             directReadBuffer.flip()
             directReadBuffer.get(readBuffer, 0, transferred)
             return transferred
