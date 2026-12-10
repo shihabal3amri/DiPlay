@@ -72,7 +72,9 @@ class SettingsTranslationsTest {
     // every language has to show that field's label exactly as the dialog does.
     @Test fun theHotspotInterfaceHelpNamesTheFieldByItsLabel() {
         val folders = res.listFiles { file -> file.name.matches(Regex("values(-[a-z]{2}(-r[A-Z]{2})?)?")) }!!
-        assertEquals(14, folders.size)
+        // English plus every locale of the suffix table above, so a new language is checked here without
+        // a second number to keep in step.
+        assertEquals(experimentalSuffix.keys + "values", folders.map { it.name }.toSet())
         for (folder in folders) {
             val text = strings(folder)
             val help = text.getValue("settings_hotspot_interface_needed_help")
