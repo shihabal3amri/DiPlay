@@ -13,6 +13,7 @@ import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** Identity of one CarPlay audio stream: the stream type plus its CarPlay audio type. */
 data class AudioStreamId(val type: Int, val audioType: String)
@@ -34,6 +35,15 @@ interface MediaSink {
     fun onMicrophoneStarted(id: AudioStreamId, config: MicrophoneConfig) {}
     fun onMicrophoneStopped(id: AudioStreamId) {}
     fun onIapMessage(bytes: ByteArray) {}
+    /** The iPhone asked the car to duck its other audio for a navigation prompt (true), or to restore it. */
+    fun onAudioDuck(ducked: Boolean) {}
+    /** Whether a surface is attached that stream [type]'s frames could be drawn on, its own or a mirror. */
+    fun hasVideoOutput(type: Int): Boolean = true
+    /**
+     * How many times a surface for stream [type], its own or a mirror, has been attached; it only grows.
+     * A change shows that one was attached in between, even if it is gone again.
+     */
+    fun videoOutputAttachments(type: Int): Long = 0L
 }
 
 /**
@@ -100,6 +110,9 @@ class CarPlayMediaEngine(
 
     private class BufferedStream(val stream: BufferedAudioStream, val connectionId: Any?)
 
+    /** The session whose last duck command started a navigation prompt. */
+    private val duckingSession = AtomicReference<AirPlaySession?>()
+
     // The sink has one type-103 renderer, even while old control sessions remain connected.
     // Never hold this lock when closing/controlling a stream: sink callbacks can reenter us.
     private val bufferedOwnershipLock = Any()
@@ -121,17 +134,43 @@ class CarPlayMediaEngine(
     @Volatile private var nextRemoteControlStreamId = FIRST_REMOTE_CONTROL_STREAM_ID
     @Volatile private var iapTunnelHandler: ((BlockingDuplexByteStream) -> Boolean)? = null
 
+    override fun hasMainScreenOutput(): Boolean = sink.hasVideoOutput(STREAM_TYPE_MAIN_SCREEN)
+    override fun mainScreenOutputAttachments(): Long = sink.videoOutputAttachments(STREAM_TYPE_MAIN_SCREEN)
+
+    /** [sink], noting on [session] that buffered music reached it. */
+    private fun audioNotingSink(session: AirPlaySession): MediaSink = object : MediaSink by sink {
+        override fun onAudioRtp(id: AudioStreamId, format: AudioFormat, rtp: ByteArray, sample: Int) {
+            session.noteAudioReceived()
+            sink.onAudioRtp(id, format, rtp, sample)
+        }
+    }
+
+    /**
+     * [sink], noting on [session] that main-screen video reached it. Only decrypted frames count:
+     * [ScreenStream] drops the keepalives (opcode 2, no body), all that a stuck iPhone sends (#975, #249).
+     */
+    private fun mainVideoNotingSink(session: AirPlaySession): MediaSink = object : MediaSink by sink {
+        override fun onVideoFrame(type: Int, naluBytes: ByteArray, senderNanos: Long, arrivalNanos: Long) {
+            // A sealed frame with nothing in it is no video either.
+            if (naluBytes.isNotEmpty()) session.noteMainVideoReceived()
+            sink.onVideoFrame(type, naluBytes, senderNanos, arrivalNanos)
+        }
+    }
+
     override fun setIapTunnelHandler(handler: ((BlockingDuplexByteStream) -> Boolean)?) {
         iapTunnelHandler = handler
     }
 
     override fun onScreen(session: AirPlaySession, type: Int, stream: Map<String, Any?>): Int? {
         val key = outputKey(session, stream) ?: return null
+        val peer = session.remoteAddress ?: return null
         val streamKey = StreamKey(session, type)
         Log.i(TAG, "airplay screen key connectionID=${unsignedPlistDecimal(stream["streamConnectionID"])}")
-        val screen = ScreenStream(key, session::logDebug)
+        val screen = ScreenStream(key, peer, session::logDebug)
         sink.setVideoDiagnosticHandler(type) {
-            if (it == "first frame rendered") session.videoFrameRendered()
+            if (type == STREAM_TYPE_MAIN_SCREEN && streams[streamKey] === screen && it == "first frame rendered") {
+                session.videoFrameRendered()
+            }
             session.logDebug("Video: $it")
         }
         sink.setVideoRecoveryHandler(type) {
@@ -146,13 +185,15 @@ class CarPlayMediaEngine(
                 session.logDebug("Video recovery: requested keyframe sent=$sent")
             }
         }
+        val frameSink = if (type == STREAM_TYPE_MAIN_SCREEN) mainVideoNotingSink(session) else sink
         val port = screen.listen(
-            object : ScreenStream.Listener by currentScreenListener(type, sink, isCurrent = { streams[streamKey] === screen }) {
+            object : ScreenStream.Listener by currentScreenListener(type, frameSink, isCurrent = { streams[streamKey] === screen }) {
                 override fun onClosed(cause: Throwable?) {
-                    Log.w(
-                        TAG,
-                        "screen stream ended type=$type reason=${cause?.message ?: "peer EOF"}",
-                    )
+                    // logDebug writes logcat too, so `adb logcat -s xcertplay-usb` still shows the line.
+                    val reason = screen.endReason
+                        ?: cause?.let(StreamEndDiagnostics::describe)
+                        ?: StreamEndDiagnostics.screenPeerEof()
+                    session.logDebug(StreamEndDiagnostics.screenStreamEnded(type, reason))
                     if (streams.remove(streamKey, screen)) {
                         sink.onScreenStreamActive(type, false)
                     }
@@ -228,6 +269,9 @@ class CarPlayMediaEngine(
                                 "measuredHz=$hz microphoneClockHz=${microphone?.rtpClockRate ?: "none"}",
                         )
                     }
+                    // Main audio (music arrives as AAC on 102) starts only when the iPhone plays something,
+                    // so a dead session sends none. The alt stream is set up with every session.
+                    if (type == STREAM_TYPE_MAIN_AUDIO || type == STREAM_TYPE_MAIN_HIGH_AUDIO) session.noteAudioReceived()
                     sink.onAudioRtp(streamId, format, rtp, sample)
                 }
 
@@ -288,7 +332,7 @@ class CarPlayMediaEngine(
         }
         val peer = session.remoteAddress ?: return null
         val buffered = try {
-            BufferedAudioStream(key, format, sink, session::logDebug, expectedPeer = peer)
+            BufferedAudioStream(key, format, audioNotingSink(session), session::logDebug, expectedPeer = peer)
         } catch (error: Exception) {
             Log.w(TAG, "buffered audio listener failed", error)
             return null
@@ -360,7 +404,13 @@ class CarPlayMediaEngine(
             }
             "GETANCHOR" -> buffered.anchor()
             "FLUSHBUFFERED" -> {
-                (body["flushUntilTS"] as? Number)?.toLong()?.let { buffered.flush(it) }
+                // Pass the sequence as well as the timestamp: the timestamp alone cannot tell
+                // a late old-track frame from a new-track one when the new track restarts its
+                // RTP clock more than half the 32-bit range ahead (#1031). Either value on its
+                // own still flushes; only a body naming neither is ignored, as before.
+                val untilTs = (body["flushUntilTS"] as? Number)?.toLong()
+                val untilSeq = (body["flushUntilSeq"] as? Number)?.toLong()
+                if (untilTs != null || untilSeq != null) buffered.flush(untilTs, untilSeq)
                 null
             }
             else -> null
@@ -373,6 +423,7 @@ class CarPlayMediaEngine(
         if (uuid != IAP_DATASTREAM_UUID) return null
         val shared = session.sharedSecret ?: return null
         val seed = unsignedPlistDecimal(stream["seed"]) ?: return null
+        val peer = session.remoteAddress ?: return null
         session.logDebug(
             "AirPlay iAP SETUP uuid=$uuid seed=$seed " +
                 "streamConnectionID=${unsignedPlistDecimal(stream["streamConnectionID"]) ?: "none"}",
@@ -385,6 +436,7 @@ class CarPlayMediaEngine(
         )
         val tunnel = IapTunnel(
             readKey = key,
+            expectedPeer = peer,
             bindAddress = session.localAddress
                 ?: when (session.remoteAddress) {
                     is Inet6Address -> InetAddress.getByName("::")
@@ -444,10 +496,11 @@ class CarPlayMediaEngine(
         if (uuid != VideoInCar.SETTINGS_CHANNEL_UUID) return null
         val shared = session.sharedSecret ?: return null
         val seed = unsignedPlistDecimal(stream["seed"]) ?: return null
+        val peer = session.remoteAddress ?: return null
         fun key(label: String) = AirPlayCrypto.hkdfSha512(
             shared, "DataStream-Salt$seed".toByteArray(Charsets.US_ASCII), label.toByteArray(Charsets.US_ASCII), 32,
         )
-        val channel = VideoSettingsChannel(key(DATASTREAM_OUTPUT_KEY), key(DATASTREAM_INPUT_KEY)) { session.logDebug(it) }
+        val channel = VideoSettingsChannel(key(DATASTREAM_OUTPUT_KEY), key(DATASTREAM_INPUT_KEY), peer) { session.logDebug(it) }
         val port = channel.listen(session.localAddress ?: InetAddress.getByName("::"))
         videoSettingsChannels.put(session, channel)?.close()
         session.logTrace("video settings stream listening port=$port")
@@ -531,7 +584,14 @@ class CarPlayMediaEngine(
         if (isScreenStreamType(type)) sink.onScreenStreamActive(type, false)
     }
 
+    override fun onAudioDuck(session: AirPlaySession, ducked: Boolean) {
+        if (ducked) duckingSession.set(session) else duckingSession.compareAndSet(session, null)
+        sink.onAudioDuck(ducked)
+    }
+
     override fun onSessionClosed(session: AirPlaySession) {
+        // A phone that disconnects during a prompt never sends unduckAudio.
+        if (duckingSession.compareAndSet(session, null)) sink.onAudioDuck(false)
         clearPendingIapTunnel(session)
         retireBuffered(session)
         videoSettingsChannels.remove(session)?.close()
@@ -621,7 +681,7 @@ class CarPlayMediaEngine(
         } else if (framesPerPacket > 0) {
             Math.round(framesPerPacket * 1000.0 / format.sampleRate).toInt().coerceIn(5, 60)
         } else {
-            20
+            MicrophoneConfig.pcmFrameMillis(format.sampleRate, format.channels)
         }
         val opusBitrate = when {
             formatBits and OPUS_48K != 0L -> 96_000
@@ -682,6 +742,7 @@ class CarPlayMediaEngine(
         private const val STREAM_TYPE_MAIN_SCREEN = 110
         private const val STREAM_TYPE_ALT_SCREEN = 111
         private const val STREAM_TYPE_MAIN_AUDIO = 100
+        private const val STREAM_TYPE_MAIN_HIGH_AUDIO = 102
         private const val STREAM_TYPE_DATA = 130
         private const val DATASTREAM_OUTPUT_KEY = "DataStream-Output-Encryption-Key"
         private const val DATASTREAM_INPUT_KEY = "DataStream-Input-Encryption-Key"

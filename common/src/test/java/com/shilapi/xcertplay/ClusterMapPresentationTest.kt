@@ -106,14 +106,15 @@ class ClusterMapPresentationTest {
     private fun withMeasuredPresentation(block: (ClusterMapPresentation) -> Unit) {
         val original = android.os.Build.FINGERPRINT
         org.robolectric.shadows.ShadowBuild.setFingerprint(DiLink51ClusterLayout.FINGERPRINT)
-        try { withPresentation(DiLink51ClusterLayout.FULL, DiLink51ClusterLayout.Theme.MAP, block) }
+        try { withPresentation(DiLink51ClusterLayout.FULL, DiLink51ClusterLayout.Theme.MAP, block = block) }
         finally { org.robolectric.shadows.ShadowBuild.setFingerprint(original) }
     }
 
     private fun withPresentation(name: String = DiLink51ClusterLayout.BASE,
         theme: DiLink51ClusterLayout.Theme = DiLink51ClusterLayout.Theme.SCENARIO,
+        spec: String = "w1920dp-h720dp-mdpi",
         block: (ClusterMapPresentation) -> Unit) {
-        val id = display(name, "w1920dp-h720dp-mdpi")
+        val id = display(name, spec)
         val presentation = ClusterMapPresentation(context, manager.getDisplay(id), theme) {}
         try { presentation.create(); block(presentation) }
         finally { presentation.dismiss(); ShadowDisplayManager.removeDisplay(id) }
@@ -130,6 +131,49 @@ class ClusterMapPresentationTest {
             setFlags(Display.FLAG_PRESENTATION)
         }
         return id
+    }
+
+    @Test fun sideMapViewportFollowsTheClusterWidth() {
+        assertSideViewport(DiLink51ClusterLayout.FINGERPRINT, "w1920dp-h720dp-mdpi", left = 1320, width = 600)
+        // #301: the stock N9 mini map is 600x720 at x=1960 (launchermap dumps, OTA V1.8 and V1.9).
+        for (n9 in DiLink51ClusterLayout.DENZA_N9_FINGERPRINTS) {
+            assertSideViewport(n9, "w2560dp-h720dp-mdpi", left = 1960, width = 600)
+        }
+    }
+
+    private fun assertSideViewport(fingerprint: String, spec: String, left: Int, width: Int, top: Int = 0, height: Int = 720) {
+        val original = android.os.Build.FINGERPRINT
+        org.robolectric.shadows.ShadowBuild.setFingerprint(fingerprint)
+        try {
+            withPresentation(DiLink51ClusterLayout.SIDE, DiLink51ClusterLayout.Theme.SCENARIO, spec) { presentation ->
+                val video: android.view.View = org.robolectric.util.ReflectionHelpers.getField(presentation, "videoView")
+                assertTrue(video is android.view.TextureView)
+                val params = video.layoutParams as android.widget.FrameLayout.LayoutParams
+                assertEquals(left, params.leftMargin)
+                assertEquals(width, params.width)
+                assertEquals(top, params.topMargin)
+                assertEquals(height, params.height)
+            }
+        } finally {
+            org.robolectric.shadows.ShadowBuild.setFingerprint(original)
+        }
+    }
+
+    @Test fun theDenzaN9SelectsItsWideSharedLayers() {
+        // OTA V1.8 and V1.9 (#301): with only V1.8 listed, a V1.9 car got the plain layer again.
+        for (n9 in DiLink51ClusterLayout.DENZA_N9_FINGERPRINTS) {
+            val original = android.os.Build.FINGERPRINT
+            org.robolectric.shadows.ShadowBuild.setFingerprint(n9)
+            val (base, full, side) = listOf(DiLink51ClusterLayout.BASE, DiLink51ClusterLayout.FULL, DiLink51ClusterLayout.SIDE)
+                .map { display(it, "w2560dp-h720dp-mdpi") }
+            try {
+                assertEquals(n9, side, ClusterMapPresentation.findDisplay(context, DiLink51ClusterLayout.Theme.SCENARIO)?.displayId)
+                assertEquals(n9, full, ClusterMapPresentation.findDisplay(context, DiLink51ClusterLayout.Theme.MAP)?.displayId)
+            } finally {
+                listOf(side, full, base).forEach { ShadowDisplayManager.removeDisplay(it) }
+                org.robolectric.shadows.ShadowBuild.setFingerprint(original)
+            }
+        }
     }
 
     @Test fun legacyFirmwareKeepsOriginalBaseDisplayPreference() {
@@ -208,6 +252,25 @@ class ClusterMapPresentationTest {
         }
     }
 
+    // #1196: the report names which navigation receiver the head unit has, not only whether one exists.
+    @Test fun theReportNamesEachNavigationReceiverInstalled() {
+        val packages = shadowOf(context.packageManager)
+        val installed = listOf("com.byd.amapservice", "com.ts.car.someip.service")
+        installed.forEach { name ->
+            packages.installPackage(android.content.pm.PackageInfo().apply {
+                packageName = name
+                applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = name }
+            })
+        }
+        try {
+            assertEquals(installed, com.shilapi.xcertplay.hud.BydOutputSettings.navigationReceivers(context))
+            assertTrue(ClusterMapPresentation.diagnosticReport(context).lines().contains(
+                "navigationReceiverAvailable=true receivers=com.byd.amapservice,com.ts.car.someip.service"))
+        } finally {
+            installed.forEach(packages::deletePackage)
+        }
+    }
+
     @Test fun disabledClusterStillReportsDisplayWithoutNavigationReceiver() {
         val enabled = AirPlayPersistence.loadClusterMapEnabled(context)
         AirPlayPersistence.saveClusterMapEnabled(context, false)
@@ -216,7 +279,7 @@ class ClusterMapPresentationTest {
             assertFalse(com.shilapi.xcertplay.hud.BydOutputSettings.navigationAvailable(context))
             val report = ClusterMapPresentation.diagnosticReport(context)
             assertTrue(report.contains("clusterEnabled=false"))
-            assertTrue(report.contains("navigationReceiverAvailable=false"))
+            assertTrue(report.contains("navigationReceiverAvailable=false receivers=none"))
             assertTrue(report.contains("1920x720"))
             assertTrue(report.contains("selectedCluster=$id:${DiLink4ClusterDisplay.NAME}"))
         } finally {
