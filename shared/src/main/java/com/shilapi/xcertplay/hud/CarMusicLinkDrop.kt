@@ -61,6 +61,11 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
         if (note != null && note.address.equals(address, ignoreCase = true)) return holdAgain(link, address)
         // One note at a time, as for the drop: another iPhone's setting is given back first.
         val staleLine = if (note != null) release(link) else null
+        // Unlike a dropped link, a setting left off doesn't come back by itself. A refused give-back keeps
+        // its note, and a new hold would overwrite the only record of the other iPhone's setting.
+        if (staleLine != null && runCatching { journal.held() }.getOrNull() != null) {
+            return "$staleLine; car Bluetooth music not held off for this session's iPhone; it is dropped each time it comes back"
+        }
         return listOfNotNull(staleLine, holdOwn(link, address)).joinToString("; ").ifEmpty { null }
     }
 

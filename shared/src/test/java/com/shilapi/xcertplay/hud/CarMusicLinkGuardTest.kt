@@ -336,6 +336,20 @@ class CarMusicLinkGuardTest {
     }
 
     @Test
+    fun anotherIphonesRefusedGiveBackKeepsItsNoteInsteadOfTheNewHold() {
+        // A setting left off doesn't come back by itself, so its note must not be overwritten by a new hold.
+        val other = "11:22:33:44:55:66"
+        val journal = FakeJournal(held = HeldPriority(other, 100))
+        val link = FakeLink(priorities = mutableMapOf(other to 0, phone to 100), setPriorityResult = false)
+        val line = CarMusicLinkGuard(journal).hold(link, phone)
+        assertEquals(listOf("setPriority $other 100"), link.calls)
+        assertEquals(HeldPriority(other, 100), journal.held)
+        assertEquals(100, link.priorities!![phone])
+        assertTrue(line!!.contains("give-back refused"))
+        assertTrue(line.contains("not held off for this session's iPhone"))
+    }
+
+    @Test
     fun aNoteIsDroppedWhenTheCarHasPutAValueOfItsOwnThere() {
         // Unpaired and paired again since the switched-off drive: the car's value is "undefined" now. Holding
         // it could not be undone, and the old note must not write ON over it at the end of the session.
