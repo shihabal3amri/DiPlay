@@ -12,6 +12,9 @@ import java.nio.ByteBuffer
 import java.util.ArrayDeque
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * A blocking NCM data pipe that moves Ethernet frames as NTB16 blocks over bulk endpoints.
@@ -28,12 +31,14 @@ class NcmUsbBridge internal constructor(
     private val claimedInterfaces: List<UsbInterface>,
     descriptorHostMac: ByteArray?,
     private val onDiagnostic: (String) -> Unit = {},
+    nanoTime: () -> Long = System::nanoTime,
 ) : Closeable {
     private val descriptorMac = descriptorHostMac?.copyOf()
     val hostMac: ByteArray? get() = descriptorMac?.copyOf()
     private val stateLock = Any()
     private val readLock = Any()
-    private val writeLock = Any()
+    private val writeLock = ReentrantLock()
+    private val directAdvertisements = AtomicInteger()
     private var closed = false
     private var failure: IphoneUsbException? = null
     private var sequence = 0
@@ -52,7 +57,10 @@ class NcmUsbBridge internal constructor(
     // A full-speed link uses 64-byte packets; the short-packet pad follows the real packet size.
     private val usbPacketSize = inEndpoint.maxPacketSize.takeIf { it > 0 } ?: USB_PACKET_SIZE
     private val resyncTimes = ArrayDeque<Long>()
-    private var resyncCount = 0
+    // The reader thread writes these totals; close() reads them for the session's report line.
+    @Volatile private var resyncCount = 0
+    @Volatile private var resyncSkippedTotal = 0L
+    @Volatile private var bulkInBytes = 0L
     private var resyncReason: String? = null
     private var resyncSkipped = 0
     private val readBuffer = ByteArray(READ_CHUNK_BYTES)
@@ -66,6 +74,7 @@ class NcmUsbBridge internal constructor(
     private val readQueuePolicy = UsbReadQueuePolicy.forCurrentPlatform()
     private val readRequests = UsbRequestQueue(connection, "ncm-read-reaper")
     private val traffic = NcmTrafficCounter()
+    private val linkStats = NcmLinkStats(onDiagnostic, nanoTime)
     private val statusRunning = AtomicBoolean(statusEndpoint != null)
     private val statusThread = statusEndpoint?.let { endpoint ->
         Thread({ drainStatus(endpoint) }, "ncm-status-in").apply {
@@ -74,8 +83,30 @@ class NcmUsbBridge internal constructor(
         }
     }
 
-    /** Wraps one Ethernet frame in one NTB16 block and writes it to bulk OUT. */
-    fun send(frame: ByteArray, timeoutMillis: Int) = synchronized(writeLock) {
+    /** A report line from the tunnel pumps that run on this bridge; never throws into the caller. */
+    internal fun diagnostic(line: String) {
+        runCatching { onDiagnostic(line) }
+    }
+
+    /** Writes one Ethernet frame; false means the phone did not accept it before the timeout. */
+    fun send(frame: ByteArray, timeoutMillis: Int): Boolean = writeLock.withLock {
+        sendLocked(frame, timeoutMillis)
+    }
+
+    /** Do not let a busy outbound writer hold up inbound audio or video. */
+    internal fun trySendAdvertisement(frame: ByteArray, timeoutMillis: Int): Boolean {
+        require(timeoutMillis > 0) { "timeoutMillis must be positive" }
+        if (!writeLock.tryLock()) return false
+        return try {
+            val sent = sendLocked(frame, timeoutMillis)
+            if (sent && directAdvertisements.incrementAndGet() == 1) {
+                runCatching { onDiagnostic("NCM answered first USB neighbor solicitation directly") }
+            }
+            sent
+        } finally { writeLock.unlock() }
+    }
+
+    private fun sendLocked(frame: ByteArray, timeoutMillis: Int): Boolean {
         checkOpen()
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
         val sequence = synchronized(stateLock) {
@@ -88,12 +119,15 @@ class NcmUsbBridge internal constructor(
         // timeout, and each USBMUX write of the iAP2 handshake finished only when one expired:
         // ~2 s per step on Android 8.1–14 (#634, #335, #301). Until the phone takes its first
         // frame, a frame that cannot go out at once is dropped, as it was after the full timeout.
+        val writeStarted = linkStats.now()
         val transferred = connection.bulkTransfer(
             outEndpoint,
             block,
             block.size,
             if (bulkOutAccepted) timeoutMillis else minOf(timeoutMillis, NOT_READY_WRITE_TIMEOUT_MILLIS),
         )
+        traffic.sent(frame, delivered = transferred == block.size)
+        linkStats.wrote(frame.size, writeStarted, delivered = transferred == block.size)
         // Before StartCarPlaySession the phone keeps the NCM data path NAKed. Android reports the
         // resulting timeout as -1; it is not a detach and later packets must be allowed to retry.
         if (transferred <= 0) {
@@ -102,7 +136,7 @@ class NcmUsbBridge internal constructor(
                 loggedWriteTimeout = true
                 Log.i(IphoneCarPlayConfiguration.TAG, "ncm bulk-out not ready; retaining bridge for retry")
             }
-            return@synchronized
+            return false
         }
         if (!bulkOutAccepted) {
             bulkOutAccepted = true
@@ -114,11 +148,11 @@ class NcmUsbBridge internal constructor(
                 "NCM write transferred $transferred of ${block.size} bytes",
             )
         }
-        traffic.sent()
         if (loggedWriteTimeout) {
             loggedWriteTimeout = false
             Log.i(IphoneCarPlayConfiguration.TAG, "ncm bulk-out became ready")
         }
+        return true
     }
 
     /** Frames to and from the iPhone so far, for a report line; see [NcmTrafficCounter]. */
@@ -126,6 +160,10 @@ class NcmUsbBridge internal constructor(
 
     /** Whether the iPhone tried to connect to [port] at or after [sinceNanos]; see [NcmTrafficCounter]. */
     fun connectionAttemptSince(port: Int, sinceNanos: Long): Boolean = traffic.connectionAttemptSince(port, sinceNanos)
+
+    /** Where the iPhone's connection attempts went and what DiPlay answered; see [NcmTrafficCounter]. */
+    fun connectionAttemptSummary(advertisedAddress: ByteArray?): String? =
+        traffic.connectionAttemptSummary(advertisedAddress)
 
     /**
      * Returns the next complete Ethernet frame, or null when [timeoutMillis] elapses without one.
@@ -152,32 +190,39 @@ class NcmUsbBridge internal constructor(
     }
 
     override fun close() {
-        statusRunning.set(false)
-        val requestToClose = synchronized(stateLock) {
-            if (closed) return
-            closed = true
-            readRequest
-        }
-        // Wakes a reader blocked in requestWait(); it then observes the closed state.
-        runCatching { requestToClose?.cancel() }
-        statusThread?.let { thread ->
-            thread.interrupt()
-            try {
-                thread.join(STATUS_POLL_TIMEOUT_MILLIS + 250L)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
+        // On one MT6580 unit a teardown near an in-flight transfer preceded a musb panic.
+        // Serialize close with writers; queued reads are still cancelled below.
+        writeLock.withLock {
+            statusRunning.set(false)
+            val requestToClose = synchronized(stateLock) {
+                if (closed) return
+                closed = true
+                readRequest
             }
-        }
-        for (usbInterface in claimedInterfaces.asReversed()) {
-            try {
-                connection.releaseInterface(usbInterface)
-            } catch (_: RuntimeException) {
-                // Best-effort release; the connection close below is authoritative.
+            // Wakes a reader blocked in requestWait(); it then observes the closed state.
+            runCatching { requestToClose?.cancel() }
+            statusThread?.let { thread ->
+                thread.interrupt()
+                try {
+                    thread.join(STATUS_POLL_TIMEOUT_MILLIS + 250L)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
             }
+            for (usbInterface in claimedInterfaces.asReversed()) {
+                try {
+                    connection.releaseInterface(usbInterface)
+                } catch (_: RuntimeException) {
+                    // Best-effort release; the connection close below is authoritative.
+                }
+            }
+            readRequests.close()
+            connection.close()
+            runCatching { requestToClose?.close() }
+            val answered = directAdvertisements.get()
+            if (answered > 0) runCatching { onDiagnostic("NCM directly answered USB neighbor solicitations=$answered") }
+            runCatching { onDiagnostic(resyncTotals(resyncCount, resyncSkippedTotal, bulkInBytes)) }
         }
-        readRequests.close()
-        connection.close()
-        runCatching { requestToClose?.close() }
     }
 
     private fun drainStatus(endpoint: UsbEndpoint) {
@@ -266,6 +311,7 @@ class NcmUsbBridge internal constructor(
         val skipped = next ?: (bufferedSize - (NTH16_LENGTH - 1)).coerceAtLeast(0)
         discard(skipped)
         resyncSkipped += skipped
+        resyncSkippedTotal += skipped
         return next != null
     }
 
@@ -317,6 +363,7 @@ class NcmUsbBridge internal constructor(
         val frame = frames.removeFirst()
         queuedBytes -= frame.size
         traffic.received(frame)
+        linkStats.frameRead()
         return frame
     }
 
@@ -372,6 +419,8 @@ class NcmUsbBridge internal constructor(
             readQueued = false
             val transferred = directReadBuffer.position()
             if (transferred <= 0) return null
+            bulkInBytes += transferred
+            linkStats.read(transferred)
             directReadBuffer.flip()
             directReadBuffer.get(readBuffer, 0, transferred)
             return transferred
@@ -423,6 +472,14 @@ class NcmUsbBridge internal constructor(
         private const val MAX_QUEUED_FRAMES = 256
         private const val MAX_QUEUED_BYTES = 1 shl 20
         private const val NANOS_PER_MILLISECOND = 1_000_000L
+
+        /**
+         * The line [close] writes once per bridge, so one wired connection: every bulk-IN resync,
+         * the bytes they skipped and all bytes read, where the per-resync lines show only the first
+         * [LOGGED_RESYNCS] and every 50th (#1378, #1338). A bridge with no resync still writes it.
+         */
+        fun resyncTotals(resyncs: Int, skippedBytes: Long, inBytes: Long): String =
+            "NCM bulk-in resync totals resyncs=$resyncs skippedBytes=$skippedBytes inBytes=$inBytes"
 
         /**
          * Retries a USB setup call that a vendor kernel can lose to its own cdc_ncm driver, which may
