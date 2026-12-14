@@ -1100,6 +1100,7 @@
     <string name="settings_car_brand_title">Huy hiệu thương hiệu xe</string>
     <string name="settings_car_brand_summary">Chọn huy hiệu dòng xe BYD mà CarPlay hiển thị trong danh sách ứng dụng. Tên chỉ được cập nhật khi vẫn là tên mặc định hoặc tên huy hiệu. Chọn một huy hiệu sẽ thay thế ảnh tùy chỉnh.</string>
     <string name="settings_car_brand_default">Mặc định (BYD)</string>
+    <string name="settings_car_brand_geely">Geely</string>
     <string name="settings_car_brand_wangchao">Dynasty</string>
     <string name="settings_car_brand_haiyang">Ocean</string>
     <string name="settings_car_brand_fangchengbao">Fang Cheng Bao</string>
@@ -1114,4 +1115,7 @@
     <string name="settings_wifi_direct_unavailable">Không khả dụng</string>
     <string name="settings_wifi_direct_unsupported_help">Trong «Thiết lập kết nối», chọn «Điểm phát sóng tích hợp của xe» hoặc «Wi-Fi có sẵn / Cùng mạng LAN», rồi thử lại.</string>
     <string name="wired_teardown_pending">Vẫn đang dọn dẹp kết nối USB. Hãy rút iPhone, chờ một lát rồi nhấn “%1$s”.</string>
+    <string name="settings_car_hotspot_config_read_button">Đọc cài đặt điểm phát sóng từ xe</string>
+    <string name="settings_car_hotspot_config_reading_hint">DiPlay sẽ tự động đọc cấu hình điểm phát sóng của xe; không cần nhập thông tin đăng nhập.</string>
+    <string name="existing_wifi_device_managed_hint">DiPlay dùng Wi-Fi đã kết nối trong cài đặt Android. Ứng dụng không hỏi hay lưu mật khẩu của mạng đó.</string>
 </resources>

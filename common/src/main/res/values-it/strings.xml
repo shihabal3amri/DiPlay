@@ -820,6 +820,7 @@
     <string name="settings_car_brand_title">Logo del marchio</string>
     <string name="settings_car_brand_summary">Scegli il logo della serie BYD che CarPlay mostra nell’elenco app. Il nome viene aggiornato solo se resta quello predefinito o il nome di un logo. La scelta di un logo sostituisce l’immagine personalizzata.</string>
     <string name="settings_car_brand_default">Predefinito (BYD)</string>
+    <string name="settings_car_brand_geely">Geely</string>
     <string name="settings_car_brand_wangchao">Dynasty</string>
     <string name="settings_car_brand_haiyang">Ocean</string>
     <string name="settings_car_brand_fangchengbao">Fang Cheng Bao</string>
@@ -1101,4 +1102,7 @@
     <string name="settings_wifi_direct_unavailable">Non disponibile</string>
     <string name="settings_wifi_direct_unsupported_help">In Configurazione connessione scegli Hotspot integrato dell’auto o Wi-Fi esistente / Stessa LAN, poi riprova.</string>
     <string name="wired_teardown_pending">La pulizia USB è ancora in corso. Scollega l’iPhone, attendi e tocca «%1$s».</string>
+    <string name="settings_car_hotspot_config_read_button">Leggi le impostazioni dell’hotspot dall’auto</string>
+    <string name="settings_car_hotspot_config_reading_hint">DiPlay leggerà automaticamente il profilo dell’hotspot dell’auto; non serve inserire credenziali.</string>
+    <string name="existing_wifi_device_managed_hint">DiPlay usa il Wi-Fi già connesso nelle impostazioni di Android. Non chiede né salva la password di quella rete.</string>
 </resources>

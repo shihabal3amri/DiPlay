@@ -14,6 +14,9 @@ data class CarPlayNowPlaying(
     val durationMillis: Long? = null,
     val elapsedMillis: Long? = null,
     val playing: Boolean = false,
+    /** The track's place in the play queue, counted from 0, and the queue's length. */
+    val queueIndex: Long? = null,
+    val queueCount: Long? = null,
 )
 
 /**
@@ -43,6 +46,8 @@ class CarPlayPlaybackStatus {
             durationMillis = media.updatedU32(DURATION, previous.durationMillis),
             elapsedMillis = playback.updatedU32(ELAPSED, previous.elapsedMillis),
             playing = playback.updatedStatus(previous.playing),
+            queueIndex = playback.updatedU32(QUEUE_INDEX, previous.queueIndex),
+            queueCount = playback.updatedU32(QUEUE_COUNT, previous.queueCount),
         )
         if (next == previous) return null
         nowPlaying = next
@@ -103,6 +108,8 @@ class CarPlayPlaybackStatus {
 
         private const val STATUS = 0
         private const val ELAPSED = 1
+        private const val QUEUE_INDEX = 2
+        private const val QUEUE_COUNT = 3
         private const val SOURCE_APP = 7
         private const val STATUS_PLAYING = 1
     }

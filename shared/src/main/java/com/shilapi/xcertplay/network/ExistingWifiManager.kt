@@ -7,6 +7,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiInfo
+import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Looper
@@ -57,10 +58,13 @@ class ExistingWifiManager(
     }
 
     init {
-        require(ManualHotspotValidation.error(ssid, passphrase) == null) {
+        require((deviceManaged || ManualHotspotValidation.error(ssid, passphrase) == null)) {
             "Invalid existing Wi-Fi credentials"
         }
     }
+
+    private val deviceManaged: Boolean
+        get() = ssid.isBlank() && passphrase.isBlank()
 
     override fun start(timeoutMillis: Long): WirelessHotspotInfo {
         check(Looper.myLooper() != Looper.getMainLooper()) {
@@ -68,7 +72,7 @@ class ExistingWifiManager(
         }
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
         check(selected == null) { "ExistingWifiManager has already started" }
-        if (passphrase.isEmpty()) throw needsPassword("No Existing Wi-Fi password is saved")
+        if (!deviceManaged && passphrase.isEmpty()) throw needsPassword("No Existing Wi-Fi password is saved")
         val started = System.nanoTime()
         // An explicit interface covers units whose station LAN runs on an interface Android never
         // reports as Wi-Fi, such as a USB NIC presenting itself as eth1 (#573 family). The SSID and
@@ -108,9 +112,10 @@ class ExistingWifiManager(
                 var apBssid: ByteArray? = null
                 var networkNameReadable = false
                 var observedSecurity = "unread"
-                if (configured == null) {
+                var effectiveSsid = ssid
+                if (configured == null || deviceManaged) {
                     val capabilities = connectivity.getNetworkCapabilities(network)
-                    val networkInfo = if (Build.VERSION.SDK_INT >= 31) capabilities?.transportInfo as? WifiInfo else null
+                    val networkInfo = if (configured == null && Build.VERSION.SDK_INT >= 31) capabilities?.transportInfo as? WifiInfo else null
                     // On-demand capabilities can redact SSID/BSSID even when the legacy station
                     // snapshot can supply them. A non-null redacted object must not hide that input.
                     @Suppress("DEPRECATION")
@@ -119,7 +124,11 @@ class ExistingWifiManager(
                         ?: networkInfo ?: stationInfo
                     val liveSsid = readableSsid(info)
                     networkNameReadable = liveSsid != null
-                    if (liveSsid != null && liveSsid != ssid) {
+                    if (deviceManaged && liveSsid == null) {
+                        throw IOException("Android did not expose the connected Wi-Fi name; grant DiPlay nearby-device/location access and retry")
+                    }
+                    if (deviceManaged) effectiveSsid = liveSsid.orEmpty()
+                    if (!deviceManaged && liveSsid != null && liveSsid != ssid) {
                         throw IOException("Configured Wi-Fi does not match the connected network; check Wi-Fi settings and saved details")
                     }
                     frequency = info?.frequency?.takeIf { it > 0 }
@@ -133,6 +142,9 @@ class ExistingWifiManager(
                             WifiInfo.SECURITY_TYPE_UNKNOWN -> "UNKNOWN"
                             else -> throw IOException("Existing Wi-Fi requires a WPA2-Personal network")
                         }
+                    } else if (deviceManaged) {
+                        observedSecurity = legacySecurity(effectiveSsid)
+                        if (observedSecurity == "OPEN") throw needsPassword("Existing Wi-Fi is open")
                     }
                 }
                 synchronized(lock) {
@@ -159,8 +171,8 @@ class ExistingWifiManager(
                 }
                 onDiagnostic("Existing Wi-Fi attached iface=$name host=${address.hostAddress} " +
                     "networkNameReadable=$networkNameReadable channel=$channel security=$observedSecurity " +
-                    "receiverIdentity=saved" + if (configured != null) " configuredInterface=$configured" else "")
-                return WirelessHotspotInfo(ssid, passphrase, Iap2WirelessSecurity.WPA_WPA2, channel, frequency,
+                    "receiverIdentity=${if (deviceManaged) "device-managed" else "saved"}" + if (configured != null) " configuredInterface=$configured" else "")
+                return WirelessHotspotInfo(effectiveSsid, passphrase, Iap2WirelessSecurity.WPA_WPA2, channel, frequency,
                     // The router's BSSID is not this receiver's AirPlay device identity.
                     null, name, address, when {
                         frequency == null -> "Auto"
@@ -199,6 +211,15 @@ class ExistingWifiManager(
 
     private fun readableSsid(info: WifiInfo?): String? = info?.ssid?.removeSurrounding("\"")
         ?.takeUnless { it == WifiManager.UNKNOWN_SSID || it.isEmpty() }
+
+    /** Android 9 has no WifiInfo.currentSecurityType; infer it from the saved station profile. */
+    @Suppress("DEPRECATION")
+    private fun legacySecurity(networkName: String): String = runCatching {
+        val profile = wifi.configuredNetworks.orEmpty().firstOrNull { candidate ->
+            candidate.SSID?.removeSurrounding("\"") == networkName
+        } ?: return@runCatching "UNKNOWN"
+        if (profile.allowedKeyManagement?.get(WifiConfiguration.KeyMgmt.NONE) == true) "OPEN" else "PSK"
+    }.getOrDefault("UNKNOWN")
 
     private fun accessPointAddress(text: String?): ByteArray? {
         if (text == null || !text.matches(Regex("(?i)[0-9a-f]{2}(:[0-9a-f]{2}){5}"))) return null

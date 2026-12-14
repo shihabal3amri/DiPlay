@@ -150,12 +150,27 @@ object BydCarPlayCall {
     /** The current call, followed even while the setting is off so the wheel's call keys can act on it. */
     fun current(): CarPlayCallCard? = synchronized(state) { state.current() }
 
+    private val callListeners = java.util.concurrent.CopyOnWriteArraySet<(CarPlayCallCard?) -> Unit>()
+
+    /**
+     * Calls [listener] with the current call whenever it changes, on the iAP2 thread (post to your own
+     * thread). Returns the unsubscribe function.
+     */
+    fun observeCalls(listener: (CarPlayCallCard?) -> Unit): () -> Unit {
+        callListeners.add(listener)
+        return { callListeners.remove(listener) }
+    }
+
+    private fun notifyCallListeners(card: CarPlayCallCard?) =
+        callListeners.forEach { runCatching { it(card) }.onFailure { e -> Log.w(TAG, "call listener failed", e) } }
+
     fun onFrame(frame: Iap2Frame) {
         val card = synchronized(state) {
             if (!state.accept(frame)) return
             state.current()
         }
         Log.i(TAG, "CarPlay call ${card?.phase ?: "ended"}")
+        notifyCallListeners(card)
         PhoneAudioRoute.carPlayCall(card != null)
         val app = context ?: return
         if (BydOutputSettings.carPlayCalls(app)) writer.execute { apply(app, card); if (card == null) arm(app) }
@@ -177,6 +192,7 @@ object BydCarPlayCall {
         sessionActive = false
         PhoneAudioRoute.carPlayCall(false)
         synchronized(state) { state.clear() }
+        notifyCallListeners(null)
         val app = context ?: return
         writer.execute { resetRetry(null); apply(app, null); disarm(app) }
     }

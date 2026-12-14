@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hud_title">Affichage tête haute (expérimental)</string>
+    <string name="settings_hud_nav_card">Carte de direction</string>
+    <string name="settings_hud_speed_limit">Limitation de vitesse</string>
+    <string name="settings_hud_waze_alert">Alertes Waze</string>
+    <string name="settings_hud_lanes">Voies</string>
+    <string name="settings_hud_turn_signals">Clignotants</string>
+    <string name="settings_hud_fuel">Carburant</string>
+    <string name="settings_hud_range">Autonomie</string>
+    <string name="settings_hud_odometer">Compteur kilométrique</string>
+    <string name="settings_hud_size">Taille</string>
+    <string name="settings_hud_reset">Rétablir par défaut</string>
+    <string name="settings_hud_hide_factory_limit">Masquer le panneau de limitation de la voiture</string>
+    <string name="settings_hud_hide_factory_limit_description">Masque le panneau de la voiture lorsque DiPlay affiche la limitation de la carte.</string>
+    <string name="settings_hud_color_white">Blanc</string>
+    <string name="settings_hud_color_green">Vert</string>
+    <string name="settings_hud_color_cyan">Cyan</string>
+    <string name="settings_hud_color_yellow">Jaune</string>
+    <string name="settings_hud_color_amber">Ambre</string>
+    <string name="settings_hud_color_red">Rouge</string>
+    <string name="settings_hud_editor_hint">Faites glisser un élément pour le déplacer, son coin ou deux doigts pour le redimensionner, touchez-le pour le modifier. Le pare-brise montre chaque changement aussitôt.</string>
+    <string name="settings_hud_open_editor">Ouvrir l\'éditeur</string>
+    <string name="settings_hud_add">Ajouter :</string>
+    <string name="settings_hud_hide">Masquer</string>
+    <string name="settings_hud_done">OK</string>
+    <string name="settings_hud_select_hint">Touchez un élément pour le modifier.</string>
+    <string name="settings_hud_gear">Rapport</string>
+    <string name="settings_hud_outside_temp">Température extérieure</string>
+    <string name="settings_hud_rpm">Régime moteur</string>
+    <string name="settings_hud_clock">Horloge</string>
+    <string name="settings_hud_description">Choisissez ce que DiPlay affiche sur l\'affichage tête haute, et où, sur un canevas comme celui de mHUD. Tant que l\'éditeur est ouvert, l\'affichage montre chaque élément avec des valeurs d\'exemple pour les placer à l\'arrêt.</string>
+    <string name="settings_hud_signal_arrow">Flèche</string>
+    <string name="settings_hud_signal_chevrons">Chevrons</string>
+    <string name="settings_hud_signal_dots">Points</string>
+    <string name="settings_hud_signal_sweep">Balayage</string>
+</resources>

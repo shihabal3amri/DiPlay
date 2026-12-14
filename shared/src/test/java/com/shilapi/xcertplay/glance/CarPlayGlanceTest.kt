@@ -156,4 +156,29 @@ class CarPlayGlanceTest {
         assertTrue(strips[1].isEmpty())
         assertEquals(before, CarPlayGlance.snapshot())
     }
+
+    @Test
+    fun hudObserversReceiveTurnsAndLanesWithoutReplacingTheWidgetAndAreRemoved() {
+        val widget = mutableListOf<CarPlayGlance.Snapshot>()
+        val hud = mutableListOf<CarPlayGlance.Snapshot>()
+        val lanes = mutableListOf<List<LaneGuidanceLane>>()
+        CarPlayGlance.listener = { widget += it }
+        val stopRoute = CarPlayGlance.observeNavigation { hud += it }
+        val stopLanes = CarPlayGlance.observeLanes { lanes += it }
+        try {
+            CarPlayGlance.setConnected(true)
+            CarPlayGlance.onFrame(frame(0x5202) { u16(1, 1); u8(3, 2) })
+            CarPlayGlance.onFrame(frame(0x5201) { u8(1, 1); u16List(0x0d, listOf(1)) })
+            CarPlayGlance.onFrame(frame(0x5204) { group(2) { u16(0, 0); u8(1, 2); i16(2, 0) } })
+            assertEquals(widget.last(), hud.last())
+            assertEquals(1, lanes.last().size)
+            CarPlayGlance.setConnected(false)
+            assertTrue(lanes.last().isEmpty())
+        } finally {
+            stopRoute(); stopLanes()
+        }
+        val count = hud.size
+        CarPlayGlance.setConnected(true)
+        assertEquals(count, hud.size)
+    }
 }

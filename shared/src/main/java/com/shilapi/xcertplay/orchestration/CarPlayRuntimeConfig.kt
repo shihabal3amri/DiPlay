@@ -104,9 +104,12 @@ class CarPlayRuntimeConfig(
         }
         // Only a wireless session starts the hotspot; a USB session must not fail on unused settings.
         if (transport == CarPlayTransport.WIRELESS && wirelessHotspotMode == WirelessHotspotMode.EXISTING_WIFI) {
-            require(ManualHotspotValidation.error(existingWifiSsid, existingWifiPassphrase) == null) {
-                "Existing Wi-Fi requires an SSID of at most 32 UTF-8 bytes and an empty (open) or 8–63 character WPA2 password"
-            }
+            // Blank/blank means “use the station Wi-Fi already connected in Android settings”.
+            // DiPlay never receives or stores that network's password in this mode.
+            require(
+                (existingWifiSsid.isBlank() && existingWifiPassphrase.isBlank()) ||
+                    ManualHotspotValidation.error(existingWifiSsid, existingWifiPassphrase) == null,
+            ) { "Existing Wi-Fi requires a valid SSID/password pair, or both values blank for device-managed Wi-Fi" }
         }
         if (transport == CarPlayTransport.WIRELESS && wirelessHotspotMode == WirelessHotspotMode.WIFI_P2P) {
             require(WifiP2pChannels.isValid(wifiP2pPreferredChannel)) {

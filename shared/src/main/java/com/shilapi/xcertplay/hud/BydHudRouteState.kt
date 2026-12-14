@@ -62,6 +62,10 @@ internal class BydHudRouteState(
     private var noRouteSinceNs: Long? = null
     private var holdingAcrossDrop = false
 
+    /** The app that sends route guidance (0x5201 parameter 19), such as "Waze"; empty until one names itself. */
+    var routeApp: String = ""
+        private set
+
     fun accept(messageId: Int, payload: ByteArray): BydHudRouteChange {
         if (!validTlvs(payload)) return BydHudRouteChange.NONE
         return when (messageId) {
@@ -109,6 +113,7 @@ internal class BydHudRouteState(
         noRouteSinceNs = null
         holdingAcrossDrop = false
         maneuvers.clear()
+        routeApp = ""
         return wasActive
     }
 
@@ -157,8 +162,10 @@ internal class BydHudRouteState(
         var distance: Int? = null
         var firstManeuver: Int? = null
         var listPresent = false
+        var app: String? = null
         forEachTlv(data) { type, value, valueLength ->
             when {
+                type == 0x13 -> app = utf8(data, value, valueLength)
                 type == 0x01 && valueLength >= 1 -> state = data[value].toInt() and 0xff
                 type == 0x03 -> currentRoad = utf8(data, value, valueLength)
                 type == 0x05 && valueLength >= 8 -> arrivalEpochSeconds = u64(data, value).takeIf { it > 0 }
@@ -180,8 +187,11 @@ internal class BydHudRouteState(
         // Only NoRouteSet (0) and Arrived (2) end the route. A wireless handoff often sends
         // NoRouteSet while the session is still coming back — keep the overlay instruction then.
         if (state == 0 || state == 2) {
-            return if (clear()) BydHudRouteChange.CLEAR else BydHudRouteChange.NONE
+            val cleared = clear()
+            app?.let { routeApp = it }
+            return if (cleared) BydHudRouteChange.CLEAR else BydHudRouteChange.NONE
         }
+        app?.takeIf { it.isNotEmpty() }?.let { routeApp = it }
         // The iPhone briefly sends an empty current list every few seconds and while rerouting. Keep the last
         // maneuver (and the cached 0x5202 details, which are never resent) and hide it only if the list stays
         // empty; the bridges' 1 s tick clears the outputs once current() turns null.

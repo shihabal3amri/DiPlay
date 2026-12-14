@@ -755,6 +755,7 @@
     <string name="settings_car_brand_title">Значок бренду</string>
     <string name="settings_car_brand_summary">Виберіть значок лінійки BYD, який CarPlay показує в списку застосунків. Назва оновлюється, лише якщо вона типова або збігається з назвою значка. Вибір значка замінює користувацьке зображення.</string>
     <string name="settings_car_brand_default">Типово (BYD)</string>
+    <string name="settings_car_brand_geely">Geely</string>
     <string name="settings_car_brand_wangchao">Dynasty</string>
     <string name="settings_car_brand_haiyang">Ocean</string>
     <string name="settings_car_brand_fangchengbao">Fang Cheng Bao</string>
@@ -1023,4 +1024,7 @@
     <string name="settings_wifi_direct_unavailable">Недоступно</string>
     <string name="settings_wifi_direct_unsupported_help">У розділі «Налаштування підключення» виберіть «Вбудована точка доступу автомобіля» або «Наявна Wi-Fi / Одна LAN» і повторіть спробу.</string>
     <string name="wired_teardown_pending">Завершення роботи USB ще триває. Від’єднайте iPhone, зачекайте та натисніть «%1$s».</string>
+    <string name="settings_car_hotspot_config_read_button">Зчитати налаштування точки доступу з автомобіля</string>
+    <string name="settings_car_hotspot_config_reading_hint">DiPlay автоматично зчитає профіль точки доступу автомобіля; вводити дані для входу не потрібно.</string>
+    <string name="existing_wifi_device_managed_hint">DiPlay використовує Wi-Fi, уже підключений у налаштуваннях Android. Він не запитує і не зберігає пароль цієї мережі.</string>
 </resources>

@@ -20,6 +20,7 @@ import com.shilapi.xcertplay.airplay.AudioFormat
 import com.shilapi.xcertplay.airplay.AudioStreamId
 import com.shilapi.xcertplay.airplay.MediaSink
 import com.shilapi.xcertplay.telecom.PhoneAudioRoute
+import com.shilapi.xcertplay.vehicle.GeelyFactoryCarPlay
 import com.shilapi.xcertplay.airplay.MicrophoneConfig
 import com.shilapi.xcertplay.airplay.VideoCodec
 import com.shilapi.xcertplay.airplay.toHexString
@@ -250,6 +251,7 @@ class AndroidMediaSink(
     // Each downlink publishes its own reference; a mic must match that stream and sample rate.
     private val callEchoReferences = ConcurrentHashMap<AudioStreamId, EchoReference>()
     private val appContext = context?.applicationContext
+    private val factoryCarPlay = appContext?.let(GeelyFactoryCarPlay::load)
     private val ambientSinkToken = AmbientMusicController.openSink(appContext, onAudioDiagnostic)
     private val audioManager = appContext?.getSystemService(AudioManager::class.java)
     private val audioFocusCoordinator = AudioFocusCoordinator(
@@ -589,6 +591,14 @@ class AndroidMediaSink(
     }
 
     override fun onAudioStarted(id: AudioStreamId, format: AudioFormat, firstSample: Int) {
+        // The KX11 factory receiver takes CarPlay phone focus before opening its playback
+        // track. AudioRenderer creates that track on its worker, so prepare the HAL route here
+        // rather than waiting for the microphone callback after playback has started.
+        if (format.audioType == TELEPHONY_AUDIO_TYPE && EcarxCarPlayCall.enabled() && !callPlaysAsMedia()) {
+            EcarxCarPlayCall.begin(audioManager)
+            enterCommunicationMode(id)
+            runCatching { onAudioDiagnostic("Audio: KX11 phone route prepared before playback stream=$id") }
+        }
         audioRenderer(id, format).start()
         if (format.audioType == "media") updateMediaAudio(id, true)
     }
@@ -601,6 +611,11 @@ class AndroidMediaSink(
         synchronized(this) {
             audioRenderers.remove(id)?.close()
             callEchoReferences.remove(id)
+        }
+        // A refused or missing microphone SETUP must not leave KX11's phone focus held.
+        if (EcarxCarPlayCall.enabled() && synchronized(audioModeLock) { communicationModeStream == id }) {
+            EcarxCarPlayCall.end(audioManager)
+            restoreAudioMode(id)
         }
         updateMediaAudio(id, false)
     }
@@ -619,11 +634,18 @@ class AndroidMediaSink(
         try {
             val speakerphoneCall = config.audioType == "telephony" && callPlaysAsMedia()
             if (config.audioType == "telephony" && !speakerphoneCall) enterCommunicationMode(id)
+            // Monjaro KX11: the car's CarPlay phone state, as factory CarPlay enters it; see EcarxCarPlayCall.
+            if (config.audioType == "telephony" && !speakerphoneCall) EcarxCarPlayCall.begin(audioManager)
             val uplink = microphoneUplinks.computeIfAbsent(id) {
                 MicrophoneUplink(config, onAudioDiagnostic,
                     speakerphoneCall = speakerphoneCall,
                     echoReference = if (config.audioType == TELEPHONY_AUDIO_TYPE) callEchoReferences[id] else null,
-                    audioManager = audioManager)
+                    audioManager = audioManager,
+                    factorySource = factoryCarPlay?.microphoneSource(
+                        config.audioType,
+                        config.sampleRate,
+                        wireless = true,
+                    ))
             }
             if (!uplink.start()) {
                 microphoneUplinks.remove(id, uplink)
@@ -639,6 +661,7 @@ class AndroidMediaSink(
     override fun onMicrophoneStopped(id: AudioStreamId) {
         try {
             microphoneUplinks.remove(id)?.close()
+            EcarxCarPlayCall.end(audioManager)
         } finally {
             restoreAudioMode(id)
         }
@@ -2244,8 +2267,8 @@ private class AudioRenderer(
             TAG,
             "audio route type=${format.payloadType} audioType=${format.audioType} " +
                 "mode=${if (advancedAudioChannelMapping) AudioChannelMappingMode.AUTOMOTIVE_BUS else AudioChannelMappingMode.MOBILE_COMPATIBLE} " +
-                "channel=${selection.channel} usage=${usageFor(selection.channel)} " +
-                "contentType=${contentTypeFor(selection.contentType)} " +
+                "channel=${selection.channel} usage=${trackAttributes?.usage ?: usageFor(selection.channel)} " +
+                "contentType=${trackAttributes?.contentType ?: contentTypeFor(selection.contentType)} " +
                 "streamOverride=$streamOverride " +
                 "focus=${if (audioFocusEnabled) "on" else "off"}",
         )
@@ -2334,7 +2357,8 @@ private class AudioRenderer(
     private fun streamChannel(): AudioChannel? = if (speakerphoneCall) AudioChannel.PHONE else mappedChannel
 
     private fun audioAttributesFor(selection: AudioChannelSelection): AudioAttributes =
-        AudioAttributes.Builder()
+        // Monjaro KX11: a call on the call route plays as factory CarPlay's phone stream; see EcarxCarPlayCall.
+        (if (selection.channel == AudioChannel.PHONE) EcarxCarPlayCall.playbackAttributes(format.rtpClockRate) else null) ?: AudioAttributes.Builder()
             .setUsage(usageFor(selection.channel))
             .setContentType(contentTypeFor(selection.contentType))
             .build()
@@ -2967,8 +2991,14 @@ private class AudioRenderer(
         // "PHONE " marks the iPhone's own log lines, which the report drops, and it dropped every
         // call's playback line with it (#647).
         val channelName = if (mappedChannel == AudioChannel.PHONE) "CALL" else mappedChannel?.name
+        val route = currentTrack?.routedDevice
+        val busAddress = if (route?.type == android.media.AudioDeviceInfo.TYPE_BUS) {
+            route.address.take(80).replace('\n', ' ').replace('\r', ' ')
+        } else null
         val line = "audio stats audioType=${format.audioType} channel=$channelName " +
-            "routeType=${currentTrack?.routedDevice?.type ?: -1} codec=${format.codec} " +
+            "routeType=${route?.type ?: -1} " +
+            (busAddress?.let { "routeBus=$it " } ?: "") +
+            "usage=${trackAttributes?.usage ?: -1} codec=${format.codec} " +
             "trackState=${currentTrack?.state ?: -1} playState=${currentTrack?.playState ?: -1} " +
             "sampleRate=${currentTrack?.sampleRate ?: format.sampleRate} " +
             "trackBufferFrames=${currentTrack?.bufferSizeInFrames ?: -1} " +

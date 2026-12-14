@@ -42,4 +42,18 @@ class AirPlayIconSizingTest {
         assertNull(AirPlayIconSizing.fit(png(200, 100)))
         assertNull(AirPlayIconSizing.fit(byteArrayOf(1, 2, 3)))
     }
+
+    @Test fun suppliedRectangularBrandMarkKeepsItsShapeOnBlackCarPlayCanvas() {
+        val source = Bitmap.createBitmap(300, 180, Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.BLACK)
+        for (y in 65 until 115) for (x in 60 until 240) source.setPixel(x, y, Color.WHITE)
+        val input = ByteArrayOutputStream().use { source.compress(Bitmap.CompressFormat.PNG, 100, it); it.toByteArray() }
+        val output = AirPlayIconSizing.fitBrandMark(input)!!
+        val icon = BitmapFactory.decodeByteArray(output, 0, output.size)!!
+        assertEquals(192, icon.width)
+        assertEquals(192, icon.height)
+        assertEquals(Color.BLACK, icon.getPixel(0, 0))
+        assertEquals(Color.WHITE, icon.getPixel(96, 96))
+        assertEquals(Color.BLACK, icon.getPixel(96, 20))
+    }
 }

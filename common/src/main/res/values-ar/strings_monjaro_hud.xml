@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hud_title">شاشة HUD على الزجاج الأمامي (تجريبي)</string>
+    <string name="settings_hud_nav_card">بطاقة الانعطاف</string>
+    <string name="settings_hud_speed_limit">حد السرعة</string>
+    <string name="settings_hud_waze_alert">تنبيهات Waze</string>
+    <string name="settings_hud_lanes">المسارات</string>
+    <string name="settings_hud_turn_signals">إشارات الانعطاف</string>
+    <string name="settings_hud_fuel">الوقود</string>
+    <string name="settings_hud_range">المدى</string>
+    <string name="settings_hud_odometer">عداد المسافات</string>
+    <string name="settings_hud_size">الحجم</string>
+    <string name="settings_hud_reset">إعادة الضبط الافتراضي</string>
+    <string name="settings_hud_hide_factory_limit">إخفاء علامة حد السرعة الخاصة بالسيارة</string>
+    <string name="settings_hud_hide_factory_limit_description">يحجب علامة السيارة أثناء عرض DiPlay لحد السرعة من الخريطة.</string>
+    <string name="settings_hud_color_white">أبيض</string>
+    <string name="settings_hud_color_green">أخضر</string>
+    <string name="settings_hud_color_cyan">سماوي</string>
+    <string name="settings_hud_color_yellow">أصفر</string>
+    <string name="settings_hud_color_amber">كهرماني</string>
+    <string name="settings_hud_color_red">أحمر</string>
+    <string name="settings_hud_editor_hint">اسحب عنصرًا لنقله، واسحب زاويته أو باعد بإصبعين لتغيير حجمه، والمسه لتعديله. تظهر كل التغييرات على الزجاج فورًا.</string>
+    <string name="settings_hud_open_editor">فتح محرر HUD</string>
+    <string name="settings_hud_add">إضافة:</string>
+    <string name="settings_hud_hide">إخفاء</string>
+    <string name="settings_hud_done">تم</string>
+    <string name="settings_hud_select_hint">المس عنصرًا لتعديله.</string>
+    <string name="settings_hud_gear">ناقل الحركة</string>
+    <string name="settings_hud_outside_temp">درجة الحرارة الخارجية</string>
+    <string name="settings_hud_rpm">سرعة المحرك</string>
+    <string name="settings_hud_clock">الساعة</string>
+    <string name="settings_hud_description">اختر ما يعرضه DiPlay على شاشة HUD ومكانه، على لوحة مثل mHUD. أثناء فتح المحرر تعرض الشاشة كل العناصر بقيم تجريبية لتضبطها والسيارة متوقفة.</string>
+    <string name="settings_hud_signal_arrow">سهم</string>
+    <string name="settings_hud_signal_chevrons">أسهم متتالية</string>
+    <string name="settings_hud_signal_dots">نقاط</string>
+    <string name="settings_hud_signal_sweep">مسح</string>
+</resources>

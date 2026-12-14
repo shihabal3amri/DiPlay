@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hud_title">Ön cam HUD (deneysel)</string>
+    <string name="settings_hud_nav_card">Dönüş kartı</string>
+    <string name="settings_hud_speed_limit">Hız sınırı</string>
+    <string name="settings_hud_waze_alert">Waze uyarıları</string>
+    <string name="settings_hud_lanes">Şeritler</string>
+    <string name="settings_hud_turn_signals">Sinyaller</string>
+    <string name="settings_hud_fuel">Yakıt</string>
+    <string name="settings_hud_range">Menzil</string>
+    <string name="settings_hud_odometer">Kilometre sayacı</string>
+    <string name="settings_hud_size">Boyut</string>
+    <string name="settings_hud_reset">Varsayılana sıfırla</string>
+    <string name="settings_hud_hide_factory_limit">Aracın hız sınırı işaretini gizle</string>
+    <string name="settings_hud_hide_factory_limit_description">DiPlay haritanın sınırını gösterirken aracın kendi işaretini karartır.</string>
+    <string name="settings_hud_color_white">Beyaz</string>
+    <string name="settings_hud_color_green">Yeşil</string>
+    <string name="settings_hud_color_cyan">Camgöbeği</string>
+    <string name="settings_hud_color_yellow">Sarı</string>
+    <string name="settings_hud_color_amber">Kehribar</string>
+    <string name="settings_hud_color_red">Kırmızı</string>
+    <string name="settings_hud_editor_hint">Taşımak için bir öğeyi sürükleyin; boyutlandırmak için köşesini sürükleyin veya iki parmakla sıkıştırın; değiştirmek için dokunun. Her değişiklik ön camda hemen görünür.</string>
+    <string name="settings_hud_open_editor">HUD düzenleyicisini aç</string>
+    <string name="settings_hud_add">Ekle:</string>
+    <string name="settings_hud_hide">Gizle</string>
+    <string name="settings_hud_done">Bitti</string>
+    <string name="settings_hud_select_hint">Değiştirmek için bir öğeye dokunun.</string>
+    <string name="settings_hud_gear">Vites</string>
+    <string name="settings_hud_outside_temp">Dış sıcaklık</string>
+    <string name="settings_hud_rpm">Motor devri</string>
+    <string name="settings_hud_clock">Saat</string>
+    <string name="settings_hud_description">DiPlay\'in ön cam HUD\'unda neyi ve nerede göstereceğini mHUD gibi bir tuvalde seçin. Düzenleyici açıkken HUD tüm öğeleri örnek değerlerle gösterir; böylece araç park hâlindeyken yerleştirebilirsiniz.</string>
+    <string name="settings_hud_signal_arrow">Ok</string>
+    <string name="settings_hud_signal_chevrons">Köşeli oklar</string>
+    <string name="settings_hud_signal_dots">Noktalar</string>
+    <string name="settings_hud_signal_sweep">Süpürme</string>
+</resources>
