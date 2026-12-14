@@ -20,6 +20,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
 import com.shilapi.xcertplay.network.GeelyHeadUnit
+import com.shilapi.xcertplay.network.MonjaroHeadUnit
 import com.shilapi.xcertplay.telecom.PhoneAudioRoute
 
 /**
@@ -51,7 +52,10 @@ internal class MicrophoneUplink(
     private val recorderFactory: MicrophoneRecorderFactory = PlatformMicrophoneRecorders,
     /** The pause before each new recorder that [recover] builds; its size is how many it builds per failure. */
     private val rebuildBackoffMillis: List<Long> = REBUILD_BACKOFF_MILLIS,
+    /** Public Geely factory route hint; never contains an identity or authentication value. */
+    private val factorySource: Int? = null,
     private val geelyHeadUnit: () -> Boolean = { GeelyHeadUnit.detected },
+    private val monjaroHeadUnit: () -> Boolean = { MonjaroHeadUnit.detected },
     /** Whether the car's phone audio state handles CarPlay calls; see [PhoneAudioRoute.carPlayCallsUseCarAudio]. */
     private val carPhoneState: () -> Boolean = { PhoneAudioRoute.carPlayCallsUseCarAudio() },
     /** The audio mode a call's [MicrophoneCaptureCheck] reads; null when unknown. */
@@ -83,6 +87,8 @@ internal class MicrophoneUplink(
     private var recognitionRejected = false
     /** The recorder's rate: the stream's, or the vocoder's after [afterCaptureCheck] rebuilt a call (#1172). */
     private var captureRate = config.sampleRate
+    /** The call's own rate: the Opus clock (16 kHz for audioFormat 0x10000000), else the stream's rate. */
+    private val callRate = if (config.codec == AudioCodecKind.OPUS) config.opusClockRate else config.sampleRate
     /** [afterCaptureCheck] has spent its rebuild at [VOCODER_RATE]. */
     private var vocoderRateTried = false
     /** [afterCaptureCheck] has spent its change of source. */
@@ -110,11 +116,13 @@ internal class MicrophoneUplink(
             return false
         }
 
-        val source = when {
+        val platformSource = when {
             config.audioType == TELEPHONY -> telephonyMicrophoneSource(
                 speakerphoneCall = speakerphoneCall,
                 carPhoneState = carPhoneState(),
                 geelyHeadUnit = geelyHeadUnit(),
+                monjaroHeadUnit = monjaroHeadUnit(),
+                sampleRate = callRate,
             )
             // The Geely/Lynk head unit only opens the microphone for the voice-communication
             // source; its voice-recognition source records silence, so Siri never hears.
@@ -126,7 +134,18 @@ internal class MicrophoneUplink(
                 }
             else -> MediaRecorder.AudioSource.MIC
         }
+        var source = preferredMicrophoneSource(
+            audioType = config.audioType,
+            factorySource = factorySource,
+            platformSource = platformSource,
+            monjaro = monjaroHeadUnit(),
+        )
         stats.useSource(source)
+        // Factory CarPlay records a call at the call's own rate on the car's call microphone (16 kHz preset 15
+        // for a 16 kHz call); the reads come back upsampled to the stream's rate.
+        if (EcarxCallMicrophone.isEcarxPreset(source) && callRate < config.sampleRate && config.sampleRate % callRate == 0) {
+            useCaptureRate(callRate)
+        }
         val nextEncoder = if (config.codec == AudioCodecKind.OPUS) {
             opusEncoderFactory(config.bitrate ?: 48_000)
         } else {
@@ -148,8 +167,24 @@ internal class MicrophoneUplink(
         this.bufferSize = maxOf(minBuffer * 2, config.frameBytes * 4)
         this.source = source
         // Some head units throw on VOICE_RECOGNITION at build(); VOICE_COMMUNICATION works there.
-        val nextRecorder = createRecorder(source)
-            ?: if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION) {
+        var nextRecorder = createRecorder(source)
+        if (nextRecorder == null && source != platformSource) {
+            // A firmware config can advertise a source which is present in the framework but not
+            // exposed by this particular audio HAL. Keep the normal DiPlay route as a fallback.
+            source = platformSource
+            stats.useSource(source)
+            nextRecorder = createRecorder(source)
+        }
+        val recorderAfterFactory = nextRecorder
+            ?: if (EcarxCallMicrophone.isEcarxPreset(source)) {
+                // The car's call microphone was refused: an Android source still records (the KX11's
+                // recognition source is quieter than voice communication in the car's phone state).
+                val fallback = if (monjaroHeadUnit()) MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                    else MediaRecorder.AudioSource.VOICE_RECOGNITION
+                this.source = fallback
+                stats.useSource(fallback)
+                createRecorder(fallback)
+            } else if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION) {
                 recognitionRejected = true
                 this.source = MediaRecorder.AudioSource.VOICE_COMMUNICATION
                 stats.useSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
@@ -157,7 +192,7 @@ internal class MicrophoneUplink(
             } else {
                 null
             }
-        if (nextRecorder == null) {
+        if (recorderAfterFactory == null) {
             nextEncoder?.close()
             running.set(false)
             return false
@@ -171,36 +206,37 @@ internal class MicrophoneUplink(
         } catch (error: Exception) {
             Log.e(TAG, "microphone socket creation failed", error)
             stats.failure(MicrophoneFailureStage.SOCKET_CREATION, error)
-            nextRecorder.release()
+            recorderAfterFactory.release()
             nextEncoder?.close()
             running.set(false)
             return false
         }
 
-        recorder = nextRecorder
+        recorder = recorderAfterFactory
         socket = nextSocket
         opusEncoder = nextEncoder
         return try {
-            if (config.audioType == TELEPHONY) {
+            // The car's call microphone already cancels the speakers' echo: nothing on top of it.
+            if (config.audioType == TELEPHONY && !EcarxCallMicrophone.isEcarxPreset(this.source)) {
                 echoCanceller = createEchoCanceller()
-                if (!speakerphoneCall) effects = voiceEffects(nextRecorder.audioSessionId)
+                if (!speakerphoneCall) effects = voiceEffects(recorderAfterFactory.audioSessionId)
                 if (echoReference != null) {
                     effectDecision("echo canceller enabled=${echoCanceller != null} tail=${ECHO_TAIL_MILLIS}ms")
                 }
             }
-            nextRecorder.startRecording()
+            recorderAfterFactory.startRecording()
             // startRecording() reports a refusal only through the state. On an MT6765 DiLink 2.0 head unit a call's
             // first start stalled about a second and the first read then failed (#1214), so check before reading.
-            val state = nextRecorder.recordingState
+            val state = recorderAfterFactory.recordingState
             val recording = state == AudioRecord.RECORDSTATE_RECORDING
             if (recording) {
-                stats.started(nextRecorder.routedDeviceType())
+                stats.started(recorderAfterFactory.routedDeviceType())
             } else {
                 Log.w(TAG, "microphone did not start recording state=$state")
                 stats.failure(MicrophoneFailureStage.RECORDING, code = state)
             }
             // Recovery pauses and rebuilds, so it runs on the capture thread, never on the caller's downlink thread.
-            thread = Thread({ capture(nextRecorder, nextSocket, recording) }, "carplay-mic").apply {
+            thread = Thread({ capture(recorderAfterFactory, nextSocket, recording) }, "carplay-mic").apply {
                 isDaemon = true
                 start()
             }
@@ -355,6 +391,9 @@ internal class MicrophoneUplink(
         } else {
             null
         }
+        val dump = if (config.audioType == TELEPHONY) MicrophoneDebugDump.open(config.sampleRate, config.channels) else null
+        // Monjaro KX11: AC and engine rumble out, loud speech kept below clipping; see CallUplinkFilter.
+        val uplinkFilter = if (config.audioType == TELEPHONY && monjaroHeadUnit()) CallUplinkFilter(config.sampleRate, config.channels) else null
 
         /** Carries on with [next], which [recover] left recording; a new recorder starts a new frame and clock. */
         fun resume(next: MicrophoneRecorder) {
@@ -445,7 +484,9 @@ internal class MicrophoneUplink(
                                 canceller = null
                             }
                         }
+                        uplinkFilter?.process(frame)
                         stats.level(frame)
+                        dump?.write(frame)
                         sendFrame(socket, counters, frame)
                         filled = 0
                     }
@@ -458,6 +499,7 @@ internal class MicrophoneUplink(
                 stats.failure(MicrophoneFailureStage.CAPTURE, error)
             }
         } finally {
+            dump?.close()
             stats.flush(ended = true, routeType = routeInfo, silence = silence)
             running.set(false)
             release()
@@ -857,13 +899,36 @@ internal class MicrophoneUplink(
 }
 
 /**
+ * The recorder source for this stream. On a Monjaro KX11 a call uses [platformSource] as resolved by
+ * [telephonyMicrophoneSource] (factory CarPlay's recipe unless forced over adb); the factory configuration's
+ * source hint is not used there. Other streams and cars still prefer it.
+ */
+internal fun preferredMicrophoneSource(
+    audioType: String,
+    factorySource: Int?,
+    platformSource: Int,
+    monjaro: Boolean,
+): Int = if (monjaro && audioType == "telephony") platformSource else factorySource ?: platformSource
+
+/**
  * The recorder source for a CarPlay call. While DiPlay holds the car's phone audio state the car's call
  * processing is on for every source, but VOICE_COMMUNICATION then clips (about a fifth of the samples on a
  * Han) and the plain microphone source is muted. VOICE_RECOGNITION, which is also what the stock CarPlay
  * service ends up with, gives a normal level with no clipping, and the car still suppresses the far end's
  * echo on it. Geely/Lynk head units record silence on VOICE_RECOGNITION, so they keep the old choice.
  */
-internal fun telephonyMicrophoneSource(speakerphoneCall: Boolean, carPhoneState: Boolean, geelyHeadUnit: Boolean): Int = when {
+internal fun telephonyMicrophoneSource(
+    speakerphoneCall: Boolean,
+    carPhoneState: Boolean,
+    geelyHeadUnit: Boolean,
+    monjaroHeadUnit: Boolean = false,
+    sampleRate: Int = 48_000,
+): Int = when {
+    // Geely Monjaro KX11: factory CarPlay's call microphone (device 1, ECARX's preset for the call rate), while
+    // DiPlay holds the car's CarPlay phone state; a source forced over adb wins.
+    monjaroHeadUnit -> EcarxCarPlayCall.microphoneSource.takeIf { it != EcarxCarPlayCall.FACTORY_MICROPHONE }
+        ?: EcarxCallMicrophone.factoryCallPreset(sampleRate)
+        ?: MediaRecorder.AudioSource.VOICE_COMMUNICATION
     carPhoneState && !geelyHeadUnit -> MediaRecorder.AudioSource.VOICE_RECOGNITION
     speakerphoneCall -> MediaRecorder.AudioSource.MIC
     else -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
@@ -929,7 +994,9 @@ internal fun interface MicrophoneRecorderFactory {
 
 internal object PlatformMicrophoneRecorders : MicrophoneRecorderFactory {
     override fun create(source: Int, sampleRate: Int, channelMask: Int, bufferSize: Int): MicrophoneRecorder =
-        PlatformMicrophoneRecorder(
+        if (EcarxCallMicrophone.isEcarxPreset(source)) {
+            EcarxCallMicrophone.open(source, sampleRate, if (channelMask == AndroidAudioFormat.CHANNEL_IN_STEREO) 2 else 1)
+        } else PlatformMicrophoneRecorder(
             AudioRecord.Builder()
                 .setAudioSource(source)
                 .setAudioFormat(

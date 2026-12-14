@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hud_title">Проєкція на лобове скло (експериментально)</string>
+    <string name="settings_hud_nav_card">Картка повороту</string>
+    <string name="settings_hud_speed_limit">Обмеження швидкості</string>
+    <string name="settings_hud_waze_alert">Сповіщення Waze</string>
+    <string name="settings_hud_lanes">Смуги</string>
+    <string name="settings_hud_turn_signals">Покажчики повороту</string>
+    <string name="settings_hud_fuel">Пальне</string>
+    <string name="settings_hud_range">Запас ходу</string>
+    <string name="settings_hud_odometer">Одометр</string>
+    <string name="settings_hud_size">Розмір</string>
+    <string name="settings_hud_reset">Скинути</string>
+    <string name="settings_hud_hide_factory_limit">Сховати знак обмеження автомобіля</string>
+    <string name="settings_hud_hide_factory_limit_description">Закриває знак автомобіля, поки DiPlay показує обмеження з карти.</string>
+    <string name="settings_hud_color_white">Білий</string>
+    <string name="settings_hud_color_green">Зелений</string>
+    <string name="settings_hud_color_cyan">Блакитний</string>
+    <string name="settings_hud_color_yellow">Жовтий</string>
+    <string name="settings_hud_color_amber">Бурштиновий</string>
+    <string name="settings_hud_color_red">Червоний</string>
+    <string name="settings_hud_editor_hint">Перетягніть елемент, щоб перемістити його; кут або два пальці — щоб змінити розмір; торкніться, щоб налаштувати. Зміни одразу видно на склі.</string>
+    <string name="settings_hud_open_editor">Відкрити редактор проєкції</string>
+    <string name="settings_hud_add">Додати:</string>
+    <string name="settings_hud_hide">Сховати</string>
+    <string name="settings_hud_done">Готово</string>
+    <string name="settings_hud_select_hint">Торкніться елемента, щоб налаштувати його.</string>
+    <string name="settings_hud_gear">Передача</string>
+    <string name="settings_hud_outside_temp">Температура назовні</string>
+    <string name="settings_hud_rpm">Оберти двигуна</string>
+    <string name="settings_hud_clock">Годинник</string>
+    <string name="settings_hud_description">Виберіть, що DiPlay показує на проєкції на лобовому склі і де, на полотні як у mHUD. Поки редактор відкритий, проєкція показує всі елементи з прикладними значеннями, щоб розмістити їх на стоянці.</string>
+    <string name="settings_hud_signal_arrow">Стрілка</string>
+    <string name="settings_hud_signal_chevrons">Шеврони</string>
+    <string name="settings_hud_signal_dots">Точки</string>
+    <string name="settings_hud_signal_sweep">Заливка</string>
+</resources>

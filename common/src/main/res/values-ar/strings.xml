@@ -743,6 +743,7 @@
     <string name="settings_car_brand_title">شعار العلامة التجارية</string>
     <string name="settings_car_brand_summary">اختر شعار سلسلة BYD الذي يعرضه CarPlay في قائمة التطبيقات. يُحدَّث الاسم فقط عندما يظل الافتراضي أو اسم شعار. اختيار شعار يستبدل أي صورة مخصصة.</string>
     <string name="settings_car_brand_default">افتراضي (BYD)</string>
+    <string name="settings_car_brand_geely">Geely</string>
     <string name="settings_car_brand_wangchao">Dynasty</string>
     <string name="settings_car_brand_haiyang">Ocean</string>
     <string name="settings_car_brand_fangchengbao">Fang Cheng Bao</string>
@@ -1060,4 +1061,7 @@
     <string name="settings_wifi_direct_unavailable">غير متاح</string>
     <string name="settings_wifi_direct_unsupported_help">اختر «نقطة اتصال السيارة المدمجة» أو «شبكة Wi-Fi موجودة / نفس الشبكة المحلية» في «إعداد الاتصال»، ثم أعد المحاولة.</string>
     <string name="wired_teardown_pending">لا يزال تنظيف USB جارياً. افصل iPhone وانتظر، ثم اضغط على «%1$s».</string>
+    <string name="settings_car_hotspot_config_read_button">اقرأ إعدادات نقطة الاتصال من السيارة</string>
+    <string name="settings_car_hotspot_config_reading_hint">سيقرأ DiPlay ملف نقطة اتصال السيارة تلقائيًا؛ لا حاجة لإدخال أي بيانات اعتماد.</string>
+    <string name="existing_wifi_device_managed_hint">يستخدم DiPlay شبكة Wi-Fi المتصلة بالفعل في إعدادات Android. ولا يطلب كلمة مرور تلك الشبكة ولا يحفظها.</string>
 </resources>

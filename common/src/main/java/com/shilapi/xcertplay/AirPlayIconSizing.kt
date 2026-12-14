@@ -2,6 +2,10 @@ package com.shilapi.xcertplay
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
 import java.io.ByteArrayOutputStream
 
 /**
@@ -11,6 +15,42 @@ import java.io.ByteArrayOutputStream
  */
 internal object AirPlayIconSizing {
     const val MAX_PIXELS = 192
+
+    /** Keeps a supplied brand mark's pixels and proportions on the square canvas CarPlay requires. */
+    fun fitBrandMark(encoded: ByteArray): ByteArray? {
+        val source = BitmapFactory.decodeByteArray(encoded, 0, encoded.size) ?: return null
+        if (source.width == source.height) return encoded.also { source.recycle() }
+        var left = source.width
+        var top = source.height
+        var right = -1
+        var bottom = -1
+        for (y in 0 until source.height) for (x in 0 until source.width) {
+            val color = source.getPixel(x, y)
+            if (Color.red(color) > 64 || Color.green(color) > 64 || Color.blue(color) > 64) {
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+        }
+        if (right < left || bottom < top) { source.recycle(); return null }
+        val width = right - left + 1
+        val height = bottom - top + 1
+        val scale = minOf(168f / width, 168f / height)
+        val outWidth = (width * scale).toInt().coerceAtLeast(1)
+        val outHeight = (height * scale).toInt().coerceAtLeast(1)
+        val square = Bitmap.createBitmap(MAX_PIXELS, MAX_PIXELS, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(square)
+        canvas.drawColor(Color.BLACK)
+        canvas.drawBitmap(source, Rect(left, top, right + 1, bottom + 1),
+            Rect((MAX_PIXELS - outWidth) / 2, (MAX_PIXELS - outHeight) / 2,
+                (MAX_PIXELS + outWidth) / 2, (MAX_PIXELS + outHeight) / 2),
+            Paint(Paint.FILTER_BITMAP_FLAG))
+        source.recycle()
+        return ByteArrayOutputStream().use { output ->
+            if (square.compress(Bitmap.CompressFormat.PNG, 100, output)) output.toByteArray() else null
+        }.also { square.recycle() }
+    }
 
     /** Square PNG bytes no larger than [MAX_PIXELS]; null when [encoded] is not a square image. */
     fun fit(encoded: ByteArray): Pair<Int, ByteArray>? {

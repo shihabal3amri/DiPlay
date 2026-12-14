@@ -12,6 +12,13 @@ LOCAL_CFLAGS := -Wall -Wextra -Werror
 include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)
+LOCAL_MODULE := ecarx_call_mic
+LOCAL_SRC_FILES := ecarx_call_mic_jni.c
+LOCAL_CFLAGS := -Wall -Wextra -Werror
+LOCAL_LDLIBS := -ldl
+include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
 LOCAL_MODULE := speex_echo
 LOCAL_SRC_FILES := speex_echo_jni.c \
     speexdsp/mdf.c speexdsp/preprocess.c speexdsp/fftwrap.c \

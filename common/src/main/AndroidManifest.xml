@@ -22,6 +22,12 @@
     <!-- The centre card also follows whichever launcher is the default home. -->
     <queries>
         <package android:name="com.byd.carsettings" />
+        <!-- ECARX's steering-wheel key service (Geely Monjaro KX11), see EcarxWheelKeys. -->
+        <package android:name="ecarx.xsf.inputservice" />
+        <!-- ECARX's media center: DiPlay becomes the car's music source, see EcarxMediaCenter. -->
+        <package android:name="ecarx.xsf.mediacenter" />
+        <!-- Geely's cluster menu: its page decides whether a wheel key is the menu's, see EcarxWheelKeys. -->
+        <package android:name="com.ecarx.dimmenu" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" android:mimeType="application/vnd.android.package-archive" />
@@ -48,6 +54,15 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/diagnostic_report_paths" />
+        </provider>
+        <provider
+            android:name="com.shilapi.xcertplay.MediaArtworkProvider"
+            android:authorities="${applicationId}.media-artwork"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/media_artwork_paths" />
         </provider>
         <provider
             android:name="com.shilapi.xcertplay.update.UpdateApkProvider"
@@ -179,10 +194,22 @@
 
         <receiver
             android:name="com.shilapi.xcertplay.BootReceiver"
+            android:directBootAware="true"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Wake the selected iPhone's wireless CarPlay session when the car reconnects Bluetooth. -->
+        <receiver
+            android:name="com.shilapi.xcertplay.PhoneBluetoothReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
             </intent-filter>
         </receiver>
 

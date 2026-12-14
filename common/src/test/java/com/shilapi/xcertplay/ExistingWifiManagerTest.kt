@@ -85,6 +85,17 @@ class ExistingWifiManagerTest {
         verify(connectivity).unregisterNetworkCallback(callback)
     }
 
+    @Test fun deviceManagedModeUsesLiveStationSsidWithoutSavingPassword() {
+        ExistingWifiManager(context, "", "", diagnostics::add, { changes++ }).use {
+            val result = start(it)
+            assertEquals("Pocket Wi-Fi", result.ssid)
+            assertEquals("", result.passphrase)
+            assertEquals(Iap2WirelessSecurity.WPA_WPA2, result.security)
+            assertTrue(diagnostics.single { line -> line.contains("Existing Wi-Fi attached") }
+                .contains("receiverIdentity=device-managed"))
+        }
+    }
+
     @Test fun ignoresCellularAndVpnNetworks() {
         val cellular = mock(Network::class.java)
         val vpn = mock(Network::class.java)

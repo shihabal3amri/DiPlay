@@ -102,6 +102,7 @@ import com.shilapi.xcertplay.media.AndroidMediaSink
 import com.shilapi.xcertplay.media.CarPlayTouchMapper
 import com.shilapi.xcertplay.media.CarPlayVideoLayout
 import com.shilapi.xcertplay.media.MediaAudioBuffer
+import com.shilapi.xcertplay.network.MonjaroHeadUnit
 import com.shilapi.xcertplay.network.CarPlayVpnService
 import com.shilapi.xcertplay.orchestration.CarPlayController
 import com.shilapi.xcertplay.orchestration.CarPlayRuntimeConfig
@@ -485,6 +486,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         stopPlayerSettings = com.shilapi.xcertplay.airplay.ClusterPlayerSettings.observe(this) {
             runOnUiThread {
                 if (playerMode()) {
+                    if (monjaroHudProfile != null) monjaroHud.hide()
                     CenterMapOverlay.hide()
                     clusterSurface?.let { sink?.clearSurface(SCREEN_TYPE_ALT, it) }
                 } else if (clusterOutputReady()) {
@@ -1239,6 +1241,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         mainHandler.removeCallbacks(pollConfiguration)
         mainHandler.post(pollConfiguration)
         CenterMapOverlay.onDiPlayScreenShown()
+        CallMusicCards.onDiPlayScreenShown()
         LauncherBubble.attach(this)
         LauncherBubble.onAppScreenShown()
         homeMonitor?.stop()
@@ -1407,10 +1410,19 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun clusterOutputReady(): Boolean = activeAirPlaySession?.hasRenderedMainFrame == true &&
         !isDestroyed && !handshakeResetInProgress && !shuttingDown.get()
 
+    private val monjaroHud by lazy { MonjaroHudOverlay(this, ::appendLog) }
+    private var monjaroHudProfile: MonjaroHudPolicy.Profile? = null
+
     private fun ensureClusterPresentation() {
         if (!AirPlayPersistence.loadClusterMapEnabled(this)) {
             clusterLaunchGate.reset()
             dismissClusterPresentation()
+            return
+        }
+        monjaroHudProfile?.let { profile ->
+            if (clusterOutputReady() && !playerMode() && SCREEN_TYPE_MAIN in activeScreenStreamTypes &&
+                SCREEN_TYPE_ALT in activeScreenStreamTypes &&
+                CarPlayBackgroundSession.isOwner(this)) monjaroHud.show(profile) else monjaroHud.hide()
             return
         }
         // 仪表流参数已在握手前准备；实际窗口和 ADB 投屏等中控首帧后再启动。
@@ -1572,6 +1584,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
     }
     private fun dismissClusterPresentation() {
+        if (monjaroHudProfile != null) monjaroHud.reset()
         ClusterActivityOutput.stop(this)
         val presentations = (clusterLayers.values + listOfNotNull(clusterPresentation)).distinct()
         clusterLayers.clear()
@@ -1619,15 +1632,28 @@ open class CarPlayHostActivity : ComponentActivity() {
                 reconnectAfterLoss("Cluster display appeared; requesting its stream")
             }
         }
-        override fun onDisplayRemoved(displayId: Int) = Unit
-        override fun onDisplayChanged(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) {
+            if (monjaroHudProfile?.panel?.id == displayId) monjaroHud.hide()
+        }
+        override fun onDisplayChanged(displayId: Int) {
+            if (monjaroHudProfile?.panel?.id == displayId) monjaroHud.hide()
+        }
     }
 
     private fun clusterDisplayConfig(): AirPlayDisplayConfig? {
         adbClusterConfigured = false
         clusterStreamOnDisplay = false
         requestedSmallWindowForStream = null
+        monjaroHudProfile = null
         if (!AirPlayPersistence.loadClusterMapEnabled(this)) return null
+        monjaroHudProfile = MonjaroHudOverlay.selected(this)
+        monjaroHudProfile?.let { profile ->
+            return MonjaroHudOverlay.stream(profile).also {
+                clusterStreamOnDisplay = true
+                MapMirrors.streamAspect = it.widthPixels.toDouble() / it.heightPixels
+                appendLog("Monjaro HUD: requesting ${it.widthPixels}x${it.heightPixels} navigation stream")
+            }
+        }
         // A route that found no projection display this run gets the stream a unit without one gets (#1327).
         val adbTargetMissing = AdbClusterRouter.targetMissing && AdbClusterRouter.enabled(this)
         if (adbTargetMissing) appendLog("Cluster activity: the last route probe found no cluster display " +
@@ -1929,6 +1955,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         onClusterLaunchTick()
         if (!isFinishing && !isChangingConfigurations) {
             CenterMapOverlay.scheduleShow()
+            CallMusicCards.onDiPlayScreenHidden()
             LauncherBubble.scheduleShow()
         }
     }
@@ -2084,6 +2111,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
         }
         phoneAudioDiagnostics = null
+        CarPlayVideoTap.detach(this)
         sessionLog?.append("Activity destroyed")
         sessionLog?.close()
         sessionLog = null
@@ -2281,6 +2309,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         safeAreaEditor = buildSafeAreaEditor().apply { visibility = View.GONE }
         root.addView(safeAreaEditor, FrameLayout.LayoutParams(-1, -1))
         videoView = video
+        CarPlayVideoTap.attach(video)
         smoothVideo = AirPlayPersistence.loadSmoothVideo(this)
         directVideoOutput = AirPlayPersistence.loadDirectVideoOutput(this)
         observeVideoWindow(video)
@@ -3403,6 +3432,20 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         gestureButton.text = settingsGestureButtonText()
         pageFor("vehicle").addView(gestureButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        // The KX11 windshield HUD, reachable while driving without leaving CarPlay: the same editor as Settings,
+        // first on Navigation, where Settings keeps the HUD card.
+        if (MonjaroHudLayout.available(this)) {
+            pageFor("navigation").addView(DiPlayButton(this).apply {
+                text = getString(R.string.settings_hud_open_editor)
+                textSize = 17f
+                minHeight = dp(52)
+                style(DiPlayButtonKind.SECONDARY, overlayPalette, overlay = true)
+                setOnClickListener {
+                    MonjaroHudGuidancePreview.install(this@CarPlayHostActivity)
+                    MonjaroHudEditor(this@CarPlayHostActivity, { MonjaroHudLayout.title(this@CarPlayHostActivity, it) }).show()
+                }
+            }, 1, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        }
 
         val openDiPlaySettingsButton = DiPlayButton(this).apply {
             text = "${getString(R.string.app_name)} ${getString(R.string.settings)}"
@@ -5253,7 +5296,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         // Shown in CarPlay's app list as the "back to the car" button.
         resources.openRawResource(
             CarBrandBadge.fromKey(AirPlayPersistence.loadCarBrand(this)).iconRawRes,
-        ).use { it.readBytes() }
+        ).use { it.readBytes() }.let { bytes ->
+            if (CarBrandBadge.fromKey(AirPlayPersistence.loadCarBrand(this)) == CarBrandBadge.GEELY)
+                AirPlayIconSizing.fitBrandMark(bytes) ?: bytes
+            else bytes
+        }
 
     private fun updateAirPlayIconPreview() {
         val preview = iconPreviewView ?: return
@@ -5537,6 +5584,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                     }
                     if (controllerGeneration != restartGeneration || startupRetryStopped) return@runOnUiThread
                     startupRetryBudget.disconnected()
+                    if (monjaroHudProfile != null) monjaroHud.reset()
                     activeAirPlaySession = null
                     clusterSurface?.let { sink?.clearSurface(SCREEN_TYPE_ALT, it) }
                     clearIphoneCornerMask()
@@ -5561,6 +5609,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                     callPopupSessionReady = false
                     updateCallPopupGuard()
                     startupRetryBudget.disconnected()
+                    if (monjaroHudProfile != null) monjaroHud.reset()
                     if (menuOpen) {
                         recoveryPendingAfterMenu = true
                         return@runOnUiThread
@@ -5763,7 +5812,14 @@ open class CarPlayHostActivity : ComponentActivity() {
         } else {
             size
         }
-        val requestedConfig = createAirPlayConfig(effectiveSize)
+        val requestedConfig = createAirPlayConfig(effectiveSize).copy(
+            // KX11's wired factory receiver negotiates calls at the vocoder rate.  Do
+            // not use this offer over Wi-Fi: iOS then keeps call audio on the phone.
+            callAtCallRate = AirPlayPersistence.loadCallAtCallRateForTransport(
+                this,
+                wireless = config.transport == CarPlayTransport.WIRELESS,
+            ),
+        )
         val airPlayConfig = requestedConfig.forTransport(config.transport == CarPlayTransport.WIRELESS)
         if (airPlayConfig.callAtCallRate != requestedConfig.callAtCallRate) {
             appendLog("Calls at the call's own rate: wired only, not offered over Wi-Fi")
@@ -6322,6 +6378,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         reconnectWaitsForBluetooth = false
         startupRetryButton?.visibility = View.GONE
         appendLog(reason)
+        if (monjaroHudProfile != null) monjaroHud.reset()
         activeScreenStreamTypes.clear()
         ClusterActivityOutput.setStreamActive(false)
         setConnectionStage(reason)
@@ -6565,6 +6622,7 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     private fun shutdown(terminateProcess: Boolean, reason: String, completion: () -> Unit = {}) {
         if (!shuttingDown.compareAndSet(false, true)) { completion(); return }
+        if (monjaroHudProfile != null) monjaroHud.reset()
         callPopupSessionReady = false
         updateCallPopupGuard()
         resetSidePanel()
@@ -6652,6 +6710,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         root.removeView(texture)
         videoView = viewport
         fallbackVideoView = surfaceView
+        CarPlayVideoTap.attach(surfaceView)
         surfaceView.holder.addCallback(fallbackSurfaceCallback)
         viewport.addView(surfaceView, FrameLayout.LayoutParams(-1, -1))
         viewport.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
@@ -6921,6 +6980,9 @@ open class CarPlayHostActivity : ComponentActivity() {
                     if (!active && SCREEN_TYPE_ALT !in activeScreenStreamTypes)
                         mainHandler.postDelayed(releaseIdleCluster, CLUSTER_IDLE_RELEASE_MILLIS)
                 }
+            }
+            if (monjaroHudProfile != null && (type == SCREEN_TYPE_ALT || type == SCREEN_TYPE_MAIN)) {
+                if (!active) monjaroHud.hide() else ensureClusterPresentation()
             }
             if (type == SCREEN_TYPE_ALT) {
                 Log.i(ClusterMapPresentation.TAG, "cluster stream active=$active")

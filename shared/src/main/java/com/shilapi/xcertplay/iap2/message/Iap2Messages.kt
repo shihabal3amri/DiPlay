@@ -280,8 +280,9 @@ object Iap2ControlMessages {
             group(0) {
                 listOf(1, 4, 6, 12, 26).forEach(::void)
             }
+            // Playback: status, elapsed time, queue index and count, and the app's name.
             group(1) {
-                listOf(0, 1, 7).forEach(::void)
+                listOf(0, 1, 2, 3, 7).forEach(::void)
             }
         }
 

@@ -25,4 +25,13 @@ class TelephonyMicrophoneSourceTest {
         assertEquals(MediaRecorder.AudioSource.VOICE_COMMUNICATION, source(speakerphone = false, carPhoneState = true, geely = true))
         assertEquals(MediaRecorder.AudioSource.MIC, source(speakerphone = true, carPhoneState = true, geely = true))
     }
+
+    @Test fun monjaroCallsUseTheCarsCarPlayCallMicrophone() {
+        assertEquals(EcarxCallMicrophone.PRESET_CARPLAY_WIRELESS,
+            telephonyMicrophoneSource(speakerphoneCall = false, carPhoneState = false,
+                geelyHeadUnit = false, monjaroHeadUnit = true))
+        assertEquals(EcarxCallMicrophone.PRESET_CARPLAY_WIRELESS,
+            telephonyMicrophoneSource(speakerphoneCall = true, carPhoneState = false,
+                geelyHeadUnit = false, monjaroHeadUnit = true))
+    }
 }

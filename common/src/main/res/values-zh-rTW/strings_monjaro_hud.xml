@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hud_title">擋風玻璃 HUD（實驗性）</string>
+    <string name="settings_hud_nav_card">轉向卡片</string>
+    <string name="settings_hud_speed_limit">速限</string>
+    <string name="settings_hud_waze_alert">Waze 警示</string>
+    <string name="settings_hud_lanes">車道</string>
+    <string name="settings_hud_turn_signals">方向燈</string>
+    <string name="settings_hud_fuel">燃油</string>
+    <string name="settings_hud_range">續航里程</string>
+    <string name="settings_hud_odometer">總里程</string>
+    <string name="settings_hud_size">大小</string>
+    <string name="settings_hud_reset">恢復預設</string>
+    <string name="settings_hud_hide_factory_limit">隱藏車輛內建的速限標誌</string>
+    <string name="settings_hud_hide_factory_limit_description">DiPlay 顯示地圖速限時，遮住車輛內建的標誌。</string>
+    <string name="settings_hud_color_white">白色</string>
+    <string name="settings_hud_color_green">綠色</string>
+    <string name="settings_hud_color_cyan">青色</string>
+    <string name="settings_hud_color_yellow">黃色</string>
+    <string name="settings_hud_color_amber">琥珀色</string>
+    <string name="settings_hud_color_red">紅色</string>
+    <string name="settings_hud_editor_hint">拖曳元件可移動；拖曳角落或雙指縮放可調整大小；輕觸可修改。每次變更都會立即顯示在擋風玻璃上。</string>
+    <string name="settings_hud_open_editor">開啟 HUD 編輯器</string>
+    <string name="settings_hud_add">新增：</string>
+    <string name="settings_hud_hide">隱藏</string>
+    <string name="settings_hud_done">完成</string>
+    <string name="settings_hud_select_hint">輕觸元件進行修改。</string>
+    <string name="settings_hud_gear">檔位</string>
+    <string name="settings_hud_outside_temp">車外溫度</string>
+    <string name="settings_hud_rpm">引擎轉速</string>
+    <string name="settings_hud_clock">時鐘</string>
+    <string name="settings_hud_description">像 mHUD 一樣在畫布上選擇 DiPlay 在擋風玻璃 HUD 上顯示的內容和位置。編輯器開啟時，HUD 會以範例數值顯示所有元件，方便停車時擺放。</string>
+    <string name="settings_hud_signal_arrow">箭頭</string>
+    <string name="settings_hud_signal_chevrons">箭頭序列</string>
+    <string name="settings_hud_signal_dots">圓點</string>
+    <string name="settings_hud_signal_sweep">掃動</string>
+</resources>

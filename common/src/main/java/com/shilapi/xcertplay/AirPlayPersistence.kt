@@ -19,6 +19,8 @@ import com.shilapi.xcertplay.orchestration.ManualHotspotSecurity
 import com.shilapi.xcertplay.orchestration.MfiTarget
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import com.shilapi.xcertplay.network.WifiP2pChannels
+import com.shilapi.xcertplay.network.MonjaroCallPolicy
+import com.shilapi.xcertplay.network.MonjaroHeadUnit
 import com.shilapi.xcertplay.transport.LockdownPairRecord
 import java.io.File
 import java.security.MessageDigest
@@ -668,11 +670,18 @@ object AirPlayPersistence {
             .apply()
     }
 
+    fun defaultCarBrand(): String = CarBrandBadge.autoDefault().key
+
+    fun defaultOemLabel(context: Context): String =
+        CarBrandBadge.fromKey(loadCarBrand(context)).let {
+            if (it == CarBrandBadge.DEFAULT) DEFAULT_OEM_LABEL else context.getString(it.labelRes)
+        }
+
     fun loadOemLabel(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_OEM_LABEL, DEFAULT_OEM_LABEL)
+            .getString(KEY_OEM_LABEL, null)
             // iOS hides the car icon without a label.
-            .orEmpty().ifBlank { DEFAULT_OEM_LABEL }
+            .orEmpty().ifBlank { defaultOemLabel(context) }
 
     fun saveOemLabel(context: Context, oemLabel: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -687,8 +696,8 @@ object AirPlayPersistence {
      */
     fun loadCarBrand(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_CAR_BRAND, DEFAULT_CAR_BRAND)
-            .orEmpty().ifBlank { DEFAULT_CAR_BRAND }
+            .getString(KEY_CAR_BRAND, null)
+            .orEmpty().ifBlank { defaultCarBrand() }
 
     fun saveCarBrand(context: Context, brand: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -779,6 +788,24 @@ object AirPlayPersistence {
     fun loadCallAtCallRate(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CALL_AT_CALL_RATE, false)
 
+    /**
+     * Effective call-rate offer for one connection.  A fresh KX11 wired session follows
+     * the factory receiver's own-rate negotiation; wireless deliberately stays on the
+     * normal Opus offer.  Once the driver has touched the setting, the saved choice is
+     * respected on every transport.
+     */
+    fun loadCallAtCallRateForTransport(context: Context, wireless: Boolean): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val explicit = prefs.contains(KEY_CALL_AT_CALL_RATE)
+        val saved = prefs.getBoolean(KEY_CALL_AT_CALL_RATE, false)
+        return MonjaroCallPolicy.callAtCallRate(
+            wireless = wireless,
+            monjaroKx11 = MonjaroHeadUnit.detected,
+            explicitChoice = explicit,
+            savedChoice = saved,
+        )
+    }
+
     fun saveCallAtCallRate(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CALL_AT_CALL_RATE, enabled).apply()
     }
@@ -817,7 +844,8 @@ object AirPlayPersistence {
 
     /** Drop the car's own Bluetooth music link to the session's iPhone while CarPlay runs (#1343); applies at reconnect. */
     fun loadCarMusicLinkDrop(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CAR_MUSIC_LINK_DROP, false)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(
+            KEY_CAR_MUSIC_LINK_DROP, com.shilapi.xcertplay.network.MonjaroHeadUnit.detected)
 
     fun saveCarMusicLinkDrop(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CAR_MUSIC_LINK_DROP, enabled).apply()

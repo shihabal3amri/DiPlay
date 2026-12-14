@@ -9,6 +9,7 @@ object BydNavigationOutputs {
     fun onAppOpened(context: Context) {
         BydBluetoothSuspend.onAppOpened(context)
         CarMusicLinkDrop.restoreIfNeeded(context)
+        CarCallLinkDrop.restoreIfNeeded(context)
         BydOemClusterNavi.restoreIfNeeded(context)
         BydDiLink3ClusterOutput.restoreIfNeeded(context)
         com.shilapi.xcertplay.network.WifiScanPause.restoreIfNeeded(context)

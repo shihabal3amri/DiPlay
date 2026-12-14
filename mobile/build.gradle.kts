@@ -17,8 +17,8 @@ android {
         applicationId = "com.shihab.diplay"
         minSdk = 24
         targetSdk = 37
-        versionCode = 41
-        versionName = "0.2.22"
+        versionCode = 102
+        versionName = "0.2.24"
 
     }
 
@@ -41,6 +41,12 @@ android {
         debug {
             applicationIdSuffix = ".hudtest"
             versionNameSuffix = "-hud-test"
+        }
+        create("monjaroTest") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = null
+            versionNameSuffix = "-monjaro.61"
+            matchingFallbacks += listOf("debug")
         }
         release {
             optimization {
@@ -117,4 +123,9 @@ tasks.register("assembleStandaloneDebug") {
     group = "build"
     description = "Build a standalone car-test APK with explicitly provisioned authentication."
     dependsOn(verifyStandaloneAuthentication, "assembleDebug")
+}
+tasks.register("assembleStandaloneMonjaroTest") {
+    group = "build"
+    description = "Build a private KX11 test APK using the installed DiPlay package name."
+    dependsOn(verifyStandaloneAuthentication, "assembleMonjaroTest")
 }

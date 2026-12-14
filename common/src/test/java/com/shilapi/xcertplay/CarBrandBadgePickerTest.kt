@@ -22,6 +22,16 @@ import org.robolectric.shadows.ShadowAlertDialog
 @Config(sdk = [28, 33], qualifiers = "en", manifest = Config.NONE)
 class CarBrandBadgePickerTest {
 
+    @Test fun geelyAutoDetectionIsScopedToBranding() {
+        assertEquals(CarBrandBadge.GEELY, CarBrandBadge.autoDefault("KX11", "ECARX"))
+        assertEquals(CarBrandBadge.GEELY, CarBrandBadge.autoDefault("geely_fx11"))
+        assertEquals(CarBrandBadge.GEELY, CarBrandBadge.autoDefault("GEELY", "msmnile_gvmq"))
+        assertEquals(CarBrandBadge.DEFAULT, CarBrandBadge.autoDefault("ECARX", "msmnile_gvmq"))
+        assertEquals(CarBrandBadge.DEFAULT, CarBrandBadge.autoDefault("geely_fx11", "Lynk & Co"))
+        assertEquals(CarBrandBadge.DEFAULT, CarBrandBadge.autoDefault("BYD"))
+        assertEquals(CarBrandBadge.GEELY, CarBrandBadge.fromKey("geely"))
+    }
+
     @Test fun eachBadgeSendsItsPackagedIconToTheIphone() {
         val activity = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
@@ -30,8 +40,9 @@ class CarBrandBadgePickerTest {
                 .apply { isAccessible = true }.invoke(activity) as ByteArray
         for (badge in CarBrandBadge.entries) {
             AirPlayPersistence.saveCarBrand(activity, badge.key)
+            val packaged = activity.resources.openRawResource(badge.iconRawRes).use { it.readBytes() }
             assertArrayEquals(
-                activity.resources.openRawResource(badge.iconRawRes).use { it.readBytes() },
+                if (badge == CarBrandBadge.GEELY) AirPlayIconSizing.fitBrandMark(packaged) else packaged,
                 defaultIconBytes(),
             )
         }
