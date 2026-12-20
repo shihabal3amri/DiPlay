@@ -29,6 +29,8 @@ class PermissionsPageScreenshotsTest {
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         DiPlayActivity::class.java.getDeclaredField("settingsCategory").apply { isAccessible = true }
             .set(activity, SettingsCategory.PERMISSIONS)
+        // Cards get their spacing rhythm only on the settings page.
+        DiPlayActivity::class.java.getDeclaredField("page").apply { isAccessible = true }.set(activity, "settings")
         try {
             for ((filename, widthDp, language) in listOf(
                 Triple("compact-ja", 320, "ja-JP"),
