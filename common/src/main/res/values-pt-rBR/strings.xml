@@ -688,6 +688,7 @@
     <string name="hotspot_control_timeout">Tempo esgotado aguardando o hotspot do carro. Abra o hotspot nas configurações do carro.</string>
     <string name="hotspot_control_failed">O carro não conseguiu iniciar o hotspot. Abra o hotspot nas configurações do carro.</string>
     <string name="byd_adb_features">Recursos BYD · precisa de ADB</string>
+    <string name="settings_car_hotspot_adb">Hotspot do carro via ADB</string>
     <string name="location_reporting_reconnects">Alterar este ajuste reconecta uma sessão de CarPlay ativa.</string>
     <string name="diagnostic_report_saved_in_app">O seu relatório foi salvo de forma privada no DiPlay porque não havia um local de salvamento público disponível. Compartilhe-o ou veja-o aqui. Nada é enviado automaticamente.</string>
     <string name="diagnostic_report_saved_to_path">O seu relatório foi salvo em:\n%1$s\n\nVocê também pode compartilhá-lo ou vê-lo aqui. Nada é enviado automaticamente.</string>

@@ -109,6 +109,7 @@ class AdaptiveSettingsUiTest {
     @After fun tearDown() {
         activity?.finish()
         RuntimeEnvironment.setFontScale(1f)
+        HotspotSearchProbe.result = LocalAdb.Access.READY
         AppAppearanceRuntime.resetForTest()
         context.getSharedPreferences("diplay", 0).edit().clear().commit()
         context.getSharedPreferences("xcertplay_airplay", 0).edit().clear().commit()
@@ -561,14 +562,64 @@ class AdaptiveSettingsUiTest {
 
     @Test
     @Config(sdk = [25, 33], shadows = [HotspotSearchProbe::class])
-    fun hotspotSwitchStaysHiddenOffBydUnitsWhereAndroidLetsNoAppStartTethering() {
+    fun hotspotSwitchIsIndexedOffBydUnitsWhereAndroidLetsNoAppStartTethering() {
         AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.MANUAL)
         HotspotSearchProbe.workers.clear()
         HotspotSearchProbe.entered = CountDownLatch(1)
         val screen = openSettings()
         val index = ReflectionHelpers.callInstanceMethod<List<DiPlayActivity.SettingsSearchResult>>(
             screen, "buildSettingsSearchIndex")
-        assertFalse(index.any { it.title == screen.getString(R.string.auto_car_hotspot_title) })
+        assertEquals(SettingsCategory.CONNECTION,
+            index.single { it.title == screen.getString(R.string.auto_car_hotspot_title) }.category)
+        assertTrue(index.any { it.title == screen.getString(R.string.settings_car_hotspot_adb) })
+        assertFalse(index.any { it.title == screen.getString(R.string.byd_adb_features) })
+        assertTrue("Building search metadata must not contact ADB", HotspotSearchProbe.workers.isEmpty())
+    }
+
+    // Android 11+ refuses the app's own tethering start; the shell helper over local ADB is the way left.
+    @Test
+    @Config(sdk = [33], shadows = [HotspotSearchProbe::class])
+    fun hotspotSwitchUsesLocalAdbOffBydUnitsWhereAndroidLetsNoAppStartTethering() {
+        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.MANUAL)
+        HotspotSearchProbe.workers.clear()
+        HotspotSearchProbe.entered = CountDownLatch(1)
+        val screen = openSettings()
+        descendants(screen.window.decorView)
+            .single { it.contentDescription == screen.getString(R.string.settings_open_category,
+                screen.getString(R.string.connection)) }
+            .performClick()
+        assertTrue(HotspotSearchProbe.entered.await(3, TimeUnit.SECONDS))
+        HotspotSearchProbe.workers.forEach { it.join(3_000) }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(texts(screen).any { it.text == screen.getString(R.string.settings_car_hotspot_adb) })
+        assertFalse(texts(screen).any { it.text == screen.getString(R.string.byd_adb_features) })
+        assertEquals(1, descendants(screen.window.decorView).filterIsInstance<Switch>().count {
+            it.contentDescription == screen.getString(R.string.auto_car_hotspot_title)
+        })
+    }
+
+    // A head unit without local ADB gets no switch that cannot work.
+    @Test
+    @Config(sdk = [33], shadows = [HotspotSearchProbe::class])
+    fun hotspotSwitchStaysHiddenOffBydUnitsWithoutLocalAdb() {
+        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.MANUAL)
+        HotspotSearchProbe.workers.clear()
+        HotspotSearchProbe.entered = CountDownLatch(1)
+        HotspotSearchProbe.result = LocalAdb.Access.UNREACHABLE
+        val screen = openSettings()
+        descendants(screen.window.decorView)
+            .single { it.contentDescription == screen.getString(R.string.settings_open_category,
+                screen.getString(R.string.connection)) }
+            .performClick()
+        assertTrue(HotspotSearchProbe.entered.await(3, TimeUnit.SECONDS))
+        HotspotSearchProbe.workers.forEach { it.join(3_000) }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(texts(screen).any { it.text == screen.getString(R.string.settings_car_hotspot_adb) })
+        assertFalse(descendants(screen.window.decorView).filterIsInstance<Switch>().any {
+            it.contentDescription == screen.getString(R.string.auto_car_hotspot_title)
+        })
     }
 
     @Test fun cardControlsShareOneMinimumHeightAndGap() {
@@ -1586,12 +1637,13 @@ class AdaptiveSettingsUiTest {
         @Implementation fun check(context: Context, adb: LocalAdb): LocalAdb.Access {
             workers += Thread.currentThread()
             entered.countDown()
-            return LocalAdb.Access.READY
+            return result
         }
 
         companion object {
             val workers = CopyOnWriteArrayList<Thread>()
             var entered = CountDownLatch(1)
+            @Volatile var result = LocalAdb.Access.READY
         }
     }
 

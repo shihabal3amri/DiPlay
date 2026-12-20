@@ -691,6 +691,7 @@
     <string name="hotspot_control_timeout">Hết thời gian chờ điểm phát sóng của xe. Hãy mở điểm phát sóng trong cài đặt xe.</string>
     <string name="hotspot_control_failed">Xe không thể khởi động điểm phát sóng. Hãy mở điểm phát sóng trong cài đặt xe.</string>
     <string name="byd_adb_features">Tính năng BYD · cần ADB</string>
+    <string name="settings_car_hotspot_adb">Điểm phát sóng của xe qua ADB</string>
     <string name="location_reporting_reconnects">Thay đổi cài đặt này sẽ kết nối lại phiên CarPlay đang hoạt động.</string>
     <string name="diagnostic_report_saved_in_app">Báo cáo của bạn đã được lưu riêng trong DiPlay vì không có vị trí lưu công khai. Hãy chia sẻ hoặc xem báo cáo ở đây. Không có gì được gửi tự động.</string>
     <string name="diagnostic_report_saved_to_path">Báo cáo của bạn đã được lưu vào:\n%1$s\n\nBạn cũng có thể chia sẻ hoặc xem báo cáo ở đây. Không có gì được gửi tự động.</string>
