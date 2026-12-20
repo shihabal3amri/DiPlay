@@ -116,6 +116,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Un receptor de CarPlay independiente para unidades principales Android. Las conexiones con cable e inalámbricas se ejecutan en la unidad principal, con autenticación local. Un iPhone estándar puede conectarse sin jailbreak, Mac, dongle ni inicio de sesión.\n\nEsta versión preliminar usa una identidad de accesorio experimental. La compatibilidad con cada iPhone y cada unidad principal sigue en pruebas. No es un producto certificado por Apple.</string>
     <string name="android_9_compatibility">Compatibilidad con Android 9</string>
     <string name="app_permissions">Permisos de la aplicación</string>
+    <string name="settings_permissions">Permisos</string>
+    <string name="settings_permissions_summary">Todos los permisos que DiPlay necesita, en un solo lugar. Los interruptores de funciones se quedan con sus funciones.</string>
+    <string name="settings_permission_overlay_missing">Dibujar sobre otras apps: no permitido.</string>
+    <string name="settings_permission_overlay_open">Permitir dibujar sobre otras apps</string>
+    <string name="settings_permission_accessibility_missing">El servicio de accesibilidad está desactivado. Los avisos USB no se pueden confirmar automáticamente.</string>
+    <string name="settings_permission_grant_adb_hint">Concede accesibilidad, acceso al uso y dibujar sobre apps por ADB local. Los ajustes del sistema y los permisos de la app usan los botones de arriba.</string>
+    <string name="settings_permission_grant_adb">Conceder permisos por ADB</string>
+    <string name="settings_permission_open">Abrir Permisos</string>
     <string name="app_settings">Ajustes de la aplicación</string>
     <string name="apply_and_reconnect">Aplicar y reconectar</string>
     <string name="audio">Audio</string>

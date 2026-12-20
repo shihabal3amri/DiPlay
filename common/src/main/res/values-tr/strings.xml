@@ -113,6 +113,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Android ana üniteleri için bağımsız bir CarPlay alıcısı. Kablolu ve kablosuz bağlantılar, yerel kimlik doğrulamasıyla ana ünitede çalışır. Standart bir iPhone jailbreak, Mac, dongle veya oturum açma olmadan bağlanabilir.\n\nBu önizleme deneysel bir aksesuar kimliği kullanır. Her iPhone ve ana üniteyle uyumluluk test edilmeye devam etmektedir. Apple sertifikalı bir ürün değildir.</string>
     <string name="android_9_compatibility">Android 9 uyumluluğu</string>
     <string name="app_permissions">Uygulama izinleri</string>
+    <string name="settings_permissions">İzinler</string>
+    <string name="settings_permissions_summary">DiPlay’in ihtiyaç duyduğu tüm izinler tek yerde. Özellik anahtarları kendi özelliklerinde kalır.</string>
+    <string name="settings_permission_overlay_missing">Diğer uygulamaların üzerinde göster: izin verilmedi.</string>
+    <string name="settings_permission_overlay_open">Diğer uygulamaların üzerinde göstermeye izin ver</string>
+    <string name="settings_permission_accessibility_missing">Erişilebilirlik hizmeti kapalı. USB istemleri otomatik onaylanamaz.</string>
+    <string name="settings_permission_grant_adb_hint">Yerel ADB üzerinden erişilebilirlik, kullanım erişimi ve üzerinde gösterme izni verir. Sistem ayarları ve uygulama izinleri yukarıdaki düğmeleri kullanır.</string>
+    <string name="settings_permission_grant_adb">ADB izinlerini ver</string>
+    <string name="settings_permission_open">İzinleri aç</string>
     <string name="app_settings">Uygulama ayarları</string>
     <string name="apply_and_reconnect">Uygula ve yeniden bağlan</string>
     <string name="audio">Ses</string>

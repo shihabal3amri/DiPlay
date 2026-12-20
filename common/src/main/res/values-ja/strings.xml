@@ -116,6 +116,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Android車載端末向けの独立したCarPlayレシーバーです。有線・無線接続と認証は車載端末上で処理します。通常のiPhoneを脱獄せずに接続でき、Mac、ドングル、サインインは不要です。\n\nこのプレビュー版では試験的なアクセサリー識別情報を使用しています。すべてのiPhoneと車載端末との互換性は現在も検証中です。Apple認証製品ではありません。</string>
     <string name="android_9_compatibility">Android 9との互換性</string>
     <string name="app_permissions">アプリの権限</string>
+    <string name="settings_permissions">権限</string>
+    <string name="settings_permissions_summary">DiPlay に必要な権限を 1 か所にまとめました。機能のスイッチは各機能に残ります。</string>
+    <string name="settings_permission_overlay_missing">他のアプリの上に重ねて表示: 許可されていません。</string>
+    <string name="settings_permission_overlay_open">他のアプリの上に重ねて表示を許可</string>
+    <string name="settings_permission_accessibility_missing">アクセシビリティサービスがオフです。USB の確認を自動で行えません。</string>
+    <string name="settings_permission_grant_adb_hint">ローカル ADB 経由でアクセシビリティ、使用状況へのアクセス、重ねて表示を許可します。システム設定とアプリの権限は上のボタンを使います。</string>
+    <string name="settings_permission_grant_adb">ADB で権限を許可</string>
+    <string name="settings_permission_open">権限を開く</string>
     <string name="app_settings">アプリの設定</string>
     <string name="apply_and_reconnect">適用して再接続</string>
     <string name="audio">音声</string>

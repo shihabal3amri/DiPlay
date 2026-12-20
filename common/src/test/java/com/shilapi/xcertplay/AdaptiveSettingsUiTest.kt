@@ -109,6 +109,7 @@ class AdaptiveSettingsUiTest {
     @After fun tearDown() {
         activity?.finish()
         RuntimeEnvironment.setFontScale(1f)
+        HotspotSearchProbe.result = LocalAdb.Access.READY
         AppAppearanceRuntime.resetForTest()
         context.getSharedPreferences("diplay", 0).edit().clear().commit()
         context.getSharedPreferences("xcertplay_airplay", 0).edit().clear().commit()
@@ -1403,7 +1404,7 @@ class AdaptiveSettingsUiTest {
                 destination.contentDescription?.endsWith(" settings") == true &&
                 descendants(destination).filterIsInstance<ImageView>().count() == 1
         }.toList()
-        assertEquals(10, destinations.size)
+        assertEquals(SettingsCategory.entries.size, destinations.size)
         destinations.forEach { destination ->
             assertEquals(1, descendants(destination).filterIsInstance<ImageView>().count())
         }
@@ -1431,6 +1432,56 @@ class AdaptiveSettingsUiTest {
                 it.contentDescription == screen.getString(R.string.settings_open_category, title)
             })
         }
+    }
+
+    // Every grant has one home; the feature switches stay with their features (AGENTS.md).
+    @Test
+    @Config(shadows = [HotspotSearchProbe::class])
+    fun permissionsPageCentralizesEveryGrantInOneCard() {
+        HotspotSearchProbe.workers.clear()
+        HotspotSearchProbe.entered = CountDownLatch(1)
+        val screen = openSettings()
+        descendants(screen.window.decorView)
+            .single { it.contentDescription == screen.getString(R.string.settings_open_category,
+                screen.getString(R.string.settings_permissions)) }
+            .performClick()
+        val labels = texts(screen).map { it.text.toString() }
+        assertTrue(labels.any { it == screen.getString(R.string.settings_write_settings_granted) ||
+            it == screen.getString(R.string.settings_write_settings_missing) })
+        assertTrue(labels.any { it == screen.getString(R.string.center_map_overlay_allowed) ||
+            it == screen.getString(R.string.settings_permission_overlay_missing) })
+        assertTrue(labels.any { it == screen.getString(R.string.usb_auto_confirm_status_on) ||
+            it == screen.getString(R.string.settings_permission_accessibility_missing) })
+        assertTrue(labels.contains(screen.getString(R.string.app_permissions)))
+        assertTrue(labels.contains(screen.getString(R.string.settings_permission_grant_adb)))
+
+        assertTrue(HotspotSearchProbe.entered.await(3, TimeUnit.SECONDS))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(texts(screen).any { it.text == screen.getString(R.string.adb_access_ready) })
+        assertTrue(texts(screen).none { it.text == screen.getString(R.string.btn_auto_apply_permissions) })
+    }
+
+    // A head unit without local ADB has nothing to approve: name the cause, offer no approval button.
+    @Test
+    @Config(shadows = [HotspotSearchProbe::class])
+    fun permissionsPageNamesMissingLocalAdbWithoutAnApprovalButton() {
+        HotspotSearchProbe.workers.clear()
+        HotspotSearchProbe.entered = CountDownLatch(1)
+        HotspotSearchProbe.result = LocalAdb.Access.UNREACHABLE
+        val screen = openSettings()
+        descendants(screen.window.decorView)
+            .single { it.contentDescription == screen.getString(R.string.settings_open_category,
+                screen.getString(R.string.settings_permissions)) }
+            .performClick()
+        assertTrue(HotspotSearchProbe.entered.await(3, TimeUnit.SECONDS))
+        HotspotSearchProbe.workers.forEach { it.join(3_000) }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(texts(screen).any { it.text == screen.getString(R.string.adb_off) })
+        assertTrue(texts(screen).none { it.text == screen.getString(R.string.adb_not_approved) })
+        assertTrue(texts(screen).none {
+            it.text == screen.getString(R.string.check_adb_access) && it.visibility == View.VISIBLE
+        })
     }
 
     @Test fun headerActionsShareOneHeight() = assertHeaderActionsShareOneHeight()
@@ -1586,12 +1637,13 @@ class AdaptiveSettingsUiTest {
         @Implementation fun check(context: Context, adb: LocalAdb): LocalAdb.Access {
             workers += Thread.currentThread()
             entered.countDown()
-            return LocalAdb.Access.READY
+            return result
         }
 
         companion object {
             val workers = CopyOnWriteArrayList<Thread>()
             var entered = CountDownLatch(1)
+            @Volatile var result = LocalAdb.Access.READY
         }
     }
 

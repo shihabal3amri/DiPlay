@@ -115,7 +115,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 internal enum class SettingsCategory {
-    OVERVIEW, CONNECTION, DISPLAY, AUDIO, NAVIGATION, VEHICLE, LANGUAGE, DIAGNOSTICS, ADVANCED, ABOUT,
+    OVERVIEW, CONNECTION, PERMISSIONS, DISPLAY, AUDIO, NAVIGATION, VEHICLE, LANGUAGE, DIAGNOSTICS, ADVANCED, ABOUT,
 }
 
 /** A settings card. Every entry needs one category in [SettingsInformationArchitecture]; see AGENTS.md. */
@@ -125,6 +125,7 @@ internal enum class SettingsSection {
     CONNECTION_SETUP,
     DIAGNOSTICS,
     AUTOMATIC_CONNECTION,
+    PERMISSIONS,
     USB_CONNECTION,
     BYD_ADB,
     DISPLAY_AND_PERFORMANCE,
@@ -154,6 +155,7 @@ internal object SettingsInformationArchitecture {
             SettingsSection.BYD_ADB,
             SettingsSection.PERMISSIONS_AND_HELP,
         ),
+        SettingsCategory.PERMISSIONS to setOf(SettingsSection.PERMISSIONS),
         SettingsCategory.DISPLAY to setOf(SettingsSection.DISPLAY_AND_PERFORMANCE),
         SettingsCategory.AUDIO to setOf(SettingsSection.AUDIO_ROUTING),
         SettingsCategory.NAVIGATION to setOf(SettingsSection.LOCATION, SettingsSection.BYD_NAVIGATION),
@@ -1198,6 +1200,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun settingsCategoryIcon(category: SettingsCategory): Int = when (category) {
         SettingsCategory.OVERVIEW -> R.drawable.ic_dp_overview
         SettingsCategory.CONNECTION -> R.drawable.ic_dp_connection
+        SettingsCategory.PERMISSIONS -> R.drawable.ic_dp_permissions
         SettingsCategory.DISPLAY -> R.drawable.ic_dp_display
         SettingsCategory.AUDIO -> R.drawable.ic_dp_audio
         SettingsCategory.NAVIGATION -> R.drawable.ic_dp_navigation
@@ -1211,6 +1214,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun settingsCategoryTitle(category: SettingsCategory): String = getString(when (category) {
         SettingsCategory.OVERVIEW -> R.string.settings_overview
         SettingsCategory.CONNECTION -> R.string.connection
+        SettingsCategory.PERMISSIONS -> R.string.settings_permissions
         SettingsCategory.DISPLAY -> R.string.settings_display
         SettingsCategory.AUDIO -> R.string.audio
         SettingsCategory.NAVIGATION -> R.string.settings_navigation
@@ -1225,6 +1229,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         when (settingsCategory) {
             SettingsCategory.OVERVIEW -> settingsOverview(content)
             SettingsCategory.CONNECTION -> connectionSettings(content)
+            SettingsCategory.PERMISSIONS -> permissionsSettings(content)
             SettingsCategory.DISPLAY -> displaySettings(content)
             SettingsCategory.AUDIO -> audioSettings(content)
             SettingsCategory.NAVIGATION -> navigationSettings(content)
@@ -1256,6 +1261,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
         val destinations = listOf(
             SettingsCategory.CONNECTION to R.string.settings_connection_summary,
+            SettingsCategory.PERMISSIONS to R.string.settings_permissions_summary,
             SettingsCategory.DISPLAY to R.string.settings_display_summary,
             SettingsCategory.AUDIO to R.string.settings_audio_summary,
             SettingsCategory.NAVIGATION to R.string.settings_navigation_summary,
@@ -1783,6 +1789,69 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun allSettingsSections(content: LinearLayout) {
+        filteredSection(content, SettingsSection.PERMISSIONS,
+            getString(R.string.settings_permissions), R.drawable.ic_dp_permissions) { card ->
+            val write = CarHotspotTethering.permitted(this)
+            card.addView(label(getString(if (write) R.string.settings_write_settings_granted
+                else R.string.settings_write_settings_missing), 14, if (write) MUTED else WARNING))
+            if (!write) {
+                card.addView(button(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() },
+                    settingsButtonLayout())
+            }
+
+            val overlay = Settings.canDrawOverlays(this)
+            card.addView(label(getString(if (overlay) R.string.center_map_overlay_allowed
+                else R.string.settings_permission_overlay_missing), 14, if (overlay) MUTED else WARNING).apply {
+                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+            })
+            if (!overlay) {
+                card.addView(button(getString(R.string.settings_permission_overlay_open), false) {
+                    openSystem(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                }, settingsButtonLayout())
+            }
+
+            val accessibility = UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)
+            card.addView(label(getString(if (accessibility) R.string.usb_auto_confirm_status_on
+                else R.string.settings_permission_accessibility_missing), 14, if (accessibility) MUTED else WARNING).apply {
+                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+            })
+            if (!accessibility) {
+                card.addView(button(getString(R.string.btn_open_accessibility_setting), false) {
+                    if (!UsbAutoConfirmService.openSettings(this)) toast(getString(R.string.wheel_keys_no_settings))
+                }, settingsButtonLayout())
+            }
+
+            card.addView(button(getString(R.string.app_permissions), false) {
+                openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }, settingsButtonLayout())
+
+            val adbLabel = label(getString(R.string.adb_checking), 14, MUTED).apply {
+                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+            }
+            card.addView(adbLabel)
+            val authorize = button(getString(R.string.check_adb_access), false) { authorizeLocalAdb() }
+                .apply { visibility = View.GONE }
+            card.addView(authorize, settingsButtonLayout())
+            // Building the search index walks every section; never contact ADB for that.
+            if (searchIndexSink == null) Thread({
+                val access = runCatching { CarHotspotSetup.check(applicationContext) }
+                    .getOrDefault(LocalAdb.Access.UNREACHABLE)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || page != "settings" ||
+                        settingsCategory != SettingsCategory.PERMISSIONS) return@runOnUiThread
+                    adbLabel.text = getString(adbAccessText(access))
+                    // Approval is the one state a tap can fix; a head unit without local ADB has nothing to approve.
+                    authorize.visibility = if (access == LocalAdb.Access.NOT_APPROVED) View.VISIBLE else View.GONE
+                }
+            }, "diplay-permissions-adb").start()
+
+            // autoApplyPermissions grants only the ADB-backed ones; say so instead of promising everything.
+            card.addView(label(getString(R.string.settings_permission_grant_adb_hint), 14, MUTED).apply {
+                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+            })
+            card.addView(button(getString(R.string.settings_permission_grant_adb), true) { autoApplyPermissions() },
+                settingsButtonLayout(bottomMarginDp = NOTE_ATTACH_GAP_DP))
+        }
         filteredSection(content, SettingsSection.CARPLAY_CONTROLS,
             getString(R.string.carplay_controls), R.drawable.ic_dp_controls) { card ->
             val gestureFingers = listOf(0, 2, 3, 4)
@@ -1880,10 +1949,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             if (!autoConfirmActive) {
                 card.addView(
                     button(
-                        getString(R.string.btn_auto_apply_permissions),
-                        true,
+                        getString(R.string.settings_permission_open),
+                        false,
                     ) {
-                        autoApplyPermissions()
+                        openSettingsCategory(SettingsCategory.PERMISSIONS)
                     },
                     settingsButtonLayout(),
                 )
@@ -2403,7 +2472,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     card.addView(label(if (usage) getString(R.string.center_map_auto_hide_active)
                         else getString(R.string.center_map_auto_hide_needed), 14, if (usage) MUTED else WARNING))
                     if (!usage) {
-                        card.addView(button(getString(R.string.btn_auto_apply_permissions), false) { autoApplyPermissions() }, settingsButtonLayout())
+                        card.addView(button(getString(R.string.settings_permission_open), false) { openSettingsCategory(SettingsCategory.PERMISSIONS) }, settingsButtonLayout())
                     }
                 }
                 if (clusterDisplay != null || adbCluster) {
@@ -2659,7 +2728,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         filteredSection(content, SettingsSection.PERMISSIONS_AND_HELP,
             getString(R.string.permissions_and_connection_help), R.drawable.ic_dp_permissions) { card ->
             card.addView(label(getString(R.string.nearby_devices_connects_your_iphone_microphone_enables_sir), 16, MUTED))
-            card.addView(button(getString(R.string.app_permissions), false) { openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }, settingsButtonLayout())
+            card.addView(button(getString(R.string.settings_permission_open), false) { openSettingsCategory(SettingsCategory.PERMISSIONS) }, settingsButtonLayout())
             card.addView(button(getString(R.string.bluetooth_settings), false) { openBluetoothSettings() }, settingsButtonLayout())
             card.addView(button(getString(R.string.wireless_connection_help), false) { wirelessHelp() }, settingsButtonLayout())
         }
@@ -3021,6 +3090,36 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun openWriteSettingsAccess() =
         openSystem(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
 
+    /**
+     * One place for every grant DiPlay needs. Feature switches stay with their features; this page
+     * only reports and fixes the permissions those switches depend on.
+     */
+    private fun permissionsSettings(content: LinearLayout) {
+        settingsPageTitle(content, getString(R.string.settings_permissions), getString(R.string.settings_permissions_summary))
+        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.PERMISSIONS))
+    }
+
+    private fun adbAccessText(access: LocalAdb.Access): Int = when (access) {
+        LocalAdb.Access.READY -> R.string.adb_access_ready
+        LocalAdb.Access.NOT_APPROVED -> R.string.adb_not_approved
+        LocalAdb.Access.UNREACHABLE -> adbOffText()
+        LocalAdb.Access.UNSUPPORTED -> R.string.adb_pairing_only
+    }
+
+    private fun authorizeLocalAdb() {
+        if (adbSwitchChangePending || vehicleAdbWorkInProgress()) return
+        adbSwitchChangePending = true
+        Thread({
+            val access = runCatching { CarHotspotSetup.grant(applicationContext, emptyList()) }
+                .getOrDefault(LocalAdb.Access.UNREACHABLE)
+            runOnUiThread {
+                adbSwitchChangePending = false
+                toast(getString(adbAccessText(access)))
+                render()
+            }
+        }, "diplay-permissions-authorize").start()
+    }
+
     private fun bydAdbSettings(parent: LinearLayout) {
         if (AirPlayPersistence.loadWirelessHotspotMode(this) != WirelessHotspotMode.MANUAL) return
         if (!CarHotspotSetup.isBydHeadUnit(this)) {
@@ -3037,7 +3136,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             searchIndexSink?.addAll(listOf(
                 getString(R.string.byd_adb_features),
                 getString(R.string.auto_car_hotspot_title),
-                getString(R.string.btn_auto_apply_permissions),
+                getString(R.string.settings_permission_open),
             ))
             return
         }
@@ -3089,7 +3188,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 R.string.adb_access_ready else R.string.adb_not_approved), 14, MUTED).also(card::addView)
             val allReady = UsbPermissionSetup.snapshot(this).values.all { it }
             if (!allReady) {
-                card.addView(button(getString(R.string.btn_auto_apply_permissions), false) { autoApplyPermissions() }, settingsButtonLayout())
+                card.addView(button(getString(R.string.settings_permission_open), false) { openSettingsCategory(SettingsCategory.PERMISSIONS) }, settingsButtonLayout())
             } else {
                 card.addView(label(getString(R.string.btn_permissions_ready), 14, READY).apply {
                     setPadding(0, dp(6), 0, dp(4))
