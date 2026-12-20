@@ -11,13 +11,17 @@ import com.shilapi.xcertplay.host.R
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import android.content.Intent
+import android.os.Looper
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.Shadows.shadowOf
 
 /** Compact/full and RTL screenshots of the Permissions page at 1.5x text size. */
 @RunWith(RobolectricTestRunner::class)
@@ -71,6 +75,45 @@ class PermissionsPageScreenshotsTest {
             }
         } finally {
             activity.finish()
+        }
+    }
+
+    // The whole screen as a driver sees it: Overview with its Permissions link, then the page itself.
+    @Test
+    @Config(qualifiers = "en-w1000dp-h700dp")
+    fun settingsScreenLinksToPermissions() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java,
+            Intent(RuntimeEnvironment.getApplication(), DiPlayActivity::class.java).putExtra("page", "settings")).setup()
+        val screen = controller.get()
+        try {
+            capture(screen, "settings-overview")
+            allViews(screen.window.decorView).first {
+                it.contentDescription == screen.getString(R.string.settings_open_category,
+                    screen.getString(R.string.settings_permissions))
+            }.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            capture(screen, "settings-permissions")
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    private fun capture(screen: DiPlayActivity, filename: String) {
+        val root = screen.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        val metrics = screen.resources.displayMetrics
+        root.measure(View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, metrics.widthPixels, metrics.heightPixels)
+        shadowOf(Looper.getMainLooper()).idle()
+        val bitmap = Bitmap.createBitmap(metrics.widthPixels, metrics.heightPixels, Bitmap.Config.ARGB_8888)
+        try {
+            screen.window.decorView.draw(Canvas(bitmap))
+            val directory = File("build/reports/permissions-page-ui").apply { mkdirs() }
+            FileOutputStream(File(directory, "$filename.png")).use { output ->
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+            }
+        } finally {
+            bitmap.recycle()
         }
     }
 
