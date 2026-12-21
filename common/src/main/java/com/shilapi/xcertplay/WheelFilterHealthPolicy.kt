@@ -1,7 +1,10 @@
-// 本次新增按键过滤健康判断与导航调音写后异常处理。
 package com.shilapi.xcertplay
 
-/** 低频检查；未知状态清除连续故障计数，避免把 IPC 或生命周期间隙当成确定故障。 */
+/**
+ * How often the wheel key service looks at its key filter, and when a filter that is off counts as a fault: on
+ * two checks in a row. A state that could not be read clears the count, so a gap in the IPC or in the service's
+ * lifecycle is never taken for a fault.
+ */
 internal class WheelFilterHealthPolicy {
     private var nextInspection = 0L
     private var failures = 0
@@ -17,20 +20,27 @@ internal class WheelFilterHealthPolicy {
     }
 }
 
-/** 写入一旦尝试就接管这一按键，避免厂商写后抛错或读回滞后导致原车再调一次。 */
+/**
+ * One step of the navigation volume; true when DiPlay keeps the press. A read or a condition that fails before
+ * the write leaves the press with the head unit. After the write the level decides, not whether the write threw:
+ * the head unit must not change a level that moved a second time, and it keeps the press when the level did not
+ * move, because a firmware that refuses the write would otherwise have no volume keys while guidance speaks.
+ */
 internal object NavigationWheelAudioAdjustment {
     fun adjust(delta: Int, eligible: () -> Boolean, minimum: () -> Int, maximum: () -> Int,
         current: () -> Int, write: (Int) -> Unit, readback: () -> Int,
         failed: (Exception) -> Unit = {}): Boolean {
-        var attempted = false
-        return try {
+        val before: Int
+        val target: Int
+        try {
             if (!eligible()) return false
-            val target = navigationWheelTarget(current(), minimum(), maximum(), delta) ?: return false
+            before = current()
+            target = navigationWheelTarget(before, minimum(), maximum(), delta) ?: return false
             if (!eligible()) return false
-            attempted = true
-            write(target)
-            readback()
-            true
-        } catch (error: Exception) { failed(error); attempted }
+        } catch (error: Exception) { failed(error); return false }
+        val written = try { write(target); true } catch (error: Exception) { failed(error); false }
+        val after = try { readback() } catch (error: Exception) { failed(error); return written }
+        // At a limit there is no step to take, and the press stays DiPlay's.
+        return after != before || (written && target == before)
     }
 }
