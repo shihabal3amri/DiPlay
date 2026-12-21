@@ -1808,7 +1808,10 @@ private class VideoDecoder(
     }
 
     // Worker only; [outputLock] orders it against the output thread.
-    private fun releaseDecoder(heldLease: VideoCodecLifecycleGuard.Lease? = null) {
+    private fun releaseDecoder() = releaseDecoder(heldLease = null)
+
+    /** [heldLease]: the guard lease of a caller that is already admitted, reused instead of a second admission. */
+    private fun releaseDecoder(heldLease: VideoCodecLifecycleGuard.Lease?) {
         backlogRecovery.reset()
         val codec: MediaCodec?
         synchronized(outputLock) {
