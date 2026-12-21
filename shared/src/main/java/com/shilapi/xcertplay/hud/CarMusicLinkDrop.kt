@@ -14,6 +14,8 @@ import android.os.SystemClock
 import android.util.Log
 import com.shilapi.xcertplay.compat.HiddenApiExemptions
 import java.lang.reflect.Method
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The car's Bluetooth music link (A2DP sink), as far as the drop needs it. */
 internal interface CarMusicLink {
@@ -281,6 +283,7 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
  * back in the middle of the music; a link that comes back anyway is dropped again. Some seconds after the
  * session ends, unless a new session took over, the setting is given back and only a link DiPlay dropped is
  * connected again, if the iPhone is still paired.
+ * Exiting DiPlay and swiping it away end the process sooner than that, so they give everything back at once.
  * A note saved before each change gives everything back after an app kill.
  * The calls are hidden platform methods; a head unit that refuses them is reported, not retried. Android 9
  * and 10 hide connect(), getPriority() and setPriority() of the sink from apps (only disconnect() is on the
@@ -314,14 +317,16 @@ object CarMusicLinkDrop {
     private const val RESTORE_DELAY_MILLIS = 20_000L
     /** A profile proxy that never answers must not hold the queue. */
     private const val PROXY_TIMEOUT_MILLIS = 5_000L
+    /** Exiting DiPlay waits at most this long; a give-back that takes longer is left to the next app open. */
+    private const val EXIT_RESTORE_TIMEOUT_MILLIS = 2_000L
     /** At most this many drops in [DROP_WINDOW_MILLIS]; then the session leaves the link alone. */
     private const val MAX_DROPS_PER_WINDOW = 5
     private const val DROP_WINDOW_MILLIS = 60_000L
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
-    // Main thread only.
-    private var owner: Any? = null
+    // Main thread only; [restoreBeforeExit] reads the owner from its own thread.
+    @Volatile private var owner: Any? = null
     private var address: String? = null
     private var log: (String) -> Unit = {}
     private var proxy: BluetoothProfile? = null
@@ -412,6 +417,36 @@ object CarMusicLinkDrop {
         }
     }
 
+    /**
+     * Gives everything back at once, whoever owns the drop, when DiPlay's process may not live until the
+     * delayed restore: the car would refuse its own Bluetooth music until DiPlay opens again. While the
+     * session's proxy is open, the calls are made before this returns. [done] runs once the restore was tried.
+     * Main thread only.
+     */
+    fun restoreNow(context: Context, done: () -> Unit = {}) {
+        app = context.applicationContext
+        if (owner != null) end(log)
+        val report: (String) -> Unit = if (restorePending) restoreLog else { line -> Log.i(TAG, line) }
+        main.removeCallbacks(restoreLater)
+        restore(report, done)
+    }
+
+    /**
+     * [restoreNow] before DiPlay ends its own process: waits until it was tried, at most [timeoutMillis].
+     * Never call it on the main thread, which makes the calls.
+     */
+    fun restoreBeforeExit(context: Context, timeoutMillis: Long = EXIT_RESTORE_TIMEOUT_MILLIS) {
+        val appContext = context.applicationContext
+        // Nothing to wait for without a drop. Notes are written only while it has an owner, so the owner is
+        // read first.
+        if (owner == null && !CarMusicLinkGuard(journal(appContext)).pending()) return
+        val tried = CountDownLatch(1)
+        main.post { restoreNow(appContext) { tried.countDown() } }
+        if (!runCatching { tried.await(timeoutMillis, TimeUnit.MILLISECONDS) }.getOrDefault(false)) {
+            Log.w(TAG, "car Bluetooth music not given back before the exit; DiPlay tries again when it opens")
+        }
+    }
+
     private fun resetCap() {
         capped = false
         dropTimes.clear()
@@ -441,18 +476,19 @@ object CarMusicLinkDrop {
         main.postDelayed(restoreLater, RESTORE_DELAY_MILLIS)
     }
 
-    private fun restore(log: (String) -> Unit) {
+    private fun restore(log: (String) -> Unit, done: () -> Unit = {}) {
         restorePending = false
         restoreLog = {} // drops the ended controller held by its logger
-        val appContext = app ?: return
-        if (owner != null) return // a new session took the link over meanwhile
+        val appContext = app ?: return done()
+        if (owner != null) return done() // a new session took the link over meanwhile
         if (!CarMusicLinkGuard(journal(appContext)).pending()) {
             closeProxyIfIdle()
-            return
+            return done()
         }
         withProxy { open ->
             if (owner == null) CarMusicLinkGuard(journal(appContext)).restore(ProxyLink(open))?.let(log)
             closeProxyIfIdle()
+            done()
         }
     }
 

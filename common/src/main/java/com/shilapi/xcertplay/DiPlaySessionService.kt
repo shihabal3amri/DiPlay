@@ -57,6 +57,8 @@ class DiPlaySessionService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         // BYD's recents force-stops the package ~10 ms after removing the task: end guidance first.
         com.shilapi.xcertplay.hud.BydNavigationOutputs.endNow()
+        // And give back the car's Bluetooth music setting, which otherwise waits 20 s after the session.
+        com.shilapi.xcertplay.hud.CarMusicLinkDrop.restoreNow(this)
         CarPlayBackgroundSession.stop()
         stopSelf()
     }
