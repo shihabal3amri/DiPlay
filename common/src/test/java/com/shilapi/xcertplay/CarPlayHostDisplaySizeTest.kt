@@ -1040,6 +1040,36 @@ class CarPlayHostDisplaySizeTest {
         }
     }
 
+    // The second-display route needs a stream of that panel's size; BYD's 1920x720 belongs to another route.
+    @Test fun adoptingBackgroundClusterComparesTheStreamWithTheChosenSecondDisplay() {
+        val id = ShadowDisplayManager.addDisplay("w1280dp-h480dp-mdpi")
+        shadowOf(activity.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(id)).setFlags(0)
+        AirPlayPersistence.saveGenericClusterEnabled(activity, true)
+        AirPlayPersistence.saveGenericClusterTarget(activity, GenericClusterDisplay.candidates(activity).single { it.id == id })
+        val sink = AndroidMediaSink()
+        val display = CarPlaySessionDisplay(1920, 990, Surface.ROTATION_0, true, true, 1920, 990)
+        fun adopted(clusterSize: Pair<Int, Int>?): Any? {
+            val controller = org.mockito.Mockito.mock(CarPlayController::class.java)
+            org.mockito.Mockito.`when`(controller.nowPlayingSnapshot()).thenReturn(CarPlayNowPlaying())
+            org.mockito.Mockito.`when`(controller.configuredClusterSize()).thenReturn(clusterSize)
+            CarPlayBackgroundSession.store(controller, sink, 1920, 990, Any(), display) {}
+            assertEquals(true, invoke("adoptBackgroundSession"))
+            return getField("adbClusterConfigured")
+        }
+        try {
+            assertEquals("the chosen panel's own size", true, adopted(1280 to 480))
+            for (other in listOf(1920 to 720, 1280 to 720, null)) assertEquals("$other", false, adopted(other))
+            ShadowDisplayManager.removeDisplay(id)
+            assertEquals("the chosen display is not there", false, adopted(1280 to 480))
+            assertEquals("no stream must not match no display", false, adopted(null))
+        } finally {
+            AirPlayPersistence.saveGenericClusterTarget(activity, null)
+            AirPlayPersistence.saveGenericClusterEnabled(activity, false)
+            if (GenericClusterDisplay.candidates(activity).any { it.id == id }) ShadowDisplayManager.removeDisplay(id)
+            sink.close()
+        }
+    }
+
     @Test fun anAdoptedSessionStillGetsDayAndNight() {
         // A recreated host (for example after a change of the app language) adopts the running stream and
         // gets no session-active callback; day/night must still reach the iPhone.
