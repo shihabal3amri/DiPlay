@@ -125,9 +125,7 @@ object BydPanelRepository {
 
     private fun resolveCatalog() {
         val app = appContext ?: return
-        val command = "CLASSPATH=" + shellQuote(app.packageCodePath) +
-            " app_process /system/bin ${Byd13CatalogProbeMain::class.java.name}"
-        val catalog = BydFirmwareCatalog.parse(shell.run(app, command, BATCH_READ_TIMEOUT))
+        val catalog = BydFirmwareCatalog.parse(shell.run(app, catalogCommand(app.packageCodePath), BATCH_READ_TIMEOUT))
         if (catalog != null) {
             addresses = BydPanelFields.all.associateWith { field ->
                 // A catalog number equal to the compiled constant says this firmware already uses it;
@@ -196,6 +194,10 @@ object BydPanelRepository {
             fields[index].id to BydParcel.value(segment.takeIf { "Parcel(" in segment })
         }.toMap()
     }
+
+    /** The firmware catalog probe, asked for the side panel's symbols as well as the vehicle-data ones. */
+    internal fun catalogCommand(apk: String): String = "CLASSPATH=" + shellQuote(apk) +
+        " app_process /system/bin ${Byd13CatalogProbeMain::class.java.name} ${Byd13CatalogProbeMain.PANEL_ARG}"
 
     private fun marker(id: String) = "###$id###"
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\"'\"'") + "'"
