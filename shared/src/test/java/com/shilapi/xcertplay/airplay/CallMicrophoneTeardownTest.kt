@@ -24,13 +24,12 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
-import org.robolectric.annotation.Resetter
 import org.robolectric.shadows.ShadowAudioRecord
 
 /**
  * A call's first packet starts its microphone on the stream's own thread, which first waits for the head unit to
  * enter communication mode: about 190 ms on #1442. A call stream that lasted 265 ms there ended in that wait, and its
- * microphone then recorded until the session ended.
+ * microphone then recorded and sent for at least 36 s with no call.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
@@ -39,6 +38,7 @@ class CallMicrophoneTeardownTest {
 
     @Test @Config(shadows = [SlowCallModeAudioManager::class])
     fun aCallThatEndsWhileTheHeadUnitEntersCallModeLeavesNoMicrophoneRecording() {
+        SlowCallModeAudioManager.resetChange()
         val context = RuntimeEnvironment.getApplication()
         shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.MODIFY_AUDIO_SETTINGS)
         val diagnostics = CopyOnWriteArrayList<String>()
@@ -101,6 +101,56 @@ class CallMicrophoneTeardownTest {
             assertEquals(listOf("stopped"), events)
         } finally {
             tornDown.countDown()
+            engine.onSessionClosed(session)
+            session.close()
+        }
+    }
+
+    @Test fun aFirstPacketStillBeingHandledWhenItsStreamIsSetUpAgainDoesNotStartTheOldMicrophone() {
+        val firstPacket = CountDownLatch(1)
+        val setUpAgain = CountDownLatch(1)
+        val handled = CountDownLatch(1)
+        val events = CopyOnWriteArrayList<String>()
+        val engine = CarPlayMediaEngine(object : MediaSink {
+            override fun onAudioStarted(id: AudioStreamId, format: AudioFormat, firstSample: Int) {
+                firstPacket.countDown()
+                while (setUpAgain.count > 0) runCatching { setUpAgain.await() }
+            }
+            override fun onAudioRtp(id: AudioStreamId, format: AudioFormat, rtp: ByteArray, sample: Int) = handled.countDown()
+            override fun onMicrophoneStarted(id: AudioStreamId, config: MicrophoneConfig) { events += "started ${config.port}" }
+            override fun onMicrophoneStopped(id: AudioStreamId) { events += "stopped" }
+        }, microphoneEnabled = true)
+        val session = session()
+        try {
+            val stream = call()
+            send(engine.onAudio(session, 100, stream)!!["dataPort"] as Int, key(engine, session, stream))
+            assertTrue(firstPacket.await(10, TimeUnit.SECONDS))
+            engine.onAudio(session, 100, stream + ("dataPort" to 10))
+            setUpAgain.countDown()
+            assertTrue(handled.await(10, TimeUnit.SECONDS))
+            assertEquals(listOf("stopped"), events)
+        } finally {
+            setUpAgain.countDown()
+            engine.onSessionClosed(session)
+            session.close()
+        }
+    }
+
+    @Test fun aMicrophoneThatStartsWithoutDownlinkOnlyStartsForTheStreamSetUpLast() {
+        // Siri: nothing cancels the first stream's timed start when the iPhone sets the stream up again.
+        val events = CopyOnWriteArrayList<String>()
+        val engine = CarPlayMediaEngine(object : MediaSink {
+            override fun onMicrophoneStarted(id: AudioStreamId, config: MicrophoneConfig) { events += "started ${config.port}" }
+            override fun onMicrophoneStopped(id: AudioStreamId) { events += "stopped" }
+        }, microphoneEnabled = true)
+        val session = session()
+        try {
+            val stream = call() + ("audioType" to "speechrecognition")
+            engine.onAudio(session, 100, stream)
+            engine.onAudio(session, 100, stream + ("dataPort" to 10))
+            awaitTrue(events) { "started 10" in events }
+            assertEquals(listOf("stopped", "started 10"), events)
+        } finally {
             engine.onSessionClosed(session)
             session.close()
         }
@@ -197,7 +247,7 @@ class CallMicrophoneTeardownTest {
             var entering = CountDownLatch(1)
             var entered = CountDownLatch(1)
 
-            @Resetter @JvmStatic fun resetChange() {
+            fun resetChange() {
                 entering = CountDownLatch(1)
                 entered = CountDownLatch(1)
             }

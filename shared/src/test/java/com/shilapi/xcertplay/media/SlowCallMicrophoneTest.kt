@@ -174,6 +174,29 @@ class SlowCallMicrophoneTest {
         assertEquals(1, modeChanges.get())
     }
 
+    @Test fun aCallWhoseEarlierRecordersHadSoundStillMovesOnceTheLastOneIsSilent() {
+        // #1172: one call there had broken sound for 15 s and only zeros at its end. The recorder in use decides.
+        start(pace = { recorder ->
+            if (mode.get() == AudioManager.MODE_IN_COMMUNICATION) {
+                Pace(speed = 8_000.0 / recorder.rate, sound = recorder.source != RECOGNITION)
+            } else {
+                Pace()
+            }
+        })
+
+        awaitChecks(4)
+
+        for (check in checks().take(2)) {
+            assertTrue(check, check.contains("source=VOICE_COMMUNICATION"))
+            assertTrue(check, check.contains("audioMode=3 verdict=slow-capture"))
+            assertFalse(check, check.contains("peakDbfs=silent"))
+        }
+        assertTrue(checks()[2], checks()[2].endsWith("peakDbfs=silent audioMode=3 verdict=slow-capture " +
+            "action=rebuild nextSource=MIC nextCaptureRate=48000"))
+        assertTrue(checks()[3], checks()[3].endsWith("audioMode=0 verdict=ok action=keep"))
+        assertEquals(1, modeChanges.get())
+    }
+
     @Test fun aCallStillSlowAndSilentOutsideCommunicationModeIsKept() {
         start(pace = { Pace(speed = 1.0 / 6, sound = false) })
 

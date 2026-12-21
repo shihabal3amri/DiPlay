@@ -25,7 +25,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
-import org.robolectric.annotation.Resetter
 import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.robolectric.shadows.ShadowAudioRecord
 import org.robolectric.util.ReflectionHelpers
@@ -47,6 +46,7 @@ class SilentCallModeExitTest {
 
     @Before fun setUp() {
         ShadowAudioModeRequests.clearRequests()
+        RefusingAudioManager.refuse = false
         shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.MODIFY_AUDIO_SETTINGS)
         manager = context.getSystemService(AudioManager::class.java)
         ShadowAudioRecord.setSourceProvider { record ->
@@ -197,10 +197,6 @@ class SilentCallModeExitTest {
 
         companion object {
             @Volatile var refuse = false
-
-            @Resetter @JvmStatic fun resetRefusal() {
-                refuse = false
-            }
         }
     }
 

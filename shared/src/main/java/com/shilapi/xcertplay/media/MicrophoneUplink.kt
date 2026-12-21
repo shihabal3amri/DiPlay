@@ -635,11 +635,13 @@ internal class MicrophoneUplink(
     }
 
     /**
-     * On #1172 a call recorded only zeros, at a sixth of real time, from every source for as long as the head unit was
-     * in communication mode, and a call that never entered it recorded normally from MIC. Leaving the mode can change
-     * how the far end is played, so it is only for a microphone the far end cannot hear at all: slow and without a
-     * single sound. One that records any sound, however slowly, and one that records zeros at full rate (#1279) keep
-     * the mode, as do Geely/Lynk firmware, which only records from VOICE_COMMUNICATION, and the car's phone audio state.
+     * The #1172 call that went through every earlier step recorded only zeros, at a sixth of the stream's rate, from
+     * both sources in communication mode, and calls there that never entered it recorded normally from MIC. Leaving
+     * the mode can change how the far end is played, so it is only for a call whose recorder now in use is slow and has
+     * not delivered a single sound. Sound from the call's earlier recorders does not count: another call on that head
+     * unit had broken sound first and only zeros later. A recorder that delivers any sound, however slowly, and one
+     * that delivers zeros at full rate (#1279) keep the mode, as do Geely/Lynk firmware, which only records from
+     * VOICE_COMMUNICATION, and the car's phone audio state.
      */
     private fun mayLeaveCommunicationMode(result: MicrophoneCaptureCheck.Result): Boolean =
         result.verdict == MicrophoneCaptureCheck.Verdict.SLOW && result.peak == 0 &&

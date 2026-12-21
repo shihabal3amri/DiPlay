@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -354,7 +355,10 @@ class TelephonyMicrophoneTest {
         val diagnostics = recordDiagnostics()
         sink.onMicrophoneStarted(telephony, config("telephony"))
         awaitCapture()
+        val startNs = System.nanoTime()
         sink.onMicrophoneStopped(telephony)
+        // On a machine so loaded that this stop took a second, the line would be right.
+        assumeTrue(System.nanoTime() - startNs < 1_000_000_000L)
         assertTrue(diagnostics.joinToString("\n"), diagnostics.none { it.contains("slow microphone stop") })
     }
 

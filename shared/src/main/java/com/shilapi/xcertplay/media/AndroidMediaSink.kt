@@ -650,8 +650,9 @@ class AndroidMediaSink(
     }
 
     /**
-     * TEARDOWN is answered only after the microphone stopped. On #1172 that took about 13 s once, and the iPhone
-     * closed the session after 10; the report says how long the recorder and the audio mode each took.
+     * TEARDOWN is answered only after the microphone stopped. On #1172 the audio mode once came back about 13 s after
+     * the call's last audio, and the iPhone had ended the session by then. The stop is the likely cause, but no line
+     * showed it; this one says how long the recorder and the audio mode each took.
      */
     private fun reportSlowMicrophoneStop(id: AudioStreamId, startNs: Long, recorderNs: Long, endNs: Long) {
         if (endNs - startNs < SLOW_MICROPHONE_STOP_NS) return
