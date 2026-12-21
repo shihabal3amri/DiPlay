@@ -1765,8 +1765,11 @@ class CarPlayController(
                 Iap2WirelessLinkRole.RUNTIME_TUNNEL,
                 wirelessIdentification,
             )
-            // Only addresses that have a listener are offered, the published one first (#1356).
-            val endpointHosts = startSessionHostAddresses(publishedHost, servedAddresses)
+            // One family per attempt unless the driver opted in to all of them; then only addresses
+            // that have a listener are offered, the published one first (#1356).
+            val endpointHosts = startSessionHostAddresses(
+                publishedHost, servedAddresses, config.offerAllWirelessAddresses,
+            )
             val endpoint = Iap2WirelessCarPlayEndpoint(
                 ssid = hotspotInfo.ssid,
                 passphrase = hotspotInfo.passphrase,

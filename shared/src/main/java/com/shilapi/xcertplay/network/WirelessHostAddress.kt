@@ -29,12 +29,18 @@ internal fun existingWifiHostAddresses(addresses: List<InetAddress>, interfaceIn
 }
 
 /**
- * The addresses wireless StartSession offers the iPhone. [published] comes first, so the family
- * choice and its flip still decide the first entry; the other [served] addresses, which are the
- * ones with a listener, follow when an iPhone can reach them. The scope id never goes on the
- * wire, so a scoped and an unscoped copy of one address are one entry.
+ * The addresses wireless StartSession offers the iPhone. Without [offerAll] that is [published]
+ * alone, one family per attempt. With it, [published] still comes first, so the family choice and
+ * its flip decide the first entry; the other [served] addresses, which are the ones with a
+ * listener, follow when an iPhone can reach them. The scope id never goes on the wire, so a
+ * scoped and an unscoped copy of one address are one entry.
  */
-internal fun startSessionHostAddresses(published: InetAddress, served: List<InetAddress>): List<InetAddress> {
+internal fun startSessionHostAddresses(
+    published: InetAddress,
+    served: List<InetAddress>,
+    offerAll: Boolean,
+): List<InetAddress> {
+    if (!offerAll) return listOf(published)
     val others = served.filter {
         (it !is Inet6Address || it.scopeId != 0) && HotspotAddressPolicy.select(listOf(it)) != null
     }
