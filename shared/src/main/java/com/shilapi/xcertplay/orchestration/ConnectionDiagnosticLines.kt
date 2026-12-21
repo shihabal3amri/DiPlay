@@ -38,6 +38,26 @@ object ConnectionDiagnosticLines {
             "directlyConnected=$directlyConnected connected=$connected"
 
     /**
+     * The address family the next wireless attempt publishes after a failed one: the iPhone opened no
+     * connection, or its event connection never arrived (#1392, #1408). [earlierFailures] counts the failed
+     * attempts in a row on the [proven] family before this one.
+     */
+    fun wirelessFamilyAfterFailure(
+        published: String,
+        next: String,
+        eventConnectionMissing: Boolean,
+        proven: String?,
+        earlierFailures: Int,
+    ): String =
+        "wireless address family ${if (next == published) "kept" else "flip"} published=$published next=$next " +
+            "cause=${if (eventConnectionMissing) "no_event_connection" else "no_tcp"} " +
+            "proven=${proven ?: "none"} earlierFailures=$earlierFailures"
+
+    /** A CarPlay session started over [family] while [published] was published on this hotspot. */
+    fun wirelessFamilyProven(family: String, published: String?): String =
+        "wireless address family proven=$family published=${published ?: "none"}"
+
+    /**
      * A USB attach or detach of an iPhone. Android gives each enumeration a new [deviceId], so a cable
      * that keeps dropping shows as a run of attaches with rising ids (#1216).
      */

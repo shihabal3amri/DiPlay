@@ -55,6 +55,7 @@ import com.shilapi.xcertplay.network.ManualHotspotManager
 import com.shilapi.xcertplay.network.ExistingWifiManager
 import com.shilapi.xcertplay.network.HotspotAddressPolicy
 import com.shilapi.xcertplay.network.HotspotAddressRecovery
+import com.shilapi.xcertplay.network.ProvenAddressFamily
 import com.shilapi.xcertplay.network.WifiP2pGroupManager
 import com.shilapi.xcertplay.network.WifiScanPause
 import com.shilapi.xcertplay.network.WirelessHotspotInfo
@@ -335,6 +336,7 @@ class CarPlayController(
     @Volatile private var wirelessPublishedAddress: InetAddress? = null
     @Volatile private var wirelessAlternateAddress: InetAddress? = null
     @Volatile private var wirelessAddressRecovery: HotspotAddressRecovery? = null
+    @Volatile private var wirelessHotspotInfo: WirelessHotspotInfo? = null
     private val startupTimer = java.util.concurrent.ScheduledThreadPoolExecutor(1) { task ->
         Thread(task, "diplay-first-tcp-timeout").apply { isDaemon = true }
     }.apply { removeOnCancelPolicy = true }
@@ -1486,7 +1488,7 @@ class CarPlayController(
                 },
                 onTimeout = {
                     if (!closed && generation == wirelessGeneration.get()) {
-                        flipWirelessAddressFamily(generation)
+                        chooseWirelessAddressFamily(generation)
                         fail(WirelessStartupException(WirelessStartupFailure.FIRST_TCP_TIMEOUT,
                             "No AirPlay TCP after CarPlay StartSession"), generation)
                         Thread({ closeWirelessStack(generation = generation) }, "diplay-startup-cleanup")
@@ -1540,6 +1542,7 @@ class CarPlayController(
                 wirelessPublishedAddress = hostAddress
                 wirelessAlternateAddress = HotspotAddressPolicy.alternateFamilyCandidate(candidates, hostAddress)
                 wirelessAddressRecovery = addressRecovery
+                wirelessHotspotInfo = hotspotInfo
             }
             if (
                 hostAddress is Inet6Address &&
@@ -1976,6 +1979,9 @@ class CarPlayController(
     private fun wirelessSessionListener(generation: Int, watchdog: FirstTcpWatchdog): AirPlaySessionListener =
         object : AirPlaySessionListener by sessionListener {
             private var reportedFrameSession: AirPlaySession? = null
+            /** One attempt gives one verdict on its address family, however many connections the iPhone opens in it. */
+            private val addressFamilyJudged = AtomicBoolean(false)
+            @Volatile private var eventConnectionMissing = false
 
             override fun onTcpAccepted(event: AirPlayTcpAccepted) {
                 if (isStaleWirelessRun(generation)) return
@@ -2004,6 +2010,7 @@ class CarPlayController(
 
             override fun onSessionActive(session: AirPlaySession) {
                 if (isStaleWirelessRun(generation) || !watchdog.sessionEstablished()) return
+                addressFamilyJudged.set(true)
                 cancelSetupKeepAlive()
                 wirelessDiagnostics?.let {
                     it.sessionActive()
@@ -2014,6 +2021,17 @@ class CarPlayController(
                 // Keep wirelessActiveReported false until maybeCompleteWirelessHandoff() closes
                 // the Bluetooth bootstrap after the tunneled iAP2 channel is ready.
                 sessionListener.onSessionActive(session)
+                rememberWirelessAddressFamily(session, eventConnectionMissing)
+            }
+
+            // Not part of onSessionEnded, which also runs while CarPlayVpnService closes its sessions under its own
+            // lock. Choosing the family takes wirelessResourceLock, which this controller holds when it calls the service.
+            override fun onEventConnectionMissing(session: AirPlaySession) {
+                if (isStaleWirelessRun(generation) || !wirelessAirPlayHandshake.reachedSessionSetup(generation)) return
+                val connectedOver = HotspotAddressPolicy.familyOf(session.remoteAddress ?: return)
+                if (!addressFamilyJudged.compareAndSet(false, true)) return
+                eventConnectionMissing = true
+                chooseWirelessAddressFamily(generation, connectedOver)
             }
 
             override fun onSessionEnded(session: AirPlaySession) {
@@ -3276,6 +3294,7 @@ class CarPlayController(
             wirelessPublishedAddress = null
             wirelessAlternateAddress = null
             wirelessAddressRecovery = null
+            wirelessHotspotInfo = null
             wirelessHandoffRequested.set(false)
             wirelessTunnelReady.set(false)
             wirelessActiveReported.set(false)
@@ -3364,27 +3383,68 @@ class CarPlayController(
             ?: airPlayConfig.btMac
     }
 
-    private fun flipWirelessAddressFamily(generation: Int) = synchronized(wirelessResourceLock) {
-        if (isStaleWirelessRun(generation)) return@synchronized
-        val published = wirelessPublishedAddress
-        val next = published?.let { wirelessAddressRecovery?.nextFamily(it) }
-        val from = published?.let {
-            if (it is Inet6Address) HotspotAddressPolicy.FAMILY_IPV6 else HotspotAddressPolicy.FAMILY_IPV4
-        }
-        if (isStaleWirelessRun(generation)) return@synchronized
-        if (next == null || from == null) {
+    /**
+     * Saves the family the next attempt publishes, see [HotspotAddressPolicy.afterFailedAttempt]. [connectedOver] is
+     * null after a first-TCP timeout, else the family over which the iPhone waited for its event connection.
+     */
+    private fun chooseWirelessAddressFamily(generation: Int, connectedOver: String? = null) =
+        synchronized(wirelessResourceLock) {
+            if (isStaleWirelessRun(generation)) return@synchronized
+            val published = wirelessPublishedAddress
+            val alternate = published?.let { wirelessAddressRecovery?.nextFamily(it) }
+            val from = published?.let(HotspotAddressPolicy::familyOf)
+            if (isStaleWirelessRun(generation)) return@synchronized
+            val prefs = appContext.getSharedPreferences(WIRELESS_PREFS, Context.MODE_PRIVATE)
+            val info = wirelessHotspotInfo
+            val provenKey = info?.let(::provenAddressFamilyKey)
+            val proven = ProvenAddressFamily.restore(provenKey?.let { prefs.getString(it, null) }, info?.interfaceName)
+            val next = from?.let { HotspotAddressPolicy.afterFailedAttempt(it, alternate, connectedOver, proven) }
+            if (from == null || next == null) {
+                debugLog(
+                    "wireless address family flip skipped published=${from ?: "none"} " +
+                        "alternate=${alternate != null} connectedOver=${connectedOver ?: "none"}",
+                )
+                return@synchronized
+            }
+            val edit = prefs.edit().putString(HOTSPOT_FAMILY_PREFERENCE_KEY, next.family)
+            next.proven?.let { edit.putString(provenKey, it.save()) }
+            edit.apply()
             debugLog(
-                "wireless address family flip skipped published=${from ?: "none"} " +
-                    "alternate=${next != null}",
+                ConnectionDiagnosticLines.wirelessFamilyAfterFailure(
+                    published = from,
+                    next = next.family,
+                    eventConnectionMissing = connectedOver != null,
+                    proven = proven?.family,
+                    earlierFailures = proven?.failures ?: 0,
+                ),
             )
-            return@synchronized
         }
-        appContext.getSharedPreferences(WIRELESS_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(HOTSPOT_FAMILY_PREFERENCE_KEY, next)
-            .apply()
-        debugLog("wireless address family flip published=$from next=$next")
+
+    /**
+     * [session] shows which family works on this hotspot. Its own family counts, not the published one: the
+     * listener serves both, and the iPhone can find the other through Bonjour. With [afterMissingEvent]
+     * an earlier connection of this attempt has already moved the next one; a session over the published family
+     * takes that back.
+     */
+    private fun rememberWirelessAddressFamily(session: AirPlaySession, afterMissingEvent: Boolean) {
+        val info = wirelessHotspotInfo ?: return
+        val interfaceName = info.interfaceName ?: return
+        val family = HotspotAddressPolicy.familyOf(session.remoteAddress ?: return)
+        val published = wirelessPublishedAddress?.let(HotspotAddressPolicy::familyOf)
+        val proven = ProvenAddressFamily(interfaceName, family).save()
+        val prefs = appContext.getSharedPreferences(WIRELESS_PREFS, Context.MODE_PRIVATE)
+        val key = provenAddressFamilyKey(info)
+        if (afterMissingEvent && family == published) {
+            prefs.edit().putString(HOTSPOT_FAMILY_PREFERENCE_KEY, family).apply()
+        }
+        if (prefs.getString(key, null) == proven) return
+        prefs.edit().putString(key, proven).apply()
+        debugLog(ConnectionDiagnosticLines.wirelessFamilyProven(family, published))
     }
+
+    /** One key per backend; the saved value names the interface. */
+    private fun provenAddressFamilyKey(info: WirelessHotspotInfo): String =
+        "$PROVEN_HOTSPOT_FAMILY_KEY_PREFIX${info.backend.name}"
 
     private fun hotspotCandidates(info: WirelessHotspotInfo, fallbackToSnapshot: Boolean = true): List<InetAddress> {
         val name = info.interfaceName ?: return info.hostAddresses
@@ -3719,6 +3779,7 @@ class CarPlayController(
         private const val VPN_CONNECT_TIMEOUT_MILLIS = 10_000L
         private const val WIRELESS_PREFS = "diplay_wireless"
         private const val HOTSPOT_FAMILY_PREFERENCE_KEY = "hotspot_address_family"
+        private const val PROVEN_HOTSPOT_FAMILY_KEY_PREFIX = "proven_hotspot_family_"
         private const val PROVEN_BLUETOOTH_ADAPTER_KEY = "proven_bluetooth_adapter"
         /** Process-wide, so a new controller still knows what an earlier one's links carried. */
         private val bluetoothAdapterProof = BluetoothAdapterProof()
