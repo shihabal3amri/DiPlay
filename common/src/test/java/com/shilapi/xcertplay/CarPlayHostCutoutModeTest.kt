@@ -1,12 +1,18 @@
 package com.shilapi.xcertplay
 
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.SeekBar
+import android.widget.Switch
+import com.shilapi.xcertplay.host.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
@@ -88,19 +94,68 @@ class CarPlayHostCutoutModeTest {
         assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT, cutoutMode(activity))
     }
 
+    // The in-session menu moves the window as soon as the fit rule flips, so its size has settled before Save and
+    // Save reconnects once. Cancel must put the window back.
+    @Test fun squareCornersInTheMenuMoveTheWindowAtOnceAndCancelPutsItBack() {
+        val activity = activity(fit = true)
+        val section = openSafeAreaSection(activity)
+        val squareCorners = views(section).filterIsInstance<Switch>()
+            .single { it.contentDescription == activity.getString(R.string.rect_fill_disable_safe_area_description) }
+
+        squareCorners.performClick()
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT, cutoutMode(activity))
+        squareCorners.performClick()
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES, cutoutMode(activity))
+
+        squareCorners.performClick()
+        invoke(activity, "restoreSettingsBaseline")
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES, cutoutMode(activity))
+    }
+
+    @Test fun theIphoneMaskInTheMenuMovesTheWindowAtOnceAndCancelPutsItBack() {
+        val activity = activity(fit = true)
+        val corners = views(openSafeAreaSection(activity)).filterIsInstance<SeekBar>()
+            .single { it.max == CarPlayBlackCornerOverlay.RADII_DP.lastIndex }
+        fun choose(radius: Int) = shadowOf(corners).onSeekBarChangeListener
+            .onProgressChanged(corners, CarPlayBlackCornerOverlay.RADII_DP.indexOf(radius), true)
+
+        choose(CarPlayBlackCornerOverlay.IPHONE_MASK)
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT, cutoutMode(activity))
+        choose(24)
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES, cutoutMode(activity))
+
+        choose(CarPlayBlackCornerOverlay.IPHONE_MASK)
+        invoke(activity, "restoreSettingsBaseline")
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES, cutoutMode(activity))
+    }
+
+    /** The menu's Safe area section, opened on a window that already fills the notch strip. */
+    private fun openSafeAreaSection(activity: CarPlayHostActivity): View {
+        invoke(activity, "loadPersistedSettings")
+        applyFullscreenMode(activity)
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES, cutoutMode(activity))
+        set(activity, "settingsBaseline", invoke(activity, "captureSettingsBaseline")!!)
+        return invoke(activity, "buildSafeAreaSection") as View
+    }
+
+    private fun views(view: View): Sequence<View> = sequence {
+        yield(view)
+        if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(views(view.getChildAt(index)))
+    }
+
     private fun activity(fit: Boolean): CarPlayHostActivity =
         Robolectric.buildActivity(CarPlayHostActivity::class.java).get().also {
             AirPlayPersistence.saveFitScreenShape(it, fit)
         }
 
+    private fun invoke(activity: CarPlayHostActivity, name: String): Any? =
+        CarPlayHostActivity::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(activity)
+
     private fun applyFullscreenMode(activity: CarPlayHostActivity) {
-        CarPlayHostActivity::class.java.getDeclaredMethod("applyFullscreenMode").apply { isAccessible = true }
-            .invoke(activity)
+        invoke(activity, "applyFullscreenMode")
     }
 
-    private fun fitsScreenShape(activity: CarPlayHostActivity): Boolean =
-        CarPlayHostActivity::class.java.getDeclaredMethod("fitsScreenShape").apply { isAccessible = true }
-            .invoke(activity) as Boolean
+    private fun fitsScreenShape(activity: CarPlayHostActivity): Boolean = invoke(activity, "fitsScreenShape") as Boolean
 
     private fun cutoutMode(activity: CarPlayHostActivity): Int = activity.window.attributes.layoutInDisplayCutoutMode
 
