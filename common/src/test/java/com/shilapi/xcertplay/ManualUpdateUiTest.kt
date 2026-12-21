@@ -469,6 +469,30 @@ class ManualUpdateUiTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun anInstallThatANewDownloadReplacedDoesNotOpenTheInstaller() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        makeReady(activity, release())
+        openAboutCategory(activity)
+
+        val prepared = holdInstall(activity)
+        button(activity, activity.getString(R.string.update_install, "v99.0.0")).performClick()
+        // "Update available" on Home leads back to Download. The new attempt fails and leaves no file behind.
+        UpdateAvailability.save(application, release())
+        controller.pause().resume()
+        ReflectionHelpers.callInstanceMethod<Unit>(activity, "openAvailableUpdate",
+            ReflectionHelpers.ClassParameter.from(UpdateRelease::class.java, release()))
+        activity.latestReleaseSupplier = { throw UnknownHostException("api.github.com") }
+        button(activity, R.string.update_download).performClick()
+        waitForUpdateThreads()
+        assertEquals("FAILED", stage(activity))
+
+        prepared.single().run()
+        assertNull(startedInstall())
+
+        controller.pause().stop().destroy()
+    }
+
     @Test fun aHostThatCannotBeReachedIsNamedInPlainWords() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
