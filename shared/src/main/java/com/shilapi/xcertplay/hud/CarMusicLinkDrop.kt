@@ -343,6 +343,8 @@ object CarMusicLinkDrop {
     private var lastPromptDrop = -DEBOUNCE_MILLIS
     private val dropTimes = ArrayDeque<Long>()
     private val drop = Runnable { withProxy { dropWith(it) } }
+    // Tried again once: the sink may report the link connected a moment before it lists it.
+    private val promptDrop = Runnable { withProxy { if (dropWith(it)) scheduleDrop() } }
     private val restoreLater = Runnable { restore(restoreLog) }
     // The request stays outstanding: a late proxy is kept for the next call instead of asking twice.
     private val proxyTimeout = Runnable { if (proxy == null && waiting.isNotEmpty()) flush(null) }
@@ -492,10 +494,11 @@ object CarMusicLinkDrop {
         }
     }
 
-    private fun dropWith(open: BluetoothProfile?) {
-        val appContext = app ?: return
-        val phone = address ?: return
-        if (owner == null || unavailable || capped) return
+    /** Returns whether the link was read but not dropped, so that a second try may still find it. */
+    private fun dropWith(open: BluetoothProfile?): Boolean {
+        val appContext = app ?: return false
+        val phone = address ?: return false
+        if (owner == null || unavailable || capped) return false
         // A null proxy reads as an unreadable profile, so the report says why nothing was dropped;
         // a proxy that arrives later drops then.
         dropMissedProxy = open == null
@@ -507,6 +510,7 @@ object CarMusicLinkDrop {
         if (link.missingDisconnect) unavailable = true
         log(listOfNotNull(holdLine, line).joinToString("; "))
         if (guard.dropped) countDrop()
+        return open != null && !guard.dropped && !unavailable
     }
 
     /** A car that keeps raising the link would flap Bluetooth next to HFP for a whole drive. */
@@ -530,14 +534,14 @@ object CarMusicLinkDrop {
     /**
      * The link is connected: drop it now. A CONNECTING report just before has nothing to drop yet (only a
      * connected link is listed), so it must not take this turn. Repeated CONNECTED reports in one burst get
-     * one more try after it.
+     * one more try after it, and so does a report that found nothing to drop.
      */
     private fun dropNow() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastPromptDrop < DEBOUNCE_MILLIS) return scheduleDrop()
         lastPromptDrop = now
         main.removeCallbacks(drop)
-        main.post(drop)
+        main.post(promptDrop)
     }
 
     private fun register(appContext: Context) {
@@ -569,6 +573,7 @@ object CarMusicLinkDrop {
 
     private fun unregister() {
         main.removeCallbacks(drop)
+        main.removeCallbacks(promptDrop)
         receiver?.let { registered -> runCatching { app?.unregisterReceiver(registered) } }
         receiver = null
     }

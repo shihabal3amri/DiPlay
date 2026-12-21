@@ -130,6 +130,46 @@ class CarMusicLinkDropTest {
     }
 
     @Test
+    fun aLinkThatComesBackIsDroppedAtOnceAndOnlyOnce() {
+        // A setting the hold leaves alone, so the drop is what keeps the music going.
+        sink.priorities[address] = -1
+        start()
+        lines.clear()
+        sink.up += phone
+        report(BluetoothProfile.STATE_CONNECTING)
+        report(BluetoothProfile.STATE_CONNECTED)
+        assertEquals(listOf("disconnect"), sink.calls)
+        idle(60_000)
+        assertEquals(listOf("disconnect"), sink.calls)
+        assertEquals("one line in the report", 1, lines.size)
+    }
+
+    @Test
+    fun aLinkListedAMomentAfterItsReportIsStillDropped() {
+        sink.priorities[address] = -1
+        start()
+        sink.listed = false
+        sink.up += phone
+        report(BluetoothProfile.STATE_CONNECTING)
+        report(BluetoothProfile.STATE_CONNECTED)
+        assertTrue(sink.calls.isEmpty())
+        sink.listed = true
+        idle(500)
+        assertEquals(listOf("disconnect"), sink.calls)
+        assertTrue(sink.up.isEmpty())
+    }
+
+    @Test
+    fun aReportWithNothingToDropIsFollowedUpOnlyOnce() {
+        start()
+        lines.clear()
+        report(BluetoothProfile.STATE_CONNECTED)
+        idle(60_000)
+        assertEquals(2, lines.size)
+        assertEquals(listOf("setPriority 0"), sink.calls)
+    }
+
+    @Test
     fun theSwitchOffLeavesTheCarsBluetoothMusicAlone() {
         sink.up += phone
         start(enabled = false)
