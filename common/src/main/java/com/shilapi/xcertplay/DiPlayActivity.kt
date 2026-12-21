@@ -84,6 +84,7 @@ import com.shilapi.xcertplay.network.CarHotspotConfigRead
 import com.shilapi.xcertplay.network.CarHotspotConfigWrite
 import com.shilapi.xcertplay.network.CarHotspotSavedCredentials
 import com.shilapi.xcertplay.network.CarHotspotSettings
+import com.shilapi.xcertplay.network.CarHotspotStartMain
 import com.shilapi.xcertplay.network.CarHotspotTethering
 import com.shilapi.xcertplay.network.HotspotCredentials
 import com.shilapi.xcertplay.network.WifiChannelRanker
@@ -129,6 +130,7 @@ internal enum class SettingsSection {
     USB_CONNECTION,
     BYD_ADB,
     DISPLAY_AND_PERFORMANCE,
+    EXPERIMENTAL_CONNECTION,
     EXPERIMENTAL_DISPLAY,
     ADVANCED_MEDIA,
     AMBIENT_LIGHTING,
@@ -168,6 +170,7 @@ internal object SettingsInformationArchitecture {
         SettingsCategory.ADVANCED to setOf(
             SettingsSection.CLUSTER_MAP,
             SettingsSection.LAUNCHER_BUBBLE,
+            SettingsSection.EXPERIMENTAL_CONNECTION,
             SettingsSection.EXPERIMENTAL_DISPLAY,
             SettingsSection.ADVANCED_MEDIA,
             SettingsSection.NAVIGATION_WHEEL,
@@ -181,6 +184,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private val handler = Handler(Looper.getMainLooper())
     private var appNight = true
     override val currentAppNight: Boolean get() = appNight
+    /** The light sensor line of the Display page while that line is on screen. */
+    private var ambientLightStatus: TextView? = null
+    private var ambientLightProbe: AndroidAmbientLight? = null
+    private val ambientLightSilent = Runnable {
+        ambientLightStatus?.text = otherNightModes(R.string.settings_ambient_sensor_silent)
+    }
+    private var screenStarted = false
     private var palette = DiPlayPalette.DARK
     private var appearanceObserverRemoval: (() -> Unit)? = null
     private var appearanceUpdatesResumed = false
@@ -548,9 +558,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         CenterMapOverlay.onDiPlayScreenShown()
         LauncherBubble.attach(this)
         LauncherBubble.onAppScreenShown()
+        screenStarted = true
+        syncAmbientLightProbe()
     }
 
     override fun onStop() {
+        screenStarted = false
+        syncAmbientLightProbe()
         cancelUsbPermissionSetup()
         clusterSafeAreaDialog?.dismiss()
         stopStartupPhonePicker()
@@ -565,6 +579,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     override fun onResume() {
         super.onResume()
         WheelKeyService.restoreIfNeeded(this)
+        // onCreate asks too, but a head unit that only sleeps keeps this screen, and the car's Bluetooth may
+        // have been off when the last session ended.
+        com.shilapi.xcertplay.hud.CarMusicLinkDrop.restoreIfNeeded(this)
         applyFullscreenMode()
         // Returning from another activity can bring the head unit's own density back.
         if (enforceInterfaceSize()) render()
@@ -2040,6 +2057,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 AirPlayPersistence.saveCarPlayNightMode(this, nightModes[index])
                 ambientControls.visibility = if (nightModes[index] == CarPlayNightMode.AMBIENT) View.VISIBLE else View.GONE
                 scheduleControls.visibility = if (nightModes[index] == CarPlayNightMode.SCHEDULE) View.VISIBLE else View.GONE
+                syncAmbientLightProbe()
                 handler.post(::checkForAppearanceChange)
             }
             val sentenceSeparator = if (resources.configuration.locales[0].language == "zh") "" else " "
@@ -2047,6 +2065,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 getString(R.string.carplay_night_time_note), 14, MUTED).apply {
                 setPadding(0, 0, 0, dp(18))
             })
+            ambientLightStatusControl(ambientControls)
             ambientControls.addView(label(getString(R.string.carplay_night_ambient_hint), 14, MUTED).apply {
                 setPadding(0, 0, 0, dp(18))
             })
@@ -2103,6 +2122,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 getString(R.string.settings_force_full_settings_hint), SettingsLayoutPreferences.forceFull(this)) {
                 SettingsLayoutPreferences.saveForceFull(this, it)
                 render()
+            }
+        }
+        // Opt-in connection behavior that is not confirmed on a car yet.
+        filteredSection(content, SettingsSection.EXPERIMENTAL_CONNECTION,
+            getString(R.string.settings_experimental_connection), R.drawable.ic_dp_connection) { card ->
+            toggle(card, getString(R.string.settings_wireless_offer_all_addresses),
+                getString(R.string.settings_wireless_offer_all_addresses_description),
+                AirPlayPersistence.loadWirelessOfferAllAddresses(this)) {
+                AirPlayPersistence.saveWirelessOfferAllAddresses(this, it)
+                markReconnectNeeded()
             }
         }
         filteredSection(content, SettingsSection.EXPERIMENTAL_DISPLAY,
@@ -2200,6 +2229,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     AirPlayPersistence.loadVideoUseIphoneNetwork(this)) {
                     AirPlayPersistence.saveVideoUseIphoneNetwork(this, it)
                 }
+            }
+            // One switch for slow head units: it also moves the Direct video output toggle above,
+            // so re-render to show its new state instead of leaving it stale.
+            toggle(card, getString(R.string.settings_weak_device_mode),
+                getString(R.string.settings_weak_device_mode_description),
+                AirPlayPersistence.loadWeakDeviceMode(this)) { enabled ->
+                if (enabled) AirPlayPersistence.applyWeakDeviceProfile(this)
+                else AirPlayPersistence.restoreWeakDeviceProfile(this)
+                markReconnectNeeded()
+                render()
             }
             toggle(card, getString(R.string.call_echo_cancellation), getString(R.string.call_echo_cancellation_description),
                 AirPlayPersistence.loadCallEchoCancellation(this)) {
@@ -2633,7 +2672,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                             if (AirPlayPersistence.loadClusterSmallWindowMode(this) == 2) {
                                 val adbMode = BydNavigationOutputs.clusterNaviMode()
                                 if (adbMode != null) {
-                                    card.addView(label(getString(R.string.cluster_small_window_adb_ok, adbMode.label), 14, MUTED)
+                                    card.addView(label(getString(R.string.cluster_small_window_adb_ok, adbMode.localizedLabel(this)), 14, MUTED)
                                         .apply { setPadding(0, dp(4), 0, dp(4)) })
                                 } else if (!DiLink51ClusterMonitor.hasAccess(this)) {
                                     card.addView(label(getString(R.string.cluster_small_window_access_missing), 14, WARNING)
@@ -3187,19 +3226,25 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun bydAdbSettings(parent: LinearLayout) {
         if (AirPlayPersistence.loadWirelessHotspotMode(this) != WirelessHotspotMode.MANUAL) return
-        if (!CarHotspotSetup.isBydHeadUnit(this)) {
+        val byd = CarHotspotSetup.isBydHeadUnit(this)
+        if (!byd) {
             if (CarHotspotTethering.appStartSupported()) {
                 Log.i("DiPlay-Hotspot", "BYD head unit not detected: hotspot control through system settings access")
                 systemHotspotSettings(parent)
-            } else {
-                Log.i("DiPlay-Hotspot", "settings hidden: BYD head unit not detected; Android ${Build.VERSION.SDK_INT} does not let an app start tethering")
+                return
             }
-            return
+            if (!CarHotspotStartMain.supported()) {
+                // Android 7.x: neither the app nor the shell helper can start tethering, so there is no switch.
+                Log.i("DiPlay-Hotspot", "settings hidden: BYD head unit not detected; Android ${Build.VERSION.SDK_INT} has no tethering start for an app or the shell helper")
+                return
+            }
+            // The shell may start tethering where Android refuses the app; the card shows only if local ADB answers.
+            Log.i("DiPlay-Hotspot", "BYD head unit not detected; Android ${Build.VERSION.SDK_INT} does not let an app start tethering: hotspot control through local ADB")
         }
         if (searchIndexSink != null) {
             // Index discoverable names without starting the asynchronous permission probe.
             searchIndexSink?.addAll(listOf(
-                getString(R.string.byd_adb_features),
+                getString(adbSectionTitle(byd)),
                 getString(R.string.auto_car_hotspot_title),
                 getString(R.string.settings_permission_open),
             ))
@@ -3212,10 +3257,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             val access = runCatching { CarHotspotSetup.check(applicationContext) }
                 .onFailure { Log.w("DiPlay-Hotspot", "settings ADB check failed", it) }
                 .getOrDefault(LocalAdb.Access.UNREACHABLE)
-            Log.i("DiPlay-Hotspot", "settings eligibility: byd=true adb=$access visible=${CarHotspotSettings.visible(true, access)}")
+            Log.i("DiPlay-Hotspot", "settings eligibility: byd=$byd adb=$access visible=${adbCardVisible(byd, access)}")
             runOnUiThread {
                 if (bydAdbControls !== controls || isFinishing || isDestroyed) return@runOnUiThread
-                if (CarHotspotSettings.visible(true, access)) {
+                if (adbCardVisible(byd, access)) {
                     controls.visibility = View.VISIBLE
                     renderBydAdbControls(controls, access)
                 }
@@ -3223,17 +3268,27 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }, "diplay-hotspot-adb-check").start()
     }
 
+    private fun adbSectionTitle(byd: Boolean) = if (byd) R.string.byd_adb_features else R.string.settings_car_hotspot_adb
+
+    /**
+     * Off BYD units ADB over network is often gone after a restart ("adb tcpip"). A switch that was left on stays
+     * in reach there: DiPlay keeps trying to start the hotspot at every launch and connection until it is off.
+     */
+    private fun adbCardVisible(byd: Boolean, access: LocalAdb.Access) =
+        CarHotspotSettings.visible(true, access) || (!byd && CarHotspotSettings.enabled(this))
+
     private fun renderBydAdbControls(controls: LinearLayout, access: LocalAdb.Access) {
         controls.removeAllViews()
         adbSwitches.keys.retainAll(setOf(R.string.open_after_the_car_starts))
         adbStatus = null
-        controls.visibility = if (CarHotspotSettings.visible(true, access)) View.VISIBLE else View.GONE
+        val byd = CarHotspotSetup.isBydHeadUnit(this)
+        controls.visibility = if (adbCardVisible(byd, access)) View.VISIBLE else View.GONE
         if (controls.visibility == View.GONE) return
         if (AirPlayPersistence.loadWirelessHotspotMode(this) != WirelessHotspotMode.MANUAL) {
             controls.visibility = View.GONE
             return
         }
-        section(controls, getString(R.string.byd_adb_features), R.drawable.ic_dp_permissions) { card ->
+        section(controls, getString(adbSectionTitle(byd)), R.drawable.ic_dp_permissions) { card ->
             if (AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL) {
                 adbToggle(card, R.string.auto_car_hotspot_title, R.string.auto_car_hotspot_description,
                     read = { CarHotspotSettings.enabled(this) },
@@ -3249,8 +3304,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     if (!it) startupHotspotCancelled = true
                 }
             }
-            adbStatus = label(getString(if (access == LocalAdb.Access.READY)
-                R.string.adb_access_ready else R.string.adb_not_approved), 14, MUTED).also(card::addView)
+            adbStatus = label(getString(when (access) {
+                LocalAdb.Access.READY -> R.string.adb_access_ready
+                LocalAdb.Access.NOT_APPROVED -> R.string.adb_not_approved
+                LocalAdb.Access.UNREACHABLE -> adbOffText()
+                LocalAdb.Access.UNSUPPORTED -> R.string.adb_pairing_only
+            }), 14, MUTED).also(card::addView)
             val allReady = UsbPermissionSetup.snapshot(this).values.all { it }
             if (!allReady) {
                 card.addView(button(getString(R.string.settings_permission_open), false) { openSettingsCategory(SettingsCategory.PERMISSIONS) }, settingsButtonLayout())
@@ -6069,6 +6128,61 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         parent.addView(space(12))
     }
 
+    /**
+     * Shows whether the head unit offers a TYPE_LIGHT sensor to apps and what it reports. Many
+     * units hide the sensor or deliver no events, and the ambient day/night mode then never
+     * switches by light; this line makes that visible.
+     */
+    private fun ambientLightStatusControl(parent: LinearLayout) {
+        // No padding of its own: the card's spacing pass sets the gap to the hint that follows.
+        val status = label("", 14, MUTED)
+        // The sensor is read only for the line that is on screen. A page that was rebuilt or left,
+        // or one built off screen for the search index, must not keep a listener registered.
+        status.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {
+                ambientLightStatus = status
+                syncAmbientLightProbe()
+            }
+
+            override fun onViewDetachedFromWindow(view: View) {
+                if (ambientLightStatus !== status) return
+                ambientLightStatus = null
+                syncAmbientLightProbe()
+            }
+        })
+        parent.addView(status)
+    }
+
+    /** Reads the light sensor while its line is visible and the ambient mode is selected. */
+    private fun syncAmbientLightProbe() {
+        handler.removeCallbacks(ambientLightSilent)
+        val status = ambientLightStatus
+        if (status == null || !screenStarted ||
+            AirPlayPersistence.loadCarPlayNightMode(this) != CarPlayNightMode.AMBIENT) {
+            ambientLightProbe?.stop()
+            return
+        }
+        val probe = ambientLightProbe ?: AndroidAmbientLight(this).also { ambientLightProbe = it }
+        // Readings arrive on the main thread, and stop() drops this callback before the line changes.
+        val started = probe.start { lux ->
+            if (lux.isFinite() && lux >= 0f) {
+                handler.removeCallbacks(ambientLightSilent)
+                status.text = getString(R.string.settings_ambient_sensor_reading, lux.roundToInt())
+            }
+        }
+        if (started) {
+            status.text = getString(R.string.settings_ambient_sensor_waiting)
+            // Android reports the current value as soon as a listener is registered, also in steady light.
+            handler.postDelayed(ambientLightSilent, AMBIENT_SENSOR_WAIT_MILLIS)
+        } else {
+            status.text = otherNightModes(R.string.settings_ambient_sensor_unavailable)
+        }
+    }
+
+    /** [text] with the labels of the two modes that work without a light sensor. */
+    private fun otherNightModes(text: Int): String =
+        getString(text, getString(R.string.carplay_night_system), getString(R.string.carplay_night_schedule))
+
     private fun ambientLightThresholdControl(parent: LinearLayout) {
         val title = getString(R.string.ambient_light_threshold_title)
         fun summary(): String = getString(
@@ -6835,6 +6949,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         appendLine("Wheel long-press seek: ${if (AirPlayPersistence.loadWheelLongPressSeek(appContext)) "on" else "off"}; " +
             "long-press keys ${CarPlayMediaButton.longPressSeekKeys.describe()}")
         appendLine("MTK decoder tuning preference: ${if (AirPlayPersistence.loadMtkDecoderTuning(appContext)) "enabled" else "disabled"}")
+        appendLine("Weak head-unit mode: ${if (AirPlayPersistence.loadWeakDeviceMode(appContext)) "enabled" else "disabled"}")
         appendLine("CarPlay size: ${AirPlayPersistence.loadWidthPhysicalMm(appContext).let { mm -> "${com.shilapi.xcertplay.airplay.CarPlaySize.exact(mm)?.label ?: "Custom"}, $mm mm" }}")
         appendLine("Saved resolution preference (may differ from active session): ${AirPlayPersistence.loadDisplayScalePercent(appContext)}%")
         DiagnosticSettingsReport.lines(appContext).forEach { line -> DiagnosticRedactor.redact(line)?.let { appendLine(it) } }
@@ -7880,6 +7995,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         private const val REPORT_VIEW_MAX_CHARS = 200_000
         private const val REPORT_HEAD_MAX_CHARS = 20_000
         private const val APPEARANCE_POLL_MILLIS = 2_000L
+        private const val AMBIENT_SENSOR_WAIT_MILLIS = 5_000L
         private const val APPEARANCE_BUTTON_TAG = "app_appearance_button"
         private const val SETTINGS_SEARCH_BUTTON_TAG = "settings_search_button"
         private const val SETTINGS_HEADER_COMPACT_GAP_DP = 8

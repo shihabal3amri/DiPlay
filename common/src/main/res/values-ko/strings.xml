@@ -208,6 +208,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">변경 사항을 버리고 설정 종료</string>
     <string name="disconnect">연결 해제</string>
+    <string name="session_notification_channel">CarPlay 연결</string>
+    <string name="session_notification_running">CarPlay 연결 실행 중</string>
     <string name="discovering_iphone">iPhone 검색 중</string>
     <string name="display_and_performance">화면 및 성능</string>
     <string name="done">완료</string>
@@ -695,6 +697,7 @@
     <string name="hotspot_control_timeout">차량 핫스팟을 기다리는 동안 시간이 초과되었습니다. 차량 설정에서 핫스팟을 여세요.</string>
     <string name="hotspot_control_failed">차량이 핫스팟을 시작하지 못했습니다. 차량 설정에서 핫스팟을 여세요.</string>
     <string name="byd_adb_features">BYD 기능 · ADB 필요</string>
+    <string name="settings_car_hotspot_adb">ADB를 통한 차량 핫스팟</string>
     <string name="location_reporting_reconnects">이 설정을 변경하면 연결 중인 CarPlay 세션이 다시 연결됩니다.</string>
     <string name="diagnostic_report_saved_in_app">공개 저장 위치를 사용할 수 없어 보고서를 DiPlay 내에 비공개로 저장했습니다. 여기서 공유하거나 확인할 수 있습니다. 자동으로 전송되지 않습니다.</string>
     <string name="diagnostic_report_saved_to_path">보고서를 다음 위치에 저장했습니다:\n%1$s\n\n여기서 공유하거나 확인할 수도 있습니다. 자동으로 전송되지 않습니다.</string>
@@ -803,7 +806,7 @@
     <string name="settings_car_bluetooth_audio">차량 Bluetooth로 CarPlay 오디오 재생 (실험 기능)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay는 iPhone에 CarPlay 오디오를 제공하지 않으므로 음악, 내비게이션 및 통화는 iPhone과 차량 간 Bluetooth 연결을 통해 재생되어야 합니다. iPhone을 차량과 페어링된 상태로 두고 차량의 오디오 소스로 Bluetooth를 선택하세요. 소리가 iPhone에서 재생되면 이 기능을 끄세요. 세션 중에 이 변경을 적용하면 CarPlay가 다시 연결됩니다.</string>
     <string name="settings_car_music_link_drop">CarPlay 중 차량 Bluetooth 음악 연결 끊기 (실험 기능)</string>
-    <string name="settings_car_music_link_drop_description">일부 헤드 유닛에서는 차량 자체의 iPhone Bluetooth 음악 연결이 CarPlay 음악이 시작되자마자 일시 정지시킵니다. 켜면 CarPlay가 실행되는 동안 DiPlay가 이 세션의 iPhone과의 음악 연결만 끊고, CarPlay가 끝나면 다시 연결을 시도합니다. 일부 헤드 유닛에서는 이것이 불가능하며, CarPlay가 끝난 뒤에도 차량 Bluetooth 음악이 꺼진 채로 남을 수 있습니다. 차량 Bluetooth 통화와 페어링은 유지됩니다. CarPlay 오디오가 차량 Bluetooth로 재생될 때는 아무것도 하지 않습니다. 케이블 연결에서는 DiPlay에서 선택한 iPhone을 사용합니다. 다음 연결부터 적용됩니다.</string>
+    <string name="settings_car_music_link_drop_description">일부 헤드 유닛에서는 차량 자체의 iPhone Bluetooth 음악 연결이 CarPlay 음악이 시작되자마자 일시 정지시킵니다. 켜면 CarPlay가 실행되는 동안 DiPlay가 이 세션의 iPhone과의 음악 연결만 끊고, CarPlay가 끝나면 다시 연결을 시도합니다. 일부 헤드 유닛에서는 이것이 불가능하며, CarPlay가 끝난 뒤에도 차량 Bluetooth 음악이 꺼진 채로 남을 수 있습니다. 헤드 유닛이 허용하는 경우 DiPlay는 CarPlay가 실행되는 동안 이 iPhone에 대한 차량 Bluetooth 음악 설정도 끄고, CarPlay가 끝나면 다시 켭니다. 그 전에 헤드 유닛이 꺼지면 다음에 DiPlay를 열 때 다시 켭니다. 차량 Bluetooth 통화와 페어링은 유지됩니다. CarPlay 오디오가 차량 Bluetooth로 재생될 때는 아무것도 하지 않습니다. 케이블 연결에서는 DiPlay에서 선택한 iPhone을 사용합니다. 다음 연결부터 적용됩니다.</string>
     <string name="call_echo_cancellation">통화 에코 제거 (실험 기능)</string>
     <string name="call_echo_cancellation_description">CarPlay 통화 중 상대방에게 전달되는 스피커 에코를 줄입니다. 결과는 헤드 유닛에 따라 다릅니다. 다음 CarPlay 연결부터 적용됩니다.</string>
     <string name="call_voice_filter">더 선명한 통화 음성 (실험 기능)</string>
@@ -834,6 +837,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">네트워크를 스캔하려면 차량 Wi-Fi를 켜세요.</string>
     <string name="settings_wifi_channel_scan_band_change">현재 선택은 %1$s입니다. 채널 %2$d을 사용하면 Wi-Fi Direct가 2.4 GHz로 전환됩니다.</string>
     <string name="settings_wifi_channel_scan_session_running">CarPlay가 연결된 동안에는 스캔할 수 없습니다.</string>
+    <string name="settings_weak_device_mode">저사양 헤드 유닛 모드 (실험 기능)</string>
+    <string name="settings_weak_device_mode_description" formatted="false">느린 헤드 유닛용 스위치 하나: 해상도가 75%보다 높으면 75%로 낮추고, 직접 영상 출력을 사용하며, 음악 버퍼(무선 CarPlay)를 가장 안정적인 값으로 설정합니다(음악 시작과 일시 정지가 늦어집니다). 켜져 있는 동안에는 화면 조정이 적용되지 않습니다. 끄면 켜져 있는 동안 해당 설정에 가한 변경이 모두 되돌려집니다. 다음 CarPlay 연결부터 적용됩니다.</string>
     <string name="settings_fps_counter">FPS 표시기</string>
     <string name="settings_fps_counter_description">CarPlay 오른쪽 위에 초당 표시 프레임 수(50 이상은 녹색, 30 이상은 노란색, 그 미만은 빨간색), iPhone에서 초당 수신한 프레임 수, 디코딩 시간을 표시합니다. 정지 화면에서는 iPhone이 프레임을 보내지 않으므로 표시되는 프레임 수가 적습니다.</string>
     <string name="car_button_in_carplay">CarPlay의 차량 버튼</string>
@@ -1106,11 +1111,13 @@
     <string name="connection_help_existing_wifi_needs_password">iPhone은 비밀번호가 있는 Wi-Fi에서만 무선 CarPlay를 시작합니다. 연결 설정에 공유기의 WPA2 비밀번호를 입력하세요. 공유기에 비밀번호가 없으면 먼저 설정하고 차량과 iPhone을 다시 연결하세요. 그런 다음 다시 시도하세요.</string>
     <string name="hotspot_interface_not_found">DiPlay에 저장된 핫스팟 인터페이스가 이 차량에 없습니다</string>
     <string name="connection_help_hotspot_interface_not_found">연결 설정에서 저장된 핫스팟 편집을 누르고 핫스팟 인터페이스(선택 사항)를 비운 뒤 다시 시도하세요.</string>
+    <string name="settings_hotspot_interface_needed">이 차량의 Android에는 Wi-Fi 서비스가 없으며 DiPlay가 핫스팟 인터페이스를 찾지 못했습니다</string>
+    <string name="settings_hotspot_interface_needed_help">연결 설정에서 저장된 핫스팟 편집을 누르고 핫스팟 인터페이스(선택 사항)에 차량 핫스팟의 네트워크 인터페이스를 입력한 뒤 다시 시도하세요.</string>
     <string name="connection_help_car_hotspot_off">차량 설정에서 차량 핫스팟을 켠 뒤 다시 시도하세요.</string>
     <string name="last_carplay_connection_problem">마지막 CarPlay 연결(%1$s): %2$s</string>
     <string name="last_connection_attempt">마지막 연결 시도(%1$s): %2$s</string>
     <string name="settings_fit_screen_shape">노치와 둥근 모서리 피하기</string>
-    <string name="settings_fit_screen_shape_description">헤드 유닛으로 사용하는 휴대폰이나 태블릿용 기능입니다. CarPlay 버튼과 도크를 카메라 노치와 둥근 모서리에서 떨어뜨립니다. 지도는 계속 화면 전체에 표시됩니다. 세션 메뉴에서 설정한 안전 영역이 우선합니다. 다음 연결부터 적용됩니다.</string>
+    <string name="settings_fit_screen_shape_description">헤드 유닛으로 사용하는 휴대폰이나 태블릿용 기능입니다. CarPlay 버튼과 도크를 카메라 노치와 둥근 모서리에서 떨어뜨립니다. 지도는 계속 화면 전체에 표시됩니다. 세션 메뉴에서 설정한 안전 영역이 우선합니다. 다음 연결부터 적용됩니다. 세션 중에 켜면 CarPlay로 돌아갈 때 바로 다시 연결될 수 있습니다.</string>
     <string name="settings_safe_area_fitted_summary">안전 영역: 노치와 모서리에 맞춤, %1$d x %2$d, (%3$d, %4$d) 위치, 전체 크기 %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">사용할 수 없음</string>
     <string name="settings_wifi_direct_unsupported_help">연결 설정에서 차량 내장 핫스팟 또는 기존 Wi-Fi / 동일 LAN을 선택한 뒤 다시 시도하세요.</string>

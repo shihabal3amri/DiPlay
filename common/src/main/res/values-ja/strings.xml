@@ -206,6 +206,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">変更を破棄して設定を終了</string>
     <string name="disconnect">切断</string>
+    <string name="session_notification_channel">CarPlay接続</string>
+    <string name="session_notification_running">CarPlay接続中</string>
     <string name="discovering_iphone">iPhoneを検索しています</string>
     <string name="display_and_performance">表示とパフォーマンス</string>
     <string name="done">完了</string>
@@ -698,6 +700,7 @@
     <string name="hotspot_control_timeout">ホットスポットの開始待ちがタイムアウトしました。車の設定から開いてください。</string>
     <string name="hotspot_control_failed">ホットスポットを起動できませんでした。車の設定から開いてください。</string>
     <string name="byd_adb_features">BYD機能 · ADBが必要</string>
+    <string name="settings_car_hotspot_adb">ADB経由の車載ホットスポット</string>
     <string name="location_reporting_reconnects">この設定を変更すると接続中のCarPlayが再接続します。</string>
     <string name="diagnostic_report_saved_in_app">公開の保存先を使用できなかったため、レポートをDiPlay内に非公開で保存しました。ここから表示または共有できます。自動送信はされません。</string>
     <string name="diagnostic_report_saved_to_path">レポートを保存しました。\n%1$s\n\nここから表示や共有もできます。自動送信はされません。</string>
@@ -809,7 +812,7 @@
     <string name="settings_car_bluetooth_audio">車のBluetoothでCarPlay音声を再生（実験的機能）</string>
     <string name="settings_car_bluetooth_audio_description">DiPlayがiPhoneにCarPlay音声の出力先を提供しないことで、音楽・ナビ・通話を車とiPhoneのBluetooth接続で再生します。iPhoneを車とペアリングしたまま、車の音声入力をBluetoothにしてください。音がiPhone本体から出る場合はオフにしてください。セッション中にこの変更を適用すると、CarPlayを再接続します。</string>
     <string name="settings_car_music_link_drop">CarPlay中は車のBluetoothミュージックを切断（実験的機能）</string>
-    <string name="settings_car_music_link_drop_description">一部のヘッドユニットでは、車自身のiPhoneとのBluetoothミュージック接続が、CarPlayの音楽を再生直後に一時停止させます。オンにすると、CarPlayの動作中はこのセッションのiPhoneとのミュージック接続だけをDiPlayが切断し、CarPlayの終了時に再接続を試みます。一部のヘッドユニットではそれができず、CarPlayの終了後も車のBluetoothミュージックが切断されたままになることがあります。車のBluetoothでの通話とペアリングはそのままです。CarPlayの音声を車のBluetoothで再生している場合は何もしません。ケーブル接続ではDiPlayで選んだiPhoneを使います。次回の接続から有効になります。</string>
+    <string name="settings_car_music_link_drop_description">一部のヘッドユニットでは、車自身のiPhoneとのBluetoothミュージック接続が、CarPlayの音楽を再生直後に一時停止させます。オンにすると、CarPlayの動作中はこのセッションのiPhoneとのミュージック接続だけをDiPlayが切断し、CarPlayの終了時に再接続を試みます。一部のヘッドユニットではそれができず、CarPlayの終了後も車のBluetoothミュージックが切断されたままになることがあります。ヘッドユニットが対応している場合、DiPlayはCarPlayの動作中、このiPhoneに対する車のBluetoothミュージック設定もオフにし、終了後にオンに戻します。その前にヘッドユニットの電源が切れた場合は、次にDiPlayを開いたときにオンに戻します。車のBluetoothでの通話とペアリングはそのままです。CarPlayの音声を車のBluetoothで再生している場合は何もしません。ケーブル接続ではDiPlayで選んだiPhoneを使います。次回の接続から有効になります。</string>
     <string name="call_echo_cancellation">通話のエコーキャンセル（実験的機能）</string>
     <string name="call_echo_cancellation_description">CarPlay通話時に相手へ届くスピーカーの反響音を軽減します。効果は車載端末によって異なります。次回接続から有効です。</string>
     <string name="call_voice_filter">通話音声を聞き取りやすくする（実験的機能）</string>
@@ -840,6 +843,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">ネットワークをスキャンするには車のWi-Fiをオンにしてください。</string>
     <string name="settings_wifi_channel_scan_band_change">現在の選択は%1$sです。チャンネル%2$dを使うとWi-Fi Directが2.4 GHzに切り替わります。</string>
     <string name="settings_wifi_channel_scan_session_running">CarPlayの接続中はスキャンできません。</string>
+    <string name="settings_weak_device_mode">低スペック車載端末モード（実験的機能）</string>
+    <string name="settings_weak_device_mode_description" formatted="false">低スペックの車載端末向けのスイッチ1つ：解像度が75%より高い場合は75%に下げ、映像の直接出力を使い、音楽のバッファ（ワイヤレス）を最も安定した値にします（音楽の再生と一時停止が遅くなります）。オンの間は画質調整は適用されません。オフにすると、オンの間にこれらの設定に加えた変更がすべて元に戻ります。次回のCarPlay接続から反映されます。</string>
     <string name="settings_fps_counter">FPSカウンター</string>
     <string name="settings_fps_counter_description">CarPlay右上に表示FPS（50以上は緑、30以上は黄、それ未満は赤）、iPhoneからの受信FPS、デコード時間を表示します。静止画面ではiPhoneが送るフレームが少ないため数値も小さくなります。</string>
     <string name="fps_counter_text">%1$d FPS\n受信 %2$d · %3$s</string>
@@ -1055,6 +1060,8 @@
     <string name="connection_help_existing_wifi_needs_password">iPhoneはパスワード付きのWi-FiでしかワイヤレスCarPlayを開始しません。「接続設定」にルーターのWPA2パスワードを入力してください。ルーターにパスワードがない場合は設定し、車載端末とiPhoneを接続し直してください。その後、再試行してください。</string>
     <string name="hotspot_interface_not_found">DiPlayに保存されたホットスポットのインターフェースがこの車にありません</string>
     <string name="connection_help_hotspot_interface_not_found">「接続設定」で「保存済みのホットスポットを編集」をタップし、「ホットスポットのインターフェース（任意）」を空欄にしてから再試行してください。</string>
+    <string name="settings_hotspot_interface_needed">この車のAndroidにはWi-Fiサービスがなく、DiPlayはホットスポットのインターフェースを見つけられませんでした</string>
+    <string name="settings_hotspot_interface_needed_help">「接続設定」で「保存済みのホットスポットを編集」をタップし、「ホットスポットのインターフェース（任意）」に車載ホットスポットのネットワークインターフェースを入力してから再試行してください。</string>
     <string name="connection_help_car_hotspot_off">車の設定で車載ホットスポットをオンにしてから再試行してください。</string>
     <string name="last_connection_attempt">前回の接続試行（%1$s）：%2$s</string>
     <string name="last_carplay_connection_problem">前回のCarPlay接続（%1$s）：%2$s</string>
@@ -1116,7 +1123,7 @@
     <string name="settings_cluster_speedometer_album_color">速度計の背景にアルバムの色を使用</string>
     <string name="settings_cluster_speedometer_album_color_description">アルバムの枠の色に滑らかに切り替わります。選択した不透明度は維持されます。</string>
     <string name="settings_fit_screen_shape">ノッチと角丸を避ける</string>
-    <string name="settings_fit_screen_shape_description">車載端末として使うスマートフォンやタブレット向けです。CarPlayのボタンとDockをカメラのノッチと画面の角丸から離します。地図は画面全体に表示されたままです。接続中のメニューで設定したセーフエリアが優先されます。次回の接続から反映されます。</string>
+    <string name="settings_fit_screen_shape_description">車載端末として使うスマートフォンやタブレット向けです。CarPlayのボタンとDockをカメラのノッチと画面の角丸から離します。地図は画面全体に表示されたままです。接続中のメニューで設定したセーフエリアが優先されます。次回の接続から反映されます。セッション中にオンにすると、CarPlayに戻ったときに再接続する場合があります。</string>
     <string name="settings_safe_area_fitted_summary">セーフエリア：ノッチと角に合わせて調整、%5$d×%6$d内の(%3$d, %4$d)に%1$d×%2$d</string>
     <string name="settings_wifi_direct_unavailable">利用不可</string>
     <string name="settings_wifi_direct_unsupported_help">「接続設定」で「車載ホットスポット」または「既存のWi-Fi／同一LAN」を選んでから再試行してください。</string>
