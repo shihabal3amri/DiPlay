@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_experimental_connection">Connection (experimental)</string>
+    <string name="settings_limit_control_connections">Limit connections to DiPlay (experimental)</string>
+    <string name="settings_limit_control_connections_description">Another device on the same network can open many idle connections to DiPlay and keep the iPhone out. With this on, DiPlay limits how many connections one device can hold and closes a connection that does not pair within 30 seconds. Not yet tested over USB. Turn it off if CarPlay stops connecting. Applies at the next connection.</string>
+</resources>

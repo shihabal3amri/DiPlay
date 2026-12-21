@@ -1035,6 +1035,43 @@ class AdaptiveSettingsUiTest {
         }
     }
 
+    // #1426: the limits have not run on a car over USB yet, so they are off until a driver opts in.
+    @Test fun connectionLimitsAreAnAdvancedOptInForTheNextConnection() {
+        assertFalse(AirPlayPersistence.loadLimitControlConnections(context))
+        val screen = openSettings()
+        val session = mock(CarPlayController::class.java)
+        var stops = 0
+        CarPlayBackgroundSession.store(session, mock(AndroidMediaSink::class.java), 800, 480, Any(),
+            CarPlaySessionDisplay(800, 480, Surface.ROTATION_0, false, false, 800, 480)) { stops++ }
+        CarPlayBackgroundSession.active = true
+        try {
+            val title = screen.getString(R.string.settings_limit_control_connections)
+            assertTrue(title, title.endsWith(" (experimental)"))
+            fun switches(category: SettingsCategory): List<Switch> {
+                ReflectionHelpers.setField(screen, "settingsCategory", category)
+                ReflectionHelpers.callInstanceMethod<Unit>(screen, "render")
+                return descendants(screen.window.decorView).filterIsInstance<Switch>()
+                    .filter { it.contentDescription == title }.toList()
+            }
+            for (category in SettingsCategory.entries.filter { it != SettingsCategory.ADVANCED }) {
+                assertEquals(category.name, 0, switches(category).size)
+            }
+            PendingReconnect.clear()
+            val setting = switches(SettingsCategory.ADVANCED).single()
+            assertFalse(setting.isChecked)
+            assertTrue(texts(screen).any { it.text.toString() == screen.getString(R.string.settings_experimental_connection) })
+            setting.performClick()
+
+            assertTrue(AirPlayPersistence.loadLimitControlConnections(context))
+            assertTrue(PendingReconnect.isPending(session))
+            assertSame(session, CarPlayBackgroundSession.snapshot()?.controller)
+            assertEquals(0, stops)
+        } finally {
+            CarPlayBackgroundSession.clear()
+            PendingReconnect.clear()
+        }
+    }
+
     @Test
     @Config(sdk = [28, 33])
     fun advancedMediaChangesWaitForReconnectConsent() {

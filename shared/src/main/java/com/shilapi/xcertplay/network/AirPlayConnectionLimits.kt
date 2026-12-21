@@ -11,6 +11,8 @@ import java.net.InetAddress
  * A phone that vanished without a reset leaves one behind, and must not lock itself out. Another address in
  * the same IPv6 prefix cannot drop it. A younger connection, or a verified
  * connection of another peer, is never dropped: the new connection is refused instead.
+ *
+ * The listener applies the limits only when [com.shilapi.xcertplay.airplay.AirPlayConfig.limitControlConnections] is set.
  */
 internal class AirPlayConnectionLimits(
     private val maxTotal: Int = MAX_TOTAL,

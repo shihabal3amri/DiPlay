@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_experimental_connection">Подключение (экспериментально)</string>
+    <string name="settings_limit_control_connections">Ограничивать подключения к DiPlay (экспериментально)</string>
+    <string name="settings_limit_control_connections_description">Другое устройство в той же сети может открыть много простаивающих подключений к DiPlay и не дать подключиться iPhone. Когда параметр включён, DiPlay ограничивает число подключений от одного устройства и закрывает подключение, которое не завершило сопряжение за 30 секунд. По USB ещё не проверено. Если CarPlay перестал подключаться, выключите этот параметр. Применяется со следующего подключения.</string>
+</resources>

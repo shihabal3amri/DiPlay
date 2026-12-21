@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_experimental_connection">الاتصال (تجريبي)</string>
+    <string name="settings_limit_control_connections">تقييد الاتصالات بـ DiPlay (تجريبي)</string>
+    <string name="settings_limit_control_connections_description">يستطيع جهاز آخر على الشبكة نفسها فتح اتصالات خاملة كثيرة بـ DiPlay ومنع iPhone من الاتصال. عند تشغيل هذا الخيار، يحدّ DiPlay من عدد الاتصالات التي يحتفظ بها الجهاز الواحد ويغلق أي اتصال لا يُكمل الإقران خلال 30 ثانية. لم يُختبر بعد عبر USB. أوقف هذا الخيار إذا توقف CarPlay عن الاتصال. يُطبَّق عند الاتصال التالي.</string>
+</resources>

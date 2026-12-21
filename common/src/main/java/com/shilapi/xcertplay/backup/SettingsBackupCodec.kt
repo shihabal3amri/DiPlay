@@ -44,6 +44,7 @@ object SettingsBackupCodec {
         "adapt_pip_resolution", "auto_start_on_boot", "bt_suspend_during_carplay", "hide_byd_call_popup",
         "launcher_bubble", "launcher_bubble_size",
         "bt_suspend_delay_seconds", "location_reporting_enabled", "external_controller", "usb_charging_current",
+        "limit_control_connections",
     )
 
     /** Families of layout settings with many keys and nothing sensitive in them. */
@@ -69,7 +70,7 @@ object SettingsBackupCodec {
         "main_display_disable_safe_area", "declare_automatic_appearance", "fit_screen_shape",
         "adapt_pip_resolution", "auto_start_on_boot", "bt_suspend_during_carplay",
         "hide_byd_call_popup", "launcher_bubble",
-        "location_reporting_enabled", "external_controller",
+        "location_reporting_enabled", "external_controller", "limit_control_connections",
     )
     private val AIRPLAY_INT_KEYS = setOf(
         "ui_scale_percent", "display_scale_tenths", "display_scale_percent",

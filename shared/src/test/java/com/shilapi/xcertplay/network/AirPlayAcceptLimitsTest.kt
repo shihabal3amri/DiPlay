@@ -27,7 +27,8 @@ class AirPlayAcceptLimitsTest {
 
     @Before fun attach() {
         service = Robolectric.buildService(CarPlayVpnService::class.java).create().get()
-        val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0)
+        val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0,
+            limitControlConnections = true)
         assertEquals(CarPlayVpnService.AttachResult.Started, service.attachWireless(loopback, config,
             AirPlayIdentity(ByteArray(32), ByteArray(32), "test"), PairingStore(), null,
             object : AirPlaySessionListener {

@@ -5,6 +5,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
@@ -29,8 +30,9 @@ class AirPlayAcceptRobustnessTest {
         service.detach()
     }
 
-    private fun attach(listener: AirPlaySessionListener) {
-        val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0)
+    private fun attach(listener: AirPlaySessionListener, limited: Boolean = false) {
+        val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0,
+            limitControlConnections = limited)
         service.attachWireless(loopback, config, AirPlayIdentity(ByteArray(32), ByteArray(32), "test"),
             PairingStore(), null, listener, object : AirPlayMediaHandler {}, listenerIdentity = AirPlayListenerIdentity(1))
     }
@@ -47,12 +49,16 @@ class AirPlayAcceptRobustnessTest {
 
     @Test fun aThrowingListenerCallbackDoesNotEndTheAcceptLoop() {
         val calls = AtomicInteger()
+        val report = CopyOnWriteArrayList<String>()
         attach(object : AirPlaySessionListener {
             override fun onTcpAccepted(event: AirPlayTcpAccepted) {
                 if (calls.incrementAndGet() == 1) throw IllegalStateException("listener failed")
             }
+            override fun onDebugLog(message: String) { report.add(message) }
         })
         assertTrue("connection whose callback threw stayed open", closedByServer(connect()))
+        // Nothing else records it: the process no longer ends, so there is no crash record.
+        assertTrue(report.toString(), "airplay connection dropped error=IllegalStateException" in report)
         val second = connect()
         val deadline = System.nanoTime() + 3_000_000_000L
         while (calls.get() < 2 && System.nanoTime() < deadline) Thread.sleep(20)
@@ -61,7 +67,7 @@ class AirPlayAcceptRobustnessTest {
     }
 
     @Test fun aShutDownWatchdogClosesTheConnectionAndKeepsTheLoopAlive() {
-        attach(object : AirPlaySessionListener {})
+        attach(object : AirPlaySessionListener {}, limited = true)
         ReflectionHelpers.getField<ScheduledThreadPoolExecutor>(service, "prePairWatchdog").shutdownNow()
         repeat(2) { assertTrue("connection ${it + 1} stayed open", closedByServer(connect())) }
         val deadline = System.nanoTime() + 3_000_000_000L

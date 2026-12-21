@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_experimental_connection">Conexión (experimental)</string>
+    <string name="settings_limit_control_connections">Limitar las conexiones a DiPlay (experimental)</string>
+    <string name="settings_limit_control_connections_description">Otro dispositivo de la misma red puede abrir muchas conexiones inactivas con DiPlay e impedir que el iPhone se conecte. Con esta opción activada, DiPlay limita cuántas conexiones puede mantener un dispositivo y cierra la que no se empareja en 30 segundos. Aún no se ha probado por USB. Si CarPlay deja de conectarse, desactiva esta opción. Se aplica en la próxima conexión.</string>
+</resources>

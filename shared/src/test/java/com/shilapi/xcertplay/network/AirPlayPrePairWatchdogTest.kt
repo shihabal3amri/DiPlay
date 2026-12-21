@@ -21,7 +21,8 @@ class AirPlayPrePairWatchdogTest {
     @Test fun watchdogTaskIsCancelledWhenTheSessionEndsEarly() {
         val service = Robolectric.buildService(CarPlayVpnService::class.java).create().get()
         val loopback = InetAddress.getByName("127.0.0.1")
-        val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0)
+        val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0,
+            limitControlConnections = true)
         try {
             service.attachWireless(loopback, config, AirPlayIdentity(ByteArray(32), ByteArray(32), "test"),
                 PairingStore(), null, object : AirPlaySessionListener {}, object : AirPlayMediaHandler {},
@@ -38,7 +39,8 @@ class AirPlayPrePairWatchdogTest {
     @Test fun anIdleConnectionGetsThirtySecondsToPairVerify() {
         val service = Robolectric.buildService(CarPlayVpnService::class.java).create().get()
         val loopback = InetAddress.getByName("127.0.0.1")
-        val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0)
+        val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0,
+            limitControlConnections = true)
         try {
             service.attachWireless(loopback, config, AirPlayIdentity(ByteArray(32), ByteArray(32), "test"),
                 PairingStore(), null, object : AirPlaySessionListener {}, object : AirPlayMediaHandler {},

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_experimental_connection">连接（实验性）</string>
+    <string name="settings_limit_control_connections">限制到 DiPlay 的连接数（实验性）</string>
+    <string name="settings_limit_control_connections_description">同一网络中的其他设备可以向 DiPlay 打开大量空闲连接，让 iPhone 连不上。开启后，DiPlay 会限制每台设备可保持的连接数，并关闭 30 秒内未完成配对的连接。尚未通过 USB 测试。如果 CarPlay 无法连接，请关闭此项。下次连接时生效。</string>
+</resources>
