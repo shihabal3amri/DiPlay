@@ -903,6 +903,7 @@
     <string name="update_install">Instalar %1$s</string>
     <string name="update_failed">A atualização falhou</string>
     <string name="update_available_home">Atualização disponível</string>
+    <string name="update_available_dialog_message">O DiPlay %1$s está disponível. Baixe agora ou instale depois em Configurações → Sobre.</string>
     <string name="update_saved_to">Salvo em %1$s</string>
     <string name="backup_title">Fazer backup das configurações</string>
     <string name="backup_open">Fazer backup ou restaurar em um telefone</string>

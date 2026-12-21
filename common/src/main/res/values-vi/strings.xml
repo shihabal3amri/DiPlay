@@ -911,6 +911,7 @@
     <string name="update_install">Cài đặt %1$s</string>
     <string name="update_failed">Cập nhật thất bại</string>
     <string name="update_available_home">Có bản cập nhật</string>
+    <string name="update_available_dialog_message">Đã có DiPlay %1$s. Hãy tải xuống ngay hoặc cài đặt sau trong Cài đặt → Giới thiệu.</string>
     <string name="update_saved_to">Đã lưu vào %1$s</string>
     <string name="backup_title">Sao lưu cài đặt</string>
     <string name="backup_open">Sao lưu hoặc khôi phục trên điện thoại</string>

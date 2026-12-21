@@ -919,6 +919,7 @@
     <string name="update_install">%1$s 설치</string>
     <string name="update_failed">업데이트 실패</string>
     <string name="update_available_home">업데이트 사용 가능</string>
+    <string name="update_available_dialog_message">DiPlay %1$s 버전을 사용할 수 있습니다. 지금 다운로드하거나 나중에 설정 → 정보에서 설치하세요.</string>
     <string name="update_saved_to">%1$s에 저장됨</string>
     <string name="backup_title">설정 백업</string>
     <string name="backup_open">휴대전화에서 백업 또는 복원</string>

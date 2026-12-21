@@ -888,6 +888,7 @@
     <string name="update_install">%1$s Yükle</string>
     <string name="update_failed">Güncelleme başarısız oldu</string>
     <string name="update_available_home">Güncelleme mevcut</string>
+    <string name="update_available_dialog_message">DiPlay %1$s kullanıma sunuldu. Şimdi indirin veya daha sonra Ayarlar → Hakkında bölümünden yükleyin.</string>
     <string name="update_saved_to">%1$s konumuna kaydedildi</string>
     <string name="backup_title">Ayarları yedekle</string>
     <string name="backup_open">Bir telefonda yedekle veya geri yükle</string>

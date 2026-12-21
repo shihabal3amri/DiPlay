@@ -920,6 +920,7 @@
     <string name="update_install">Installer %1$s</string>
     <string name="update_failed">Échec de la mise à jour</string>
     <string name="update_available_home">Mise à jour disponible</string>
+    <string name="update_available_dialog_message">DiPlay %1$s est disponible. Téléchargez-le maintenant ou installez-le plus tard depuis Paramètres → À propos.</string>
     <string name="update_saved_to">Enregistré dans %1$s</string>
     <string name="backup_title">Sauvegarder les paramètres</string>
     <string name="backup_open">Sauvegarder ou restaurer sur un téléphone</string>
