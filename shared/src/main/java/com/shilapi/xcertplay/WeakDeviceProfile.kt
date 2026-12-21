@@ -5,13 +5,20 @@ import com.shilapi.xcertplay.media.MediaAudioBuffer
 /**
  * "Weak head-unit mode": one switch that trades picture size and music latency for
  * headroom on slow head units (weak SoC, small RAM, lossy 2.4 GHz Wi-Fi). Turning it
- * on applies [targets] (the display scale is a ceiling: it is lowered to 75% only if it is higher); turning it off restores the [Snapshot] saved beforehand, or
- * [defaults] when nothing was saved. The values themselves are stored by
- * AirPlayPersistence; this object only defines what the mode means, so it stays
- * unit-testable without Android. Only settings that help a weak unit are in the
- * bundle: Resolution, direct video output and the wireless music buffer. CarPlay
- * size is already Medium by default, car Bluetooth pause is not a performance
- * setting, and Spreadtrum decoder tuning stays out of this mode.
+ * on applies [targets]; the display scale is a ceiling, lowered to 75% only if it is
+ * higher. Turning it off restores the [Snapshot] saved beforehand, or [defaults] when
+ * nothing was saved. The values themselves are stored by AirPlayPersistence; this
+ * object only defines what the mode means, so it stays unit-testable without Android.
+ *
+ * The mode is a shortcut for three existing settings and nothing else: Resolution,
+ * Direct video output and the wireless music buffer. A session reads those three as
+ * before and never the mode's own flag, so nothing changes while the switch stays off.
+ *
+ * Measured on one head unit only (a Ts7, two 3-minute runs with music, #1381): the
+ * music buffer was the one setting with a gain (rebuffers and underruns 1 to 0); the
+ * frame rate and the decode time stayed about the same. CarPlay size is already Medium
+ * by default, car Bluetooth pause is not a performance setting, and decoder tuning
+ * depends on the decoder, so those stay out of the mode.
  */
 object WeakDeviceProfile {
     /** Display scale ceiling while the mode is on: lowered to 75% only if it is higher; the settings screen accepts 30..160%. */
