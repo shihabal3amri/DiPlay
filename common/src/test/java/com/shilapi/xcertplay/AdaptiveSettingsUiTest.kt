@@ -26,6 +26,7 @@ import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import com.shilapi.xcertplay.orchestration.CarPlayController
 import com.shilapi.xcertplay.media.AndroidMediaSink
+import com.shilapi.xcertplay.media.MediaAudioBuffer
 import java.time.Duration
 import java.nio.file.Files
 import java.nio.file.Paths
@@ -1072,6 +1073,67 @@ class AdaptiveSettingsUiTest {
             AirPlayPersistence.saveDirectVideoOutput(context, original[1])
             AirPlayPersistence.saveMainBufferedAudio(context, original[2])
             AirPlayPersistence.saveSpeechWithout8And16Khz(context, original[3])
+            CarPlayBackgroundSession.clear()
+            PendingReconnect.clear()
+        }
+    }
+
+    @Test
+    fun weakHeadUnitModeSwitchAppliesAndRestoresItsThreeSettings() {
+        val resolution = AirPlayPersistence.loadDisplayScalePercent(context)
+        val directVideoOutput = AirPlayPersistence.loadDirectVideoOutput(context)
+        val musicBuffer = AirPlayPersistence.loadMediaBufferMillis(context, wireless = true)
+        AirPlayPersistence.saveDisplayScalePercent(context, 110)
+        AirPlayPersistence.saveDirectVideoOutput(context, false)
+        AirPlayPersistence.saveMediaBufferMillis(context, wireless = true, 500)
+        val screen = openSettings()
+        val session = mock(CarPlayController::class.java)
+        var stops = 0
+        CarPlayBackgroundSession.store(session, mock(AndroidMediaSink::class.java), 800, 480, Any(),
+            CarPlaySessionDisplay(800, 480, Surface.ROTATION_0, false, false, 800, 480)) { stops++ }
+        CarPlayBackgroundSession.active = true
+        try {
+            ReflectionHelpers.setField(screen, "settingsCategory", SettingsCategory.ADVANCED)
+            ReflectionHelpers.callInstanceMethod<Unit>(screen, "render")
+            fun switch(title: Int) = descendants(screen.window.decorView).filterIsInstance<Switch>()
+                .single { it.contentDescription == screen.getString(title) }
+            fun assertWaitsForReconnectConsent() {
+                assertTrue(PendingReconnect.isPending(session))
+                assertEquals(View.VISIBLE, ReflectionHelpers.getField<View>(screen, "reconnectBar").visibility)
+                assertSame(session, CarPlayBackgroundSession.snapshot()?.controller)
+                assertEquals(0, stops)
+            }
+            PendingReconnect.clear()
+            assertFalse(switch(R.string.settings_weak_device_mode).isChecked)
+            assertFalse(switch(R.string.settings_direct_video_output).isChecked)
+
+            switch(R.string.settings_weak_device_mode).performClick()
+
+            assertTrue(AirPlayPersistence.loadWeakDeviceMode(context))
+            assertEquals(75, AirPlayPersistence.loadDisplayScalePercent(context))
+            assertTrue(AirPlayPersistence.loadDirectVideoOutput(context))
+            assertEquals(MediaAudioBuffer.MOST_STABLE_MILLIS, AirPlayPersistence.loadMediaBufferMillis(context, wireless = true))
+            // The card is drawn again, so the Direct video output row above shows what the mode saved.
+            assertTrue(switch(R.string.settings_weak_device_mode).isChecked)
+            assertTrue(switch(R.string.settings_direct_video_output).isChecked)
+            assertWaitsForReconnectConsent()
+
+            PendingReconnect.clear()
+            switch(R.string.settings_weak_device_mode).performClick()
+
+            assertFalse(AirPlayPersistence.loadWeakDeviceMode(context))
+            assertEquals(110, AirPlayPersistence.loadDisplayScalePercent(context))
+            assertFalse(AirPlayPersistence.loadDirectVideoOutput(context))
+            assertEquals(500, AirPlayPersistence.loadMediaBufferMillis(context, wireless = true))
+            assertFalse(switch(R.string.settings_weak_device_mode).isChecked)
+            assertFalse(switch(R.string.settings_direct_video_output).isChecked)
+            assertWaitsForReconnectConsent()
+        } finally {
+            AirPlayPersistence.saveWeakDeviceMode(context, false)
+            AirPlayPersistence.clearWeakDevicePrevious(context)
+            AirPlayPersistence.saveDisplayScalePercent(context, resolution)
+            AirPlayPersistence.saveDirectVideoOutput(context, directVideoOutput)
+            AirPlayPersistence.saveMediaBufferMillis(context, wireless = true, musicBuffer)
             CarPlayBackgroundSession.clear()
             PendingReconnect.clear()
         }
