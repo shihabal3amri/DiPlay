@@ -116,13 +116,16 @@ class SplitResizeBridgeTest {
         org.robolectric.util.ReflectionHelpers.callInstanceMethod<Unit>(activity, "showSplitResizeBridge")
         assertEquals(View.GONE, bridge.visibility)
         org.mockito.Mockito.verifyNoInteractions(controller)
-        val event = android.view.MotionEvent.obtain(0, 0, android.view.MotionEvent.ACTION_DOWN, 100f, 100f, 0)
-        try {
-            org.robolectric.util.ReflectionHelpers.callInstanceMethod<Boolean>(activity, "onHostTouch",
-                org.robolectric.util.ReflectionHelpers.ClassParameter.from(View::class.java, view),
-                org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.view.MotionEvent::class.java, event))
-        } finally { event.recycle() }
-        assertEquals(1, org.mockito.Mockito.mockingDetails(controller).invocations.count { it.method.name == "sendTouch" })
+        // Main holds a press back briefly for the settings swipe; the release sends it on, then itself.
+        for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+            val event = android.view.MotionEvent.obtain(0, 0, action, 100f, 100f, 0)
+            try {
+                org.robolectric.util.ReflectionHelpers.callInstanceMethod<Boolean>(activity, "onHostTouch",
+                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(View::class.java, view),
+                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.view.MotionEvent::class.java, event))
+            } finally { event.recycle() }
+        }
+        assertEquals(2, org.mockito.Mockito.mockingDetails(controller).invocations.count { it.method.name == "sendTouch" })
     }
 
     @Test fun historyKeepsThreeDistinctSizesAndOrientationSeparate() {
