@@ -48,6 +48,9 @@ class BydClusterAdasThemeTest {
 
         /** The cluster stops answering questions once it was asked to select something. */
         var silentAfterSelect = false
+
+        /** The cluster takes the car's own resource back but never takes a file. */
+        var takesDefaultOnly = false
         private var asked = false
 
         override fun active() = if (silentAfterSelect && asked) null else active
@@ -56,6 +59,7 @@ class BydClusterAdasThemeTest {
             calls += "select ${name ?: "default"}"
             asked = true
             if (name == null && refusesDefault) return false
+            if (name != null && takesDefaultOnly) return false
             if (replyLost) {
                 apply(name)
                 return false
@@ -359,21 +363,33 @@ class BydClusterAdasThemeTest {
         assertFalse(translate.exists())
     }
 
-    @Test fun aSelectionTheClusterDoesNotConfirmIsUndone() {
-        val channel = car().apply { confirm = false }
-        val result = tool(channel).install(30)
-        assertEquals(Status.FAILED, result.status)
-        assertEquals("select", result["code"])
-        assertEquals(emptyList<String>(), translate.list()!!.toList())
-        assertTrue("select default" in channel.calls && channel.calls.none { it.startsWith("refresh") })
+    @Test fun aSelectionTheReadBackNeverShowedIsUndoneButItsFileStays() {
+        // The read-back says "the car's own" from start to end, with and without a reply to the selection: it may be
+        // standing still, as it once did on a Han for about a minute, so it proves nothing about the selection.
+        for (acknowledged in listOf(true, false)) {
+            translate.deleteRecursively()
+            val channel = car().apply { followsSelection = false; confirm = acknowledged }
+            val result = tool(channel).install(30)
+            assertEquals(Status.FAILED, result.status)
+            assertEquals("acknowledged=$acknowledged", "rollback", result["code"])
+            val name = installedName(channel)
+            assertEquals(listOf(name), translate.list()!!.toList())
+            assertEquals(listOf("select $name", "select default"), channel.calls)
+            // It lands after all: the cluster has a file to load and the next probe says so.
+            channel.active = BydClusterThemeChannel.Active(2, "$TRANSLATE/$name")
+            assertEquals("CURRENT", tool(channel).probe()["state"])
+        }
     }
 
-    @Test fun aSelectionThatDoesNotBecomeActiveIsUndone() {
-        val channel = car().apply { followsSelection = false }
+    @Test fun aReadBackThatMovedFromAnOlderFileToTheCarsOwnIsTrusted() {
+        translate.mkdirs()
+        val older = BydClusterAdasTheme.packName("0123456789abcdef")
+        File(translate, older).writeBytes(ByteArray(10))
+        val channel = car("$TRANSLATE/$older").apply { takesDefaultOnly = true }
         val result = tool(channel).install(30)
-        assertEquals(Status.FAILED, result.status)
-        assertEquals(emptyList<String>(), translate.list()!!.toList())
-        assertTrue(channel.calls.none { it.startsWith("refresh") })
+        assertEquals("select", result["code"])
+        assertEquals(DEFAULT, channel.active!!.path)
+        assertEquals(listOf(older), translate.list()!!.toList())
     }
 
     @Test fun aSelectionWhoseReplyWasLostIsUndoneAndTheFileGoesOnceTheCarsOwnIsBack() {
@@ -422,6 +438,8 @@ class BydClusterAdasThemeTest {
                 val selected = channel.active?.path?.substringAfterLast('/')?.takeIf { BydClusterAdasTheme.OWN_PACK.matches(it) }
                 val label = "confirm=$confirm follows=$follows lost=$lost refuses=$refuses silent=$silent"
                 if (selected != null) assertTrue(label, File(translate, selected).isFile)
+                // A selection the read-back never showed may land later, and must find its file then.
+                if (!lost && !(confirm && follows)) assertTrue(label, File(translate, installedName(channel)).isFile)
             }
         }
     }

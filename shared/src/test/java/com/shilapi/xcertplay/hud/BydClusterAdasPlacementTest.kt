@@ -188,6 +188,31 @@ class BydClusterAdasPlacementTest {
         assertTrue(BydOutputSettings.adasPackInstalled(context))
     }
 
+    @Test fun noProbeOfTheSameRunClearsTheRecordOfAKeptFile() {
+        // The card asks again every 30 s while it is open, and the read-back may still be standing still then.
+        for (answer in listOf(line(Status.FAILED, "code" to "rollback"), null)) {
+            BydClusterAdasPlacement.resetForTest()
+            wire()
+            BydOutputSettings.setAdasPackInstalled(context, false)
+            commands.clear()
+            helper = { command -> if (" install " in command) answer else probeReply("NONE") }
+            BydClusterAdasPlacement.install(context) {}
+            now += 31_000L
+            BydClusterAdasPlacement.refreshIfStale(context)
+            BydClusterAdasPlacement.refresh(context)
+            assertEquals(3, helperCommands("probe").size)
+            assertTrue("answer=$answer", BydOutputSettings.adasPackInstalled(context))
+        }
+
+        // An install or a removal that did finish settles it.
+        helper = { command -> if (" remove " in command) line(Status.REMOVED, "reloaded" to "false") else probeReply("NONE") }
+        BydClusterAdasPlacement.remove(context) {}
+        assertFalse(BydOutputSettings.adasPackInstalled(context))
+        BydOutputSettings.setAdasPackInstalled(context, true)
+        BydClusterAdasPlacement.refresh(context)
+        assertFalse(BydOutputSettings.adasPackInstalled(context))
+    }
+
     @Test fun theRecordOfAKeptFileIsClearedWhenTheNextStartFindsNothingInTheCluster() {
         helper = { command -> if (" install " in command) line(Status.FAILED, "code" to "rollback") else null }
         BydClusterAdasPlacement.install(context) {}

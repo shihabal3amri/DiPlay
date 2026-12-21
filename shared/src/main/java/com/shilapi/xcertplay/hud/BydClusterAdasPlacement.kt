@@ -77,6 +77,9 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
     private var nextProbeAtMillis = 0L
     private var nextCheckAtMillis = 0L
     private var installedChecked = false
+
+    /** An install ended without knowing what the cluster will select, so only the next start may clear its record. */
+    private var installUnsettled = false
     private var probedAtMillis = 0L
     @Volatile private var context: Context? = null
 
@@ -156,7 +159,7 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
         // Remember what the cluster showed, so a file DiPlay installed is found again at the next start.
         when (status.state) {
             State.CURRENT, State.STALE -> BydOutputSettings.setAdasPackInstalled(app, true)
-            State.NOT_INSTALLED -> BydOutputSettings.setAdasPackInstalled(app, false)
+            State.NOT_INSTALLED -> if (!installUnsettled) BydOutputSettings.setAdasPackInstalled(app, false)
             else -> Unit
         }
     }
@@ -188,17 +191,16 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
                 Outcome.UNSUPPORTED -> publish(Status(State.UNSUPPORTED, result?.get("code")))
                 else -> {
                     // A file that rollback kept, or a selection whose answer never came, may be in use by the cluster
-                    // even when this probe's read-back still shows the car's own: a selection can be acknowledged
-                    // and land on the cluster much later, after this probe already ran, so one read here proves
-                    // nothing either way. Set the flag after the probe, not before, so a read-back that still shows
-                    // the car's own cannot clear it: only a later, separate check (at the next start, once enough
-                    // time has passed for the cluster to settle) is trusted to give the file up.
-                    probe(app)
+                    // even when a probe shows the car's own: a selection can be acknowledged and land much later. So
+                    // the file is remembered, and no probe of this run clears that, neither the one below nor the
+                    // ones the card asks for: only the check at the next start does.
                     if (action == BydClusterAdasThemeMain.INSTALL && outcome == Outcome.FAILED &&
                         (result == null || result["code"] == "rollback")
                     ) {
+                        installUnsettled = true
                         BydOutputSettings.setAdasPackInstalled(app, true)
                     }
+                    probe(app)
                 }
             }
             return outcome
@@ -210,6 +212,7 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
 
     private fun remember(app: Context, installed: Boolean) {
         installedChecked = true
+        installUnsettled = false
         BydOutputSettings.setAdasPackInstalled(app, installed)
         BydOutputSettings.setAdasPackRetired(app, false)
     }
@@ -297,6 +300,7 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
         nextProbeAtMillis = 0L
         nextCheckAtMillis = 0L
         installedChecked = false
+        installUnsettled = false
         probedAtMillis = 0L
         onChange = null
         submit = ::submitToWorker

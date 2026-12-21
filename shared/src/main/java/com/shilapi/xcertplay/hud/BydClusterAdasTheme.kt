@@ -114,9 +114,9 @@ internal class BydClusterAdasTheme(
             File(translateDir, built.name + PART).delete()
             return Result(Status.FAILED, mapOf("code" to "write"))
         }
-        if (!channel.select(built.name) || ownName(channel.active()?.path.orEmpty()) != built.name) {
-            return rollBack(built)
-        }
+        val confirmed = channel.select(built.name)
+        val shown = ownName(channel.active()?.path.orEmpty()) == built.name
+        if (!confirmed || !shown) return rollBack(built, followed = shown || activeOwn != null)
         ownPacks().filter { it.name != built.name }.forEach { it.delete() }
         pause(RELOAD_DELAY_MILLIS)
         channel.refresh(refreshCode)
@@ -127,10 +127,15 @@ internal class BydClusterAdasTheme(
      * Back to the car's own resource after a selection that was not confirmed. The reply to a selection can be lost
      * after the cluster applied it, so the file is deleted only once the cluster shows the car's own resource again;
      * otherwise it stays, because a selected file that is gone is worse than one that is not needed.
+     *
+     * A Han has also acknowledged selections while its read-back stood still for about a minute. [followed] says that
+     * the read-back showed a file of DiPlay's in this run, so the car's own is news. Without it the car's own is what
+     * the read-back said all along, the selection may still land, and the file stays as well.
      */
-    private fun rollBack(built: Built): Result {
+    private fun rollBack(built: Built, followed: Boolean): Result {
         channel.select(null)
-        if (channel.active()?.path?.let(::isDefault) != true) return Result(Status.FAILED, mapOf("code" to "rollback"))
+        val back = channel.active()?.path?.let(::isDefault) == true
+        if (!back || !followed) return Result(Status.FAILED, mapOf("code" to "rollback"))
         File(translateDir, built.name).delete()
         return Result(Status.FAILED, mapOf("code" to "select"))
     }
