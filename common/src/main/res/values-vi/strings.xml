@@ -119,6 +119,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Bộ thu CarPlay độc lập cho hệ thống giải trí Android. Kết nối có dây và không dây chạy trên hệ thống giải trí, với xác thực cục bộ. iPhone thông thường có thể kết nối mà không cần jailbreak, máy Mac, dongle hay đăng nhập.\n\nBản xem trước này dùng danh tính phụ kiện thử nghiệm. Khả năng tương thích với mọi iPhone và hệ thống giải trí vẫn đang được thử nghiệm. Đây không phải sản phẩm được Apple chứng nhận.</string>
     <string name="android_9_compatibility">Tương thích Android 9</string>
     <string name="app_permissions">Quyền ứng dụng</string>
+    <string name="settings_permissions">Quyền</string>
+    <string name="settings_permissions_summary">Mọi quyền DiPlay cần, ở một nơi. Công tắc tính năng vẫn nằm trong tính năng của nó.</string>
+    <string name="settings_permission_overlay_missing">Hiển thị trên các ứng dụng khác: chưa cho phép.</string>
+    <string name="settings_permission_overlay_open">Cho phép hiển thị trên các ứng dụng khác</string>
+    <string name="settings_permission_accessibility_missing">Dịch vụ hỗ trợ tiếp cận đang tắt. Không thể tự động xác nhận lời nhắc USB.</string>
+    <string name="settings_permission_grant_adb_hint">Cấp quyền hỗ trợ tiếp cận, Quyền truy cập dữ liệu sử dụng và hiển thị trên các ứng dụng khác qua ADB cục bộ. Cài đặt hệ thống và quyền ứng dụng dùng các nút ở trên.</string>
+    <string name="settings_permission_grant_adb">Cấp quyền qua ADB</string>
+    <string name="settings_permission_open">Mở Quyền</string>
     <string name="app_settings">Cài đặt ứng dụng</string>
     <string name="apply_and_reconnect">Áp dụng và kết nối lại</string>
     <string name="audio">Âm thanh</string>

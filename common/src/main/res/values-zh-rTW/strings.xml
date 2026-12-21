@@ -110,6 +110,14 @@
     <string name="android_9_compatibility">Android 9 相容性</string>
     <string name="app_name">DiPlay</string>
     <string name="app_permissions">App 權限</string>
+    <string name="settings_permissions">權限</string>
+    <string name="settings_permissions_summary">DiPlay 需要的所有權限集中在一處。功能開關仍留在各自的功能中。</string>
+    <string name="settings_permission_overlay_missing">顯示在其他應用程式上層：未允許。</string>
+    <string name="settings_permission_overlay_open">允許顯示在其他應用程式上層</string>
+    <string name="settings_permission_accessibility_missing">無障礙服務已關閉，無法自動確認 USB 提示。</string>
+    <string name="settings_permission_grant_adb_hint">透過本機 ADB 授予無障礙、使用情況存取和顯示在其他應用程式上層權限。系統設定與 App 權限請使用上方按鈕。</string>
+    <string name="settings_permission_grant_adb">透過 ADB 授權</string>
+    <string name="settings_permission_open">開啟權限</string>
     <string name="app_settings">App 設定</string>
     <string name="apply_and_reconnect">套用並重新連線</string>
     <string name="audio">音訊</string>

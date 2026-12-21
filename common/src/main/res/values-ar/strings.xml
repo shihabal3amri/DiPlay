@@ -116,6 +116,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">مستقبل CarPlay مستقل لوحدات قيادة Android. تعمل الاتصالات السلكية واللاسلكية على وحدة القيادة مع مصادقة محلية. يمكن لأي iPhone عادي الاتصال دون جيلبريك أو Mac أو جهاز إضافي أو تسجيل دخول.\n\nتستخدم هذه المعاينة هوية ملحق تجريبية. لا تزال التوافقية مع كل iPhone وكل وحدة قيادة قيد الاختبار. هذا المنتج غير معتمد من Apple.</string>
     <string name="android_9_compatibility">توافق Android 9</string>
     <string name="app_permissions">أذونات التطبيق</string>
+    <string name="settings_permissions">الأذونات</string>
+    <string name="settings_permissions_summary">كل الأذونات التي يحتاجها DiPlay في مكان واحد. تبقى مفاتيح الميزات مع ميزاتها.</string>
+    <string name="settings_permission_overlay_missing">الظهور فوق التطبيقات الأخرى: غير مسموح.</string>
+    <string name="settings_permission_overlay_open">السماح بالظهور فوق التطبيقات الأخرى</string>
+    <string name="settings_permission_accessibility_missing">خدمة تسهيل الاستخدام متوقفة. لا يمكن تأكيد طلب USB تلقائيًا.</string>
+    <string name="settings_permission_grant_adb_hint">يمنح خدمة تسهيل الاستخدام والوصول إلى الاستخدام والظهور فوق التطبيقات عبر ADB المحلي. إعدادات النظام وأذونات التطبيق تستخدم الأزرار أعلاه.</string>
+    <string name="settings_permission_grant_adb">منح أذونات ADB</string>
+    <string name="settings_permission_open">فتح الأذونات</string>
     <string name="app_settings">إعدادات التطبيق</string>
     <string name="apply_and_reconnect">تطبيق وإعادة الاتصال</string>
     <string name="audio">الصوت</string>

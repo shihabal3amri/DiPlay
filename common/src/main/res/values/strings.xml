@@ -118,6 +118,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">An independent CarPlay receiver for Android head units. Wired and wireless connections run on the head unit, with local authentication. A standard iPhone can connect without a jailbreak, Mac, dongle or sign-in.\n\nThis preview uses an experimental accessory identity. Compatibility with every iPhone and head unit is still being tested. It is not an Apple-certified product.</string>
     <string name="android_9_compatibility">Android 9 compatibility</string>
     <string name="app_permissions">App permissions</string>
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_permissions_summary">Every permission DiPlay needs, in one place. Feature switches stay with their features.</string>
+    <string name="settings_permission_overlay_missing">Draw over other apps: not allowed.</string>
+    <string name="settings_permission_overlay_open">Allow drawing over other apps</string>
+    <string name="settings_permission_accessibility_missing">Accessibility service is off. USB prompts cannot be confirmed automatically.</string>
+    <string name="settings_permission_grant_adb_hint">Grants accessibility, usage access and draw-over-apps over local ADB. System settings and app permissions use the buttons above.</string>
+    <string name="settings_permission_grant_adb">Grant ADB permissions</string>
+    <string name="settings_permission_open">Open Permissions</string>
     <string name="app_settings">App settings</string>
     <string name="apply_and_reconnect">Apply and reconnect</string>
     <string name="audio">Audio</string>

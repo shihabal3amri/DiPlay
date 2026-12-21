@@ -119,6 +119,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Un récepteur CarPlay indépendant pour les autoradios Android. Les connexions filaires et sans fil fonctionnent sur l’autoradio, avec une authentification locale. Un iPhone standard peut se connecter sans jailbreak, Mac, boîtier ni connexion à un compte.\n\nCette préversion utilise une identité d’accessoire expérimentale. La compatibilité avec chaque iPhone et chaque autoradio est encore en cours de test. Ce n’est pas un produit certifié par Apple.</string>
     <string name="android_9_compatibility">Compatibilité Android 9</string>
     <string name="app_permissions">Autorisations de l’app</string>
+    <string name="settings_permissions">Autorisations</string>
+    <string name="settings_permissions_summary">Toutes les autorisations dont DiPlay a besoin, au même endroit. Les réglages des fonctions restent avec leurs fonctions.</string>
+    <string name="settings_permission_overlay_missing">Superposition aux autres apps : non autorisée.</string>
+    <string name="settings_permission_overlay_open">Autoriser la superposition aux autres apps</string>
+    <string name="settings_permission_accessibility_missing">Le service d’accessibilité est désactivé. La demande USB ne peut pas être confirmée automatiquement.</string>
+    <string name="settings_permission_grant_adb_hint">Accorde l’accessibilité, l’accès aux données d’utilisation et la superposition aux autres apps via l’ADB local. Les paramètres système et les autorisations de l’app passent par les boutons ci-dessus.</string>
+    <string name="settings_permission_grant_adb">Accorder les autorisations ADB</string>
+    <string name="settings_permission_open">Ouvrir Autorisations</string>
     <string name="app_settings">Paramètres de l’app</string>
     <string name="apply_and_reconnect">Appliquer et reconnecter</string>
     <string name="audio">Audio</string>
