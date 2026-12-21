@@ -291,6 +291,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private var updateMessage: String? = null
     private var carButtonCard: LinearLayout? = null
     private var bydAdbControls: LinearLayout? = null
+    private var adbApproveButton: View? = null
     private var adbSwitchChangePending = false
     private var pausedForAdbSwitchChange = false
     private var updatingAdbSwitches = false
@@ -750,6 +751,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         wifiChannelScanButton = null
         wifiChannelScanResultLabel = null
         bydAdbControls = null
+        adbApproveButton = null
         adbSwitches.clear()
         adbStatus = null
         val compact = isCompactLayout && when (page) {
@@ -1843,26 +1845,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }, settingsButtonLayout())
 
-            val adbLabel = label(getString(R.string.adb_checking), 14, MUTED).apply {
-                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
-            }
-            card.addView(adbLabel)
-            adbStatus = adbLabel
-            val authorize = button(getString(R.string.check_adb_access), false) { authorizeLocalAdb() }
-                .apply { visibility = View.GONE }
-            card.addView(authorize, settingsButtonLayout())
-            // Building the search index walks every section; never contact ADB for that.
-            if (searchIndexSink == null) Thread({
-                val access = runCatching { CarHotspotSetup.check(applicationContext) }
-                    .getOrDefault(LocalAdb.Access.UNREACHABLE)
-                runOnUiThread {
-                    if (isFinishing || isDestroyed || page != "settings" ||
-                        settingsCategory != SettingsCategory.PERMISSIONS) return@runOnUiThread
-                    adbLabel.text = getString(adbAccessText(access))
-                    // Approval is the one state a tap can fix; a head unit without local ADB has nothing to approve.
-                    authorize.visibility = if (access == LocalAdb.Access.NOT_APPROVED) View.VISIBLE else View.GONE
-                }
-            }, "diplay-permissions-adb").start()
+            // Building the search index walks every section; never contact ADB for that, and never offer the
+            // approval button there: it is on the page only while the car has not approved DiPlay.
+            if (searchIndexSink == null) localAdbStatus(card)
 
             // autoApplyPermissions grants only the ADB-backed ones; say so instead of promising everything.
             card.addView(label(getString(R.string.settings_permission_grant_adb_hint), 14, MUTED).apply {
@@ -3125,8 +3110,43 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         LocalAdb.Access.UNSUPPORTED -> R.string.adb_pairing_only
     }
 
+    private fun localAdbStatus(card: LinearLayout) {
+        val status = label(getString(R.string.adb_checking), 14, MUTED).apply {
+            setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+        }
+        card.addView(status)
+        val approve = button(getString(R.string.check_adb_access), false) { authorizeLocalAdb() }
+            .apply { visibility = View.GONE }
+        card.addView(approve, settingsButtonLayout())
+        adbStatus = status
+        adbApproveButton = approve
+        if (adbSwitchChangePending) {
+            // The car is being asked right now; that request shows its answer here.
+            status.setText(R.string.adb_checking_may_ask)
+            return
+        }
+        Thread({
+            val access = runCatching { CarHotspotSetup.check(applicationContext) }
+                .getOrDefault(LocalAdb.Access.UNREACHABLE)
+            runOnUiThread {
+                // An approval request that started meanwhile, or a page drawn since, knows better.
+                if (adbStatus === status && !adbSwitchChangePending && !isFinishing && !isDestroyed) showAdbAccess(access)
+            }
+        }, "diplay-permissions-adb").start()
+    }
+
+    private fun showAdbAccess(access: LocalAdb.Access, message: Int = adbAccessText(access)) {
+        adbStatus?.setText(message)
+        // Approval is the one state a tap can fix; a head unit without local ADB has nothing to approve.
+        adbApproveButton?.visibility = if (access == LocalAdb.Access.NOT_APPROVED) View.VISIBLE else View.GONE
+    }
+
     private fun authorizeLocalAdb() {
-        if (adbSwitchChangePending || vehicleAdbWorkInProgress()) return
+        if (adbSwitchChangePending || vehicleAdbWorkInProgress()) {
+            // Another ADB check is still running and will show its result. Do not leave the tap without an answer.
+            toast(getString(R.string.adb_checking))
+            return
+        }
         adbSwitchChangePending = true
         adbStatus?.setText(R.string.adb_checking_may_ask)
         Thread({
@@ -3136,11 +3156,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 adbSwitchChangePending = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 toast(getString(adbAccessText(access)))
-                // The car's dialog can stay open for a minute. Redraw only a page that shows this state, so a
-                // page the driver opened meanwhile keeps what they were doing; its ADB switches just unlock.
-                if (page == "settings" &&
-                    (settingsCategory == SettingsCategory.PERMISSIONS || bydVehicleAdvancedExpanded)) render()
-                else updateAdbSwitches()
+                // The car's dialog can stay open for a minute, so the page the driver opened meanwhile is changed in
+                // place and keeps what they were doing. A new check is not made either: the car confirms an approval
+                // before it saves the key, so a check right after it can still say "not approved".
+                showAdbAccess(access)
+                updateAdbSwitches()
+                // Only the vehicle data controls need a new page to unlock.
+                if (page == "settings" && settingsCategory == SettingsCategory.ADVANCED && bydVehicleAdvancedExpanded) render()
                 // A saved-vehicle validation that arrived during the wait was put off; run it now.
                 runPendingAutomaticVehicleValidation()
             }
@@ -3236,6 +3258,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         adbSwitches[title] = control to read
     }
 
+    /** A switch that asks for nothing itself, but stays locked while the car is asked to approve DiPlay. */
+    private fun lockedDuringAdbApproval(parent: LinearLayout, title: Int, description: Int, read: () -> Boolean,
+        save: (Boolean) -> Unit) {
+        val control = toggle(parent, getString(title), getString(description), read(), enabled = !adbSwitchChangePending) {
+            if (!updatingAdbSwitches) save(it)
+        }
+        adbSwitches[title] = control to read
+    }
+
     private fun requestAdbSwitchChange(permissions: List<CarHotspotSetup.Permission>, save: () -> Unit) {
         if (adbSwitchChangePending || vehicleAdbWorkInProgress()) {
             updateAdbSwitches()
@@ -3266,7 +3297,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     LocalAdb.Access.UNSUPPORTED -> R.string.adb_pairing_only
                     else -> R.string.hotspot_permission_failed
                 }
-                adbStatus?.setText(if (ready) R.string.adb_access_ready else message)
+                showAdbAccess(access, if (ready) R.string.adb_access_ready else message)
                 if (ready) save()
                 updateAdbSwitches()
                 toast(getString(message))
@@ -3738,9 +3769,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                         getString(R.string.show_phone_navigation_arrows_distance_and_street_names_on),
                         BydOutputSettings.enabled(this)) { BydOutputSettings.setEnabled(this, it) }
                 }
-                SetupGuide.Feature.CALLS_ON_DASHBOARD -> toggle(card, getString(R.string.carplay_calls_on_dashboard),
-                    getString(R.string.carplay_calls_on_dashboard_description),
-                    BydOutputSettings.carPlayCalls(this), enabled = !adbSwitchChangePending) { applyCarPlayCalls(it) }
+                SetupGuide.Feature.CALLS_ON_DASHBOARD -> lockedDuringAdbApproval(card, R.string.carplay_calls_on_dashboard,
+                    R.string.carplay_calls_on_dashboard_description,
+                    read = { BydOutputSettings.carPlayCalls(this) }) { applyCarPlayCalls(it) }
                 SetupGuide.Feature.CALL_KEYS -> toggle(card, getString(R.string.carplay_call_controls_experimental),
                     getString(R.string.carplay_call_controls_experimental_description),
                     BydOutputSettings.carPlayCallControls(this)) { applyCallKeys(it) }
@@ -5004,9 +5035,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     /** The 0.2.9 Dashboard song setting, shown once: in the BYD navigation card, or under Advanced vehicle data. */
     private fun clusterSongSwitch(card: LinearLayout) {
-        toggle(card, getString(R.string.cluster_song),
-            getString(R.string.cluster_song_description),
-            BydOutputSettings.clusterSong(this), enabled = !adbSwitchChangePending) {
+        lockedDuringAdbApproval(card, R.string.cluster_song, R.string.cluster_song_description,
+            read = { BydOutputSettings.clusterSong(this) }) {
             BydOutputSettings.setClusterSong(this, it)
             if (it) checkAdbState(mayAsk = true)
             BydNavigationOutputs.clusterSongChanged(it)
@@ -5015,22 +5045,21 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         // Shown only while Dashboard song is on: the gate that makes BYD's music card appear.
         if (BydOutputSettings.clusterSong(this)) {
-            toggle(card, getString(R.string.cluster_song_gate), getString(R.string.cluster_song_gate_description),
-                BydOutputSettings.clusterSongGate(this), enabled = !adbSwitchChangePending) {
+            lockedDuringAdbApproval(card, R.string.cluster_song_gate, R.string.cluster_song_gate_description,
+                read = { BydOutputSettings.clusterSongGate(this) }) {
                 BydOutputSettings.setClusterSongGate(this, it)
             }
         }
-        toggle(card, getString(R.string.cluster_song_on_change), getString(R.string.cluster_song_on_change_description),
-            BydOutputSettings.clusterSongOnChange(this), enabled = !adbSwitchChangePending) {
+        lockedDuringAdbApproval(card, R.string.cluster_song_on_change, R.string.cluster_song_on_change_description,
+            read = { BydOutputSettings.clusterSongOnChange(this) }) {
             BydOutputSettings.setClusterSongOnChange(this, it)
             BydNavigationOutputs.clusterSongOnChangeChanged()
         }
         toggle(card, getString(R.string.carplay_call_controls_experimental),
             getString(R.string.carplay_call_controls_experimental_description),
             BydOutputSettings.carPlayCallControls(this)) { applyCallKeys(it) }
-        toggle(card, getString(R.string.carplay_calls_on_dashboard),
-            getString(R.string.carplay_calls_on_dashboard_description),
-            BydOutputSettings.carPlayCalls(this), enabled = !adbSwitchChangePending) { applyCarPlayCalls(it) }
+        lockedDuringAdbApproval(card, R.string.carplay_calls_on_dashboard, R.string.carplay_calls_on_dashboard_description,
+            read = { BydOutputSettings.carPlayCalls(this) }) { applyCarPlayCalls(it) }
     }
 
     private fun applyCallKeys(enabled: Boolean) {
