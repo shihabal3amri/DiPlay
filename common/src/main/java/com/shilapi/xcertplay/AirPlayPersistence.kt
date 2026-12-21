@@ -99,6 +99,7 @@ object AirPlayPersistence {
     private const val KEY_WEAK_DEVICE_PREV_WIRELESS_MUSIC_BUFFER_MILLIS = "weak_device_prev_wireless_music_buffer_millis"
     private const val KEY_DIRECT_VIDEO_OUTPUT = "direct_video_output"
     private const val KEY_LOW_LATENCY_DECODER = "low_latency_decoder"
+    private const val KEY_VIDEO_LIFECYCLE_GUARD = "video_lifecycle_guard"
     private const val KEY_FPS_COUNTER = "fps_counter"
     private const val KEY_CLUSTER_MAP = "cluster_map_enabled"
 
@@ -940,10 +941,10 @@ object AirPlayPersistence {
 
     /** Video decoder lifecycle guard (Advanced → Media): off by default, read when a connection starts. */
     fun loadVideoLifecycleGuard(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("video_lifecycle_guard", false)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_VIDEO_LIFECYCLE_GUARD, false)
 
     fun saveVideoLifecycleGuard(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("video_lifecycle_guard", enabled).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_VIDEO_LIFECYCLE_GUARD, enabled).apply()
     }
 
     fun loadLowLatencyDecoder(context: Context): Boolean =

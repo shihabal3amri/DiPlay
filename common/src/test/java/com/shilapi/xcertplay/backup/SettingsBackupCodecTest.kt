@@ -32,6 +32,19 @@ class SettingsBackupCodecTest {
     }
 
     @Test
+    fun videoLifecycleGuardTravelsWithTheOtherDecoderSwitches() {
+        AirPlayPersistence.saveVideoLifecycleGuard(context, true)
+        val document = SettingsBackupCodec.export(context, "0.2.22")
+        val airplay = JSONObject(String(document)).getJSONObject("settings").getJSONObject("xcertplay_airplay")
+        assertTrue(airplay.getBoolean("video_lifecycle_guard"))
+        prefs("xcertplay_airplay").edit().clear().commit()
+
+        assertFalse(SettingsBackupCodec.import(context, document).invalid)
+
+        assertTrue(AirPlayPersistence.loadVideoLifecycleGuard(context))
+    }
+
+    @Test
     fun exportOmitsSensitiveAndNavigationKeys() {
         prefs("xcertplay_airplay").edit()
             .putInt("display_fps", 60)

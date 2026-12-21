@@ -34,6 +34,7 @@ object SettingsBackupCodec {
         "speech_without_8_16_khz", "car_bluetooth_audio", "car_music_link_drop", "call_echo_cancellation", "call_voice_filter",
         "call_speakerphone", "call_media_output",
         "smooth_video", "direct_video_output", "low_latency_decoder", "mtk_decoder_tuning", "fps_counter",
+        "video_lifecycle_guard",
         // With the values it saved: the three settings it changes travel too, and only the switch undoes them.
         "weak_device_mode", "weak_device_prev_display_scale_percent", "weak_device_prev_direct_video_output",
         "weak_device_prev_wireless_music_buffer_millis",
@@ -65,6 +66,7 @@ object SettingsBackupCodec {
         "speech_without_8_16_khz", "car_bluetooth_audio", "car_music_link_drop", "call_echo_cancellation",
         "call_voice_filter", "call_speakerphone", "call_media_output",
         "smooth_video", "direct_video_output", "low_latency_decoder", "mtk_decoder_tuning", "fps_counter",
+        "video_lifecycle_guard",
         "weak_device_mode", "weak_device_prev_direct_video_output",
         "adb_cluster_activity_enabled", "platform21_cluster_enabled",
         "center_map_overlay", "center_map_auto_hide", "center_map_follows_dashboard",
