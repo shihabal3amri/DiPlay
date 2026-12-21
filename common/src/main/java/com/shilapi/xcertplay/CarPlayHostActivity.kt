@@ -3014,6 +3014,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             setBackgroundColor(SWIPE_SCRIM_COLOR)
             isClickable = true
             layoutDirection = resources.configuration.layoutDirection
+            // The controls show the settings, never saved view state: when Android restores this screen in
+            // a new process, its radio buttons have the same ids again and would take back a discarded choice.
+            isSaveFromParentEnabled = false
         }
         val panel = FrameLayout(this).apply {
             background = swipeMenuChrome()

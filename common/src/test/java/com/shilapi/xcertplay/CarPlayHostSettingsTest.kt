@@ -11,6 +11,8 @@ import android.graphics.drawable.BitmapDrawable
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Handler
+import android.os.Parcelable
+import android.util.SparseArray
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -32,6 +34,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -700,6 +703,32 @@ class CarPlayHostSettingsTest {
             assertEquals("$name after a discarded edit", saved, controlStates())
             invoke("cancelSettingsEdits")
         }
+    }
+
+    // Android keeps which radio button is checked and hands it to the new process that brings this screen
+    // back. View ids start over there, so the menu built with the screen has the ids they were saved under.
+    @Test fun aDiscardedChoiceDoesNotComeBackFromSavedViewState() {
+        attachController()
+        val nextViewId = View::class.java.getDeclaredField("sNextGeneratedId").apply { isAccessible = true }
+            .get(null) as AtomicInteger
+        nextViewId.set(1)
+        val screen = invoke("buildContentView") as View
+        invoke("openSettingsMenu")
+        val discarded = radio(activity.getString(R.string.right_hand_drive))
+        discarded.performClick()
+        assertEquals(true, field("rightHandDrive"))
+        invoke("cancelSettingsEdits")
+        val saved = SparseArray<Parcelable>()
+        screen.saveHierarchyState(saved)
+
+        nextViewId.set(1)
+        val restored = invoke("buildContentView") as View
+        assertEquals(discarded.id, radio(activity.getString(R.string.right_hand_drive)).id)
+        restored.restoreHierarchyState(saved)
+        assertEquals("the next session", false, field("rightHandDrive"))
+        invoke("openSettingsMenu")
+        assertFalse(radio(activity.getString(R.string.right_hand_drive)).isChecked)
+        assertTrue(radio(activity.getString(R.string.left_hand_drive)).isChecked)
     }
 
     @Test fun aStagedAudioMappingEditSurvivesAResumeAndIsDiscardedOnCancel() {
