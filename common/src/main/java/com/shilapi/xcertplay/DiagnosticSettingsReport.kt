@@ -7,8 +7,8 @@ import com.shilapi.xcertplay.hud.BydOutputSettings
 
 /**
  * Settings lines for the diagnostic report header that issues needed and reports lacked: call audio
- * and the BYD call popup (#1237), multi-window resolution (#1219), the dashboard song (#1110),
- * the start-up iPhone question (#1357) and turning Bluetooth on (#918).
+ * and the BYD call popup (#1237), multi-window resolution (#1219), the dashboard song (#1110) and
+ * the start-up iPhone question (#1357).
  * Settings appear under their preference keys, so a report line maps straight to a backup entry.
  * Values after "since app start:" live in memory only: a report saved after a restart shows them reset.
  */
@@ -17,9 +17,10 @@ internal object DiagnosticSettingsReport {
         callSettings(context),
         "Multi-window resolution: adapt_pip_resolution=${AirPlayPersistence.loadAdaptPipResolution(context)}",
         BydOutputSettings.clusterSongDiagnosticReport(context),
-        StartupPhonePicker.diagnosticLine(DiPlayPreferences.askWhichIphone(context)),
+        // Whether DiPlay may turn Android Bluetooth on, and what came of it (#918).
         "Automatic Bluetooth: bluetooth_auto_on=${AirPlayPersistence.loadBluetoothAutoOn(context)}; " +
             "since app start: last=${BydBluetoothSuspend.lastTurnOn}",
+        StartupPhonePicker.diagnosticLine(DiPlayPreferences.askWhichIphone(context)),
     )
 
     fun callSettings(context: Context): String =

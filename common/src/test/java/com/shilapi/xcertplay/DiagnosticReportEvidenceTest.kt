@@ -75,8 +75,8 @@ class DiagnosticReportEvidenceTest {
             "Dashboard song: clusterSong=true clusterSongGate=false clusterSongOnChange=true; " +
                 "since app start: gate=off adbAccess="))
         assertTrue(lines[2], lines[2].contains(" lastWrite="))
-        assertTrue(lines[3], lines[3].startsWith("Startup iPhone question: ask_which_iphone=false; since app start: last="))
-        assertEquals("Automatic Bluetooth: bluetooth_auto_on=true; since app start: last=${BydBluetoothSuspend.lastTurnOn}", lines[4])
+        assertEquals("Automatic Bluetooth: bluetooth_auto_on=true; since app start: last=${BydBluetoothSuspend.lastTurnOn}", lines[3])
+        assertTrue(lines[4], lines[4].startsWith("Startup iPhone question: ask_which_iphone=false; since app start: last="))
         lines.forEach(::assertKept)
     }
 

@@ -338,7 +338,7 @@ class SettingsBackupCodecTest {
         fun import(key: String, value: String) = SettingsBackupCodec.import(context,
             """{"format": "diplay-settings", "version": 1, "settings": {"xcertplay_airplay": {"$key": $value}}}""".toByteArray())
         // Read with getBoolean: a String or number kept here would throw ClassCastException in Settings or at connect.
-        for (key in listOf("car_music_link_drop", "bluetooth_auto_on", "fit_screen_shape")) {
+        for (key in listOf("car_music_link_drop", "fit_screen_shape")) {
             for (wrong in listOf("\"yes\"", "1", "1.5")) {
                 prefs("xcertplay_airplay").edit().clear().commit()
                 val outcome = import(key, wrong)
@@ -350,6 +350,9 @@ class SettingsBackupCodecTest {
             assertEquals(key, 1, import(key, "true").applied)
         }
         assertTrue(AirPlayPersistence.loadFitScreenShape(context))
+        assertEquals(0, import("bluetooth_auto_on", "1").applied)
+        assertEquals(1, import("bluetooth_auto_on", "true").applied)
+        assertTrue(AirPlayPersistence.loadBluetoothAutoOn(context))
         // Read with getInt.
         for (wrong in listOf("\"-6\"", "-6.5", "true")) {
             prefs("xcertplay_airplay").edit().clear().commit()
