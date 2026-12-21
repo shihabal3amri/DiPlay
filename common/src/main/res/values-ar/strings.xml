@@ -116,6 +116,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">مستقبل CarPlay مستقل لوحدات قيادة Android. تعمل الاتصالات السلكية واللاسلكية على وحدة القيادة مع مصادقة محلية. يمكن لأي iPhone عادي الاتصال دون جيلبريك أو Mac أو جهاز إضافي أو تسجيل دخول.\n\nتستخدم هذه المعاينة هوية ملحق تجريبية. لا تزال التوافقية مع كل iPhone وكل وحدة قيادة قيد الاختبار. هذا المنتج غير معتمد من Apple.</string>
     <string name="android_9_compatibility">توافق Android 9</string>
     <string name="app_permissions">أذونات التطبيق</string>
+    <string name="settings_permissions">الأذونات</string>
+    <string name="settings_permissions_summary">كل الأذونات التي يحتاجها DiPlay في مكان واحد. تبقى مفاتيح الميزات مع ميزاتها.</string>
+    <string name="settings_permission_overlay_missing">الظهور فوق التطبيقات الأخرى: غير مسموح.</string>
+    <string name="settings_permission_overlay_open">السماح بالظهور فوق التطبيقات الأخرى</string>
+    <string name="settings_permission_accessibility_missing">خدمة تسهيل الاستخدام متوقفة. لا يمكن تأكيد طلب USB تلقائيًا.</string>
+    <string name="settings_permission_grant_adb_hint">يمنح خدمة تسهيل الاستخدام والوصول إلى الاستخدام والظهور فوق التطبيقات عبر ADB المحلي. إعدادات النظام وأذونات التطبيق تستخدم الأزرار أعلاه.</string>
+    <string name="settings_permission_grant_adb">منح أذونات ADB</string>
+    <string name="settings_permission_open">فتح الأذونات</string>
     <string name="app_settings">إعدادات التطبيق</string>
     <string name="apply_and_reconnect">تطبيق وإعادة الاتصال</string>
     <string name="audio">الصوت</string>
@@ -169,6 +177,8 @@
     <string name="connect_when_diplay_opens">الاتصال عند فتح DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">الاتصال عند عودة اتصال iPhone المحدد</string>
     <string name="connect_when_iphone_bluetooth_connects_description">بعد تنشيط السيارة، افتح DiPlay وشغّل CarPlay اللاسلكي عند اتصال iPhone المحدد عبر Bluetooth. قد تمنع بعض الأجهزة التشغيل في الخلفية.</string>
+    <string name="settings_bluetooth_auto_on">تشغيل البلوتوث تلقائيًا</string>
+    <string name="settings_bluetooth_auto_on_description">لوحدات القيادة التي توقف بلوتوث Android أثناء سكون السيارة. إذا كان البلوتوث متوقفًا عند فتح DiPlay أو بدء CarPlay اللاسلكي، يشغّله DiPlay. إذا أوقفت البلوتوث أثناء عمل DiPlay، يبقى متوقفًا حتى تنشط السيارة بعد السكون أو يُعاد تشغيل DiPlay. أندرويد 13 والأحدث يحتاج ADB.</string>
     <string name="connect_with_usb">الاتصال عبر USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">وصّل iPhone بكابل USB</string>
     <string name="connecting_bluetooth">جارٍ الاتصال بالبلوتوث</string>
@@ -193,6 +203,8 @@
     <string name="diagnostics">التشخيص</string>
     <string name="discard_changes_and_exit_settings">تجاهل التغييرات والخروج من الإعدادات</string>
     <string name="disconnect">قطع الاتصال</string>
+    <string name="session_notification_channel">اتصال CarPlay</string>
+    <string name="session_notification_running">اتصال CarPlay قيد التشغيل</string>
     <string name="discovering_iphone">جارٍ اكتشاف iPhone</string>
     <string name="display_and_performance">العرض والأداء</string>
     <string name="done">تم</string>
@@ -609,6 +621,7 @@
     <string name="hotspot_control_timeout">انتهت مهلة انتظار تشغيل نقطة الاتصال. افتح إعدادات السيارة لتشغيلها.</string>
     <string name="hotspot_control_failed">تعذر تشغيل نقطة الاتصال. افتح إعدادات السيارة لتشغيلها.</string>
     <string name="byd_adb_features">ميزات BYD · تتطلب ADB</string>
+    <string name="settings_car_hotspot_adb">نقطة اتصال السيارة عبر ADB</string>
     <string name="location_reporting_reconnects">يؤدي تغيير هذا الإعداد إلى إعادة اتصال جلسة CarPlay النشطة.</string>
     <string name="diagnostic_report_saved_in_app">تم حفظ التقرير بشكل خاص داخل DiPlay لعدم توفر موقع حفظ عام. يمكنك مشاركته أو عرضه هنا. لا يتم إرسال شيء تلقائياً.</string>
     <string name="diagnostic_report_saved_to_path">تم حفظ التقرير في:\n%1$s\n\nيمكنك أيضاً مشاركته أو عرضه هنا. لا يتم إرسال شيء تلقائياً.</string>
@@ -701,7 +714,7 @@
     <string name="settings_car_bluetooth_audio">صوت CarPlay عبر بلوتوث السيارة (تجريبي)</string>
     <string name="settings_car_bluetooth_audio_description">لا يقدّم DiPlay صوت CarPlay إلى iPhone، لذا يُفترض أن تمر الموسيقى والملاحة والمكالمات عبر اتصال البلوتوث بين iPhone والسيارة. أبقِ iPhone مقترنًا بالسيارة واختر البلوتوث مصدرًا للصوت في السيارة. إذا خرج الصوت من iPhone بدلًا من ذلك، فأوقف هذا الخيار. أثناء الجلسة النشطة، يؤدي تطبيق هذا التغيير إلى إعادة اتصال CarPlay.</string>
     <string name="settings_car_music_link_drop">قطع موسيقى بلوتوث السيارة أثناء CarPlay (تجريبي)</string>
-    <string name="settings_car_music_link_drop_description">في بعض الوحدات، يوقف اتصال موسيقى البلوتوث الخاص بالسيارة مع iPhone موسيقى CarPlay مؤقتًا فور بدئها. عند التفعيل، يقطع DiPlay اتصال الموسيقى فقط مع iPhone هذه الجلسة أثناء عمل CarPlay ويحاول إعادة توصيله عند انتهاء CarPlay؛ وفي بعض الوحدات لا يمكن ذلك، وقد تبقى موسيقى بلوتوث السيارة مقطوعة بعد انتهاء CarPlay. تبقى المكالمات عبر بلوتوث السيارة والاقتران كما هي. لا يفعل شيئًا إذا كان صوت CarPlay يعمل عبر بلوتوث السيارة. عند الاتصال بالكابل يُستخدم iPhone المختار في DiPlay. يسري عند الاتصال التالي.</string>
+    <string name="settings_car_music_link_drop_description">في بعض الوحدات، يوقف اتصال موسيقى البلوتوث الخاص بالسيارة مع iPhone موسيقى CarPlay مؤقتًا فور بدئها. عند التفعيل، يقطع DiPlay اتصال الموسيقى فقط مع iPhone هذه الجلسة أثناء عمل CarPlay ويحاول إعادة توصيله عند انتهاء CarPlay؛ وفي بعض الوحدات لا يمكن ذلك، وقد تبقى موسيقى بلوتوث السيارة مقطوعة بعد انتهاء CarPlay. وحيثما تسمح الوحدة بذلك، يعطّل DiPlay أيضًا إعداد موسيقى بلوتوث السيارة لهذا iPhone أثناء عمل CarPlay ثم يعيد تفعيله بعد ذلك؛ وإذا أُطفئت الوحدة قبل ذلك، يعيد DiPlay تفعيله عند فتحه في المرة التالية. تبقى المكالمات عبر بلوتوث السيارة والاقتران كما هي. لا يفعل شيئًا إذا كان صوت CarPlay يعمل عبر بلوتوث السيارة. عند الاتصال بالكابل يُستخدم iPhone المختار في DiPlay. يسري عند الاتصال التالي.</string>
     <string name="call_echo_cancellation">إلغاء صدى المكالمات (تجريبي)</string>
     <string name="call_echo_cancellation_description">يحاول تقليل صدى السماعات المرسل إلى الطرف الآخر أثناء مكالمات CarPlay. تعتمد النتيجة على وحدة السيارة. يُطبَّق عند الاتصال التالي بـ CarPlay.</string>
     <string name="call_voice_filter">أصوات مكالمات أوضح (تجريبي)</string>
@@ -732,6 +745,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">شغّل واي فاي السيارة لفحص الشبكات.</string>
     <string name="settings_wifi_channel_scan_band_change">اختيارك الحالي هو %1$s. استخدام القناة %2$d سيبدّل Wi-Fi Direct إلى 2.4 GHz.</string>
     <string name="settings_wifi_channel_scan_session_running">الفحص غير متاح أثناء اتصال CarPlay.</string>
+    <string name="settings_weak_device_mode">وضع وحدة القيادة الضعيفة (تجريبي)</string>
+    <string name="settings_weak_device_mode_description">زر واحد لوحدات القيادة البطيئة: يخفّض الدقة إلى 75% إن كانت أعلى، ويستخدم إخراج الفيديو المباشر، ويضبط ذاكرة الموسيقى (لاسلكي) على أكثر قيمها ثباتًا، فتبدأ الموسيقى وتتوقف متأخرةً. أثناء تشغيله، لا ينطبق ضبط الصورة. إيقافه يتراجع عن أي تغيير أُجري على تلك الإعدادات أثناء تشغيله. يُطبّق عند اتصال CarPlay التالي.</string>
     <string name="settings_fps_counter">عداد الإطارات في الثانية</string>
     <string name="settings_fps_counter_description">يعرض عدادًا في الزاوية العلوية اليمنى من CarPlay: الإطارات المعروضة في الثانية (أخضر من 50، أصفر من 30، أحمر أقل من ذلك)، والإطارات المستلمة من iPhone في الثانية، ووقت فك الترميز. تعرض الشاشة الثابتة إطارات قليلة لأن iPhone لا يرسل أي إطارات.</string>
     <string name="car_button_in_carplay">زر السيارة في CarPlay</string>
@@ -764,7 +779,13 @@
     <string name="update_install">تثبيت %1$s</string>
     <string name="update_failed">فشل التحديث</string>
     <string name="update_available_home">يتوفر تحديث</string>
+    <string name="update_available_dialog_message">يتوفر DiPlay %1$s. نزّله الآن أو ثبّته لاحقاً من الإعدادات ← حول.</string>
     <string name="update_saved_to">تم الحفظ في %1$s</string>
+    <string name="update_installed_version">الإصدار المثبت: %1$s</string>
+    <string name="update_latest_version">أحدث إصدار متاح: %1$s</string>
+    <string name="update_release_notes">ملاحظات الإصدار:</string>
+    <string name="update_no_release_notes">لا توجد ملاحظات إصدار متاحة.</string>
+    <string name="update_no_internet">تعذّر على DiPlay الوصول إلى GitHub. يرجى التحقق من الاتصال بالإنترنت والمحاولة مرة أخرى.</string>
     <string name="backup_title">نسخة احتياطية من الإعدادات</string>
     <string name="backup_open">نسخ احتياطي أو استعادة عبر هاتف</string>
     <string name="backup_open_description">يعرض رمز QR ليتمكن متصفح الهاتف في نفس الشبكة من تصدير إعدادات DiPlay أو استيرادها. تتوقف الخدمة عند مغادرة الصفحة.</string>
@@ -777,6 +798,8 @@
     <string name="backup_import_invalid">هذا الملف ليس نسخة احتياطية لإعدادات DiPlay.</string>
     <string name="settings_background_update_checks">التحقق من التحديثات في الخلفية</string>
     <string name="settings_background_update_checks_description">مرة كل يوم، يتحقق DiPlay من GitHub عن إصدار جديد ويعرضه في الشاشة الرئيسية. لا يتم التنزيل أبدًا دون نقرتك.</string>
+    <string name="settings_update_offer_dialog">إظهار نافذة حوار عند العثور على تحديث</string>
+    <string name="settings_update_offer_dialog_description">عندما يعثر التحقق اليومي على إصدار جديد، يسألك DiPlay أيضًا مرة واحدة في شاشته الرئيسية إن كنت تريد تنزيله. لا يسأل أثناء تشغيل CarPlay أو أثناء بدء تشغيله. ولا يتحقق مما إذا كانت السيارة تتحرك.</string>
     <string name="setup_guide">دليل الإعداد</string>
     <string name="setup_guide_description">اعرف إصدار DiLink، واختر طريقة الاتصال، وفعّل الميزات المناسبة لسيارتك.</string>
     <string name="setup_step_of">الخطوة %1$d من %2$d</string>
@@ -994,6 +1017,8 @@
     <string name="connection_help_existing_wifi_needs_password">لا يبدأ iPhone تشغيل CarPlay اللاسلكي إلا على شبكة Wi-Fi محمية بكلمة مرور. أدخل كلمة مرور WPA2 الخاصة بجهاز التوجيه في «إعداد الاتصال». إذا لم تكن لجهاز التوجيه كلمة مرور، فعيّن واحدة وأعد توصيل السيارة وiPhone بها. ثم أعد المحاولة.</string>
     <string name="hotspot_interface_not_found">واجهة نقطة الاتصال المحفوظة في DiPlay غير موجودة في هذه السيارة</string>
     <string name="connection_help_hotspot_interface_not_found">في «إعداد الاتصال»، اضغط «تعديل نقطة الاتصال المحفوظة» وامسح «واجهة نقطة الاتصال (اختياري)»، ثم أعد المحاولة.</string>
+    <string name="settings_hotspot_interface_needed">نظام Android في هذه السيارة لا يحتوي على خدمة Wi-Fi، ولم يعثر DiPlay على واجهة نقطة الاتصال</string>
+    <string name="settings_hotspot_interface_needed_help">في «إعداد الاتصال»، اضغط «تعديل نقطة الاتصال المحفوظة» وأدخل واجهة الشبكة الخاصة بنقطة اتصال السيارة في «واجهة نقطة الاتصال (اختياري)»، ثم أعد المحاولة.</string>
     <string name="connection_help_car_hotspot_off">شغّل نقطة اتصال السيارة في إعدادات السيارة، ثم أعد المحاولة.</string>
     <string name="last_connection_attempt">آخر محاولة اتصال (%1$s): %2$s</string>
     <string name="last_carplay_connection_problem">آخر اتصال CarPlay (%1$s): %2$s</string>
@@ -1055,7 +1080,7 @@
     <string name="settings_cluster_speedometer_album_color">استخدام لون الألبوم لخلفية عداد السرعة</string>
     <string name="settings_cluster_speedometer_album_color_description">يطابق لون إطار الألبوم بانتقالات سلسة مع الحفاظ على التعتيم المحدد.</string>
     <string name="settings_fit_screen_shape">تجنّب النتوء والزوايا المستديرة</string>
-    <string name="settings_fit_screen_shape_description">للهاتف أو الجهاز اللوحي المستخدم كوحدة في السيارة. يُبعد أزرار CarPlay وشريط التطبيقات عن نتوء الكاميرا والزوايا المستديرة، وتبقى الخرائط تملأ الشاشة. المنطقة الآمنة المضبوطة من قائمة الجلسة لها الأولوية. يُطبَّق عند الاتصال التالي.</string>
+    <string name="settings_fit_screen_shape_description">للهاتف أو الجهاز اللوحي المستخدم كوحدة في السيارة. يُبعد أزرار CarPlay وشريط التطبيقات عن نتوء الكاميرا والزوايا المستديرة، وتبقى الخرائط تملأ الشاشة. المنطقة الآمنة المضبوطة من قائمة الجلسة لها الأولوية. يُطبَّق عند الاتصال التالي. قد يؤدي تشغيله أثناء الجلسة إلى إعادة اتصال CarPlay بمجرد العودة إليه.</string>
     <string name="settings_safe_area_fitted_summary">المنطقة الآمنة: مضبوطة حول النتوء والزوايا، %1$d x %2$d عند (%3$d، %4$d) ضمن %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">غير متاح</string>
     <string name="settings_wifi_direct_unsupported_help">اختر «نقطة اتصال السيارة المدمجة» أو «شبكة Wi-Fi موجودة / نفس الشبكة المحلية» في «إعداد الاتصال»، ثم أعد المحاولة.</string>

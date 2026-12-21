@@ -352,6 +352,9 @@ class SettingsBackupCodecTest {
             assertEquals(key, 1, import(key, "true").applied)
         }
         assertTrue(AirPlayPersistence.loadFitScreenShape(context))
+        assertEquals(0, import("bluetooth_auto_on", "1").applied)
+        assertEquals(1, import("bluetooth_auto_on", "true").applied)
+        assertTrue(AirPlayPersistence.loadBluetoothAutoOn(context))
         // Read with getInt.
         for (wrong in listOf("\"-6\"", "-6.5", "true")) {
             prefs("xcertplay_airplay").edit().clear().commit()
@@ -396,6 +399,51 @@ class SettingsBackupCodecTest {
         assertTrue(AirPlayPersistence.loadHevcEnabled(context))
         assertEquals(expectedFps, AirPlayPersistence.loadFps(context))
         assertEquals(85, AirPlayPersistence.loadDisplayScalePercent(context))
+    }
+
+    // A backup made in weak head-unit mode carries the three settings it changed. Without the switch and the
+    // values it saved, a fresh unit would show the switch off and nothing there could undo them.
+    @Test
+    fun weakHeadUnitModeTravelsWithTheValuesItRestores() {
+        AirPlayPersistence.saveDisplayScalePercent(context, 110)
+        AirPlayPersistence.saveDirectVideoOutput(context, false)
+        AirPlayPersistence.saveMediaBufferMillis(context, wireless = true, 500)
+        AirPlayPersistence.applyWeakDeviceProfile(context)
+        val document = SettingsBackupCodec.export(context, "0.2.23")
+        prefs("xcertplay_airplay").edit().clear().commit()
+
+        assertFalse(SettingsBackupCodec.import(context, document).invalid)
+
+        assertTrue(AirPlayPersistence.loadWeakDeviceMode(context))
+        assertEquals(75, AirPlayPersistence.loadDisplayScalePercent(context))
+        assertTrue(AirPlayPersistence.loadDirectVideoOutput(context))
+        assertEquals(1000, AirPlayPersistence.loadMediaBufferMillis(context, wireless = true))
+
+        AirPlayPersistence.restoreWeakDeviceProfile(context)
+
+        assertFalse(AirPlayPersistence.loadWeakDeviceMode(context))
+        assertEquals(110, AirPlayPersistence.loadDisplayScalePercent(context))
+        assertFalse(AirPlayPersistence.loadDirectVideoOutput(context))
+        assertEquals(500, AirPlayPersistence.loadMediaBufferMillis(context, wireless = true))
+    }
+
+    @Test
+    fun aFreshInstallTakesTheWeakHeadUnitModeKeysOnlyAsTheirType() {
+        val rightAndWrong = mapOf(
+            "weak_device_mode" to ("true" to "1"),
+            "weak_device_prev_display_scale_percent" to ("110" to "\"110\""),
+            "weak_device_prev_direct_video_output" to ("false" to "\"no\""),
+            "weak_device_prev_wireless_music_buffer_millis" to ("500" to "500.5"),
+        )
+        for ((key, values) in rightAndWrong) {
+            fun import(value: String) = SettingsBackupCodec.import(context,
+                """{"format": "diplay-settings", "version": 1, "settings": {"xcertplay_airplay": {"$key": $value}}}""".toByteArray())
+            prefs("xcertplay_airplay").edit().clear().commit()
+            assertEquals(key, 0, import(values.second).applied)
+            assertFalse(key, prefs("xcertplay_airplay").contains(key))
+            assertEquals(key, 1, import(values.first).applied)
+            assertTrue(key, prefs("xcertplay_airplay").contains(key))
+        }
     }
 
     @Test

@@ -110,6 +110,14 @@
     <string name="android_9_compatibility">Android 9 相容性</string>
     <string name="app_name">DiPlay</string>
     <string name="app_permissions">App 權限</string>
+    <string name="settings_permissions">權限</string>
+    <string name="settings_permissions_summary">DiPlay 需要的所有權限集中在一處。功能開關仍留在各自的功能中。</string>
+    <string name="settings_permission_overlay_missing">顯示在其他應用程式上層：未允許。</string>
+    <string name="settings_permission_overlay_open">允許顯示在其他應用程式上層</string>
+    <string name="settings_permission_accessibility_missing">無障礙服務已關閉，無法自動確認 USB 提示。</string>
+    <string name="settings_permission_grant_adb_hint">透過本機 ADB 授予無障礙、使用情況存取和顯示在其他應用程式上層權限。系統設定與 App 權限請使用上方按鈕。</string>
+    <string name="settings_permission_grant_adb">透過 ADB 授權</string>
+    <string name="settings_permission_open">開啟權限</string>
     <string name="app_settings">App 設定</string>
     <string name="apply_and_reconnect">套用並重新連線</string>
     <string name="audio">音訊</string>
@@ -168,6 +176,8 @@
     <string name="connect_when_diplay_opens">開啟 DiPlay 時連線</string>
     <string name="connect_when_iphone_bluetooth_connects">所選 iPhone 重新連上藍牙時自動連線</string>
     <string name="connect_when_iphone_bluetooth_connects_description">車機喚醒後，所選 iPhone 連上藍牙時開啟 DiPlay 並啟動無線 CarPlay。部分車機會限制背景啟動。</string>
+    <string name="settings_bluetooth_auto_on">自動開啟藍牙</string>
+    <string name="settings_bluetooth_auto_on_description">適合在車輛休眠時關閉 Android 藍牙的車機。開啟 DiPlay 或啟動無線 CarPlay 時，如果藍牙已關閉，DiPlay 會將它開啟。如果你在 DiPlay 執行期間關閉藍牙，藍牙會保持關閉，直到車機休眠後喚醒或 DiPlay 重新啟動。Android 13 及更高版本需要 ADB。</string>
     <string name="connect_with_usb">透過 USB 連線</string>
     <string name="connect_your_iphone_with_a_usb_cable">請使用 USB 傳輸線連線 iPhone</string>
     <string name="connecting_bluetooth">正在連線藍牙</string>
@@ -193,6 +203,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">放棄變更並離開設定</string>
     <string name="disconnect">中斷連線</string>
+    <string name="session_notification_channel">CarPlay 連線</string>
+    <string name="session_notification_running">CarPlay 連線執行中</string>
     <string name="discovering_iphone">正在尋找 iPhone</string>
     <string name="display_and_performance">顯示方式與效能</string>
     <string name="done">完成</string>
@@ -636,6 +648,7 @@
     <string name="hotspot_control_timeout">等待車機熱點開啟超時，請在車機設定中開啟。</string>
     <string name="hotspot_control_failed">車機熱點開啟失敗，請在車機設定中開啟。</string>
     <string name="byd_adb_features">比亞迪功能 · 需要 ADB</string>
+    <string name="settings_car_hotspot_adb">透過 ADB 的車用熱點</string>
     <string name="location_reporting_reconnects">變更此設定會重新連線進行中的 CarPlay。</string>
     <string name="diagnostic_report_saved_in_app">由於公開儲存位置無法使用，報告已私密儲存到 DiPlay。您可以在此分享或檢視報告。不會自動傳送任何內容。</string>
     <string name="diagnostic_report_saved_to_path">報告已儲存到：\n%1$s\n\n您也可以在此分享或檢視報告。不會自動傳送任何內容。</string>
@@ -770,7 +783,7 @@
     <string name="settings_car_bluetooth_audio">透過車輛藍牙播放 CarPlay 音訊（實驗性）</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay 不向 iPhone 提供 CarPlay 音訊，因此音樂、導航和通話應透過 iPhone 與車輛的藍牙連線傳輸。請保持 iPhone 與車輛配對，並將車輛音源設為藍牙。如果聲音改從 iPhone 播放，請關閉此選項。在工作階段期間套用此變更會重新連線 CarPlay。</string>
     <string name="settings_car_music_link_drop">CarPlay 期間中斷車機藍牙音樂（實驗性）</string>
-    <string name="settings_car_music_link_drop_description">在部分車機上，車輛自身與 iPhone 的藍牙音樂連線會在 CarPlay 音樂開始時立即將其暫停。開啟後，CarPlay 執行期間 DiPlay 只中斷與本次工作階段 iPhone 的音樂連線，CarPlay 結束後嘗試重新連線；在部分車機上無法做到，CarPlay 結束後車機藍牙音樂可能保持中斷。車輛藍牙通話和配對保持不變。CarPlay 音訊透過車輛藍牙播放時不起作用。有線連線時使用在 DiPlay 中選擇的 iPhone。下次連線時生效。</string>
+    <string name="settings_car_music_link_drop_description">在部分車機上，車輛自身與 iPhone 的藍牙音樂連線會在 CarPlay 音樂開始時立即將其暫停。開啟後，CarPlay 執行期間 DiPlay 只中斷與本次工作階段 iPhone 的音樂連線，CarPlay 結束後嘗試重新連線；在部分車機上無法做到，CarPlay 結束後車機藍牙音樂可能保持中斷。在車機允許的情況下，CarPlay 執行期間 DiPlay 還會關閉車機中該 iPhone 的藍牙音樂設定，並在結束後重新開啟；如果車機在此之前關機，DiPlay 會在下次開啟時重新開啟該設定。車輛藍牙通話和配對保持不變。CarPlay 音訊透過車輛藍牙播放時不起作用。有線連線時使用在 DiPlay 中選擇的 iPhone。下次連線時生效。</string>
     <string name="call_echo_cancellation">通話回音消除（實驗性）</string>
     <string name="call_echo_cancellation_description">嘗試減少 CarPlay 通話中傳送給對方的喇叭回音。效果取決於車用主機。下次連線至 CarPlay 時生效。</string>
     <string name="call_voice_filter">更清晰的通話人聲（實驗性）</string>
@@ -801,6 +814,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">請打開車機 Wi-Fi 以掃描網路。</string>
     <string name="settings_wifi_channel_scan_band_change">目前選擇為 %1$s。使用頻道 %2$d 會將 Wi-Fi Direct 切換到 2.4 GHz。</string>
     <string name="settings_wifi_channel_scan_session_running">CarPlay 連線時無法掃描。</string>
+    <string name="settings_weak_device_mode">低階車機模式（實驗性）</string>
+    <string name="settings_weak_device_mode_description" formatted="false">專為低階車機設計的一鍵開關：將解析度降至 75%（如果高於 75%），使用直接影片輸出，並將音樂快取（無線）設為最穩定的值，音樂開始和暫停會稍有延遲。開啟期間，畫面調整不適用。關閉後會撤銷開啟期間對這些設定所做的任何變更。下次 CarPlay 連線時生效。</string>
     <string name="settings_fps_counter">FPS 計數器</string>
     <string name="settings_fps_counter_description">在 CarPlay 右上角顯示計數器：每秒顯示的幀數（50 以上為綠色，30 以上為黃色，低於 30 為紅色）、每秒從 iPhone 接收的幀數以及解碼時間。畫面靜止時幀數很少，因為 iPhone 不會傳送幀。</string>
     <string name="manual_grant_cmd_hint">或在電腦上執行以下 ADB 指令：</string>
@@ -828,7 +843,13 @@
     <string name="update_install">安裝 %1$s</string>
     <string name="update_failed">更新失敗</string>
     <string name="update_available_home">有可用更新</string>
+    <string name="update_available_dialog_message">DiPlay %1$s 已可下載。可以現在下載，也可以稍後在「設定 → 關於」中安裝。</string>
     <string name="update_saved_to">已儲存至 %1$s</string>
+    <string name="update_installed_version">已安裝版本：%1$s</string>
+    <string name="update_latest_version">最新可用版本：%1$s</string>
+    <string name="update_release_notes">更新說明：</string>
+    <string name="update_no_release_notes">暫無更新說明。</string>
+    <string name="update_no_internet">DiPlay 無法連線至 GitHub。請檢查網路連線後重試。</string>
     <string name="backup_title">備份設定</string>
     <string name="backup_open">在手機上備份或還原</string>
     <string name="backup_open_description">顯示 QR 碼，同一網路內的手機瀏覽器即可匯出或匯入 DiPlay 設定。離開頁面後服務自動停止。</string>
@@ -841,6 +862,8 @@
     <string name="backup_import_invalid">這不是 DiPlay 設定備份檔。</string>
     <string name="settings_background_update_checks">在背景檢查更新</string>
     <string name="settings_background_update_checks_description">DiPlay 每天會在 GitHub 上檢查一次新版本，並顯示在主畫面上。未經你點選，絕不會下載。</string>
+    <string name="settings_update_offer_dialog">發現更新時顯示對話框</string>
+    <string name="settings_update_offer_dialog_description">每日檢查發現新版本後，DiPlay 還會在自己的主畫面上詢問一次是否下載。CarPlay 執行或啟動期間不會詢問。DiPlay 不會檢查車輛是否正在行駛。</string>
     <string name="setup_guide">設定精靈</string>
     <string name="setup_guide_description">識別 DiLink 版本，選擇連線方式，並開啟適合你車輛的功能。</string>
     <string name="setup_step_of">第 %1$d 步，共 %2$d 步</string>
@@ -1005,6 +1028,8 @@
     <string name="connection_help_existing_wifi_needs_password">iPhone 只會在有密碼的 Wi-Fi 上啟動無線 CarPlay。請在「連線設定」填入路由器的 WPA2 密碼。路由器如果沒有密碼，請先設定一組，並讓車機和 iPhone 重新連上。然後重試。</string>
     <string name="hotspot_interface_not_found">DiPlay 儲存的熱點網路介面在此車機上不存在</string>
     <string name="connection_help_hotspot_interface_not_found">請在「連線設定」點一下「編輯已儲存的熱點」，清除「熱點網路介面（選填）」，再重試。</string>
+    <string name="settings_hotspot_interface_needed">此車機的 Android 沒有 Wi-Fi 服務，DiPlay 找不到熱點網路介面</string>
+    <string name="settings_hotspot_interface_needed_help">請在「連線設定」點一下「編輯已儲存的熱點」，在「熱點網路介面（選填）」填入車機熱點的網路介面，再重試。</string>
     <string name="connection_help_car_hotspot_off">請在車機設定中開啟車機熱點，再重試。</string>
     <string name="last_connection_attempt">上次連線嘗試（%1$s）：%2$s</string>
     <string name="last_carplay_connection_problem">上次 CarPlay 連線（%1$s）：%2$s</string>
@@ -1066,7 +1091,7 @@
     <string name="settings_cluster_speedometer_album_color">速度表背景使用專輯顏色</string>
     <string name="settings_cluster_speedometer_album_color_description">平滑過渡至專輯邊框的顏色，並保留所選的不透明度。</string>
     <string name="settings_fit_screen_shape">避開瀏海和圓角</string>
-    <string name="settings_fit_screen_shape_description">適用於當作車機使用的手機或平板。讓 CarPlay 的按鈕和程式列避開相機瀏海和螢幕圓角，地圖仍會填滿整個螢幕。在連線期間的選單中設定的安全區域優先。下次連線時生效。</string>
+    <string name="settings_fit_screen_shape_description">適用於當作車機使用的手機或平板。讓 CarPlay 的按鈕和程式列避開相機瀏海和螢幕圓角，地圖仍會填滿整個螢幕。在連線期間的選單中設定的安全區域優先。下次連線時生效；在連線期間開啟時，返回 CarPlay 後可能會立即重新連線。</string>
     <string name="settings_safe_area_fitted_summary">安全區域：已避開瀏海和圓角，%1$d x %2$d，位於 (%3$d, %4$d)，畫面 %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">無法使用</string>
     <string name="settings_wifi_direct_unsupported_help">請在「連線設定」選擇「車載熱點」或「現有 Wi-Fi / 同一區域網路」，再重試。</string>

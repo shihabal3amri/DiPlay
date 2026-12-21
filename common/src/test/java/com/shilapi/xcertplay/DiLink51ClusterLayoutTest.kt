@@ -81,6 +81,7 @@ class DiLink51ClusterLayoutTest {
             setOf(
                 "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260705.011226:user/release-keys", // V1.8
                 "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260902.221210:user/release-keys", // V1.9
+                "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20261115.181121:user/release-keys", // system 34.1.33.2609152.1
             ),
             DiLink51ClusterLayout.DENZA_N9_FINGERPRINTS,
         )
@@ -93,6 +94,7 @@ class DiLink51ClusterLayoutTest {
         val v18 = DiLink51ClusterLayout.DENZA_N9_FINGERPRINT
         assertFalse(DiLink51ClusterLayout.supported(v18.replace("011226", "011227")))
         assertFalse(DiLink51ClusterLayout.supported(DiLink51ClusterLayout.DENZA_N9_V19_FINGERPRINT.replace("221210", "221211")))
+        assertFalse(DiLink51ClusterLayout.supported(DiLink51ClusterLayout.DENZA_N9_2609152_FINGERPRINT.replace("181121", "181122")))
     }
 
     @Test fun the1920ClustersKeepTheirMeasuredPlans() {

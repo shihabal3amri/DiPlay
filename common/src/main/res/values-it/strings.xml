@@ -117,6 +117,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Un ricevitore CarPlay indipendente per head unit Android. Le connessioni cablate e wireless funzionano sulla head unit, con autenticazione locale. Un normale iPhone può connettersi senza jailbreak, Mac, dongle o accesso con account.\n\nQuesta anteprima usa un’identità accessorio sperimentale. La compatibilità con ogni iPhone e head unit è ancora in fase di test. Non è un prodotto certificato Apple.</string>
     <string name="android_9_compatibility">Compatibilità con Android 9</string>
     <string name="app_permissions">Permessi app</string>
+    <string name="settings_permissions">Permessi</string>
+    <string name="settings_permissions_summary">Tutti i permessi necessari a DiPlay, in un unico posto. Gli interruttori delle funzioni restano con le loro funzioni.</string>
+    <string name="settings_permission_overlay_missing">Visualizza sopra altre app: non consentito.</string>
+    <string name="settings_permission_overlay_open">Consenti la visualizzazione sopra altre app</string>
+    <string name="settings_permission_accessibility_missing">Il servizio di accessibilità è disattivato. Le richieste USB non possono essere confermate automaticamente.</string>
+    <string name="settings_permission_grant_adb_hint">Concede accessibilità, accesso ai dati di utilizzo e visualizzazione sopra altre app tramite ADB locale. Impostazioni di sistema e permessi dell’app usano i pulsanti qui sopra.</string>
+    <string name="settings_permission_grant_adb">Concedi permessi ADB</string>
+    <string name="settings_permission_open">Apri Permessi</string>
     <string name="app_settings">Impostazioni app</string>
     <string name="apply_and_reconnect">Applica e riconnetti</string>
     <string name="audio">Audio</string>
@@ -173,6 +181,8 @@
     <string name="connect_when_diplay_opens">Connetti all’apertura di DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Connetti quando l’iPhone selezionato si riconnette</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Dopo l’accensione dell’auto, apri DiPlay e avvia CarPlay wireless quando l’iPhone selezionato si connette via Bluetooth. Alcune head unit limitano l’avvio in background.</string>
+    <string name="settings_bluetooth_auto_on">Attiva il Bluetooth automaticamente</string>
+    <string name="settings_bluetooth_auto_on_description">Per le head unit che spengono il Bluetooth di Android mentre l’auto è in standby. Se il Bluetooth è spento quando DiPlay si apre o CarPlay wireless si avvia, DiPlay lo attiva. Se spegni il Bluetooth mentre DiPlay è in esecuzione, resta spento finché l’auto non esce dallo standby o DiPlay non si riavvia. Su Android 13 e versioni successive è necessario ADB.</string>
     <string name="connect_with_usb">Connetti via USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Collega l’iPhone con un cavo USB</string>
     <string name="connecting_bluetooth">Connessione Bluetooth in corso</string>
@@ -197,6 +207,8 @@
     <string name="diagnostics">Diagnostica</string>
     <string name="discard_changes_and_exit_settings">Annulla le modifiche ed esci dalle impostazioni</string>
     <string name="disconnect">Disconnetti</string>
+    <string name="session_notification_channel">Connessione CarPlay</string>
+    <string name="session_notification_running">Connessione CarPlay attiva</string>
     <string name="discovering_iphone">Ricerca dell’iPhone</string>
     <string name="display_and_performance">Schermo e prestazioni</string>
     <string name="done">Fine</string>
@@ -668,6 +680,7 @@
     <string name="hotspot_control_timeout">Tempo scaduto in attesa dell’hotspot dell’auto. Apri l’hotspot nelle impostazioni dell’auto.</string>
     <string name="hotspot_control_failed">L’auto non è riuscita ad avviare il suo hotspot. Apri l’hotspot nelle impostazioni dell’auto.</string>
     <string name="byd_adb_features">Funzioni BYD · richiede ADB</string>
+    <string name="settings_car_hotspot_adb">Hotspot dell’auto via ADB</string>
     <string name="location_reporting_reconnects">Cambiare questa impostazione riconnette una sessione CarPlay attiva.</string>
     <string name="diagnostic_report_saved_in_app">Il report è stato salvato in privato in DiPlay perché non era disponibile una posizione di salvataggio pubblica. Condividilo o visualizzalo qui. Non viene inviato nulla automaticamente.</string>
     <string name="diagnostic_report_saved_to_path">Il report è stato salvato in:\n%1$s\n\nPuoi anche condividerlo o visualizzarlo qui. Non viene inviato nulla automaticamente.</string>
@@ -778,7 +791,7 @@
     <string name="settings_car_bluetooth_audio">Audio di CarPlay tramite il Bluetooth dell’auto (sperimentale)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay non offre all’iPhone alcun audio CarPlay, così musica, navigazione e chiamate dovrebbero passare dalla connessione Bluetooth dell’iPhone con l’auto. Tieni l’iPhone associato all’auto e scegli Bluetooth come sorgente audio dell’auto. Se il suono viene riprodotto invece sull’iPhone, disattiva questa opzione. Durante una sessione attiva, applicare questa modifica riconnette CarPlay.</string>
     <string name="settings_car_music_link_drop">Scollega la musica Bluetooth dell’auto durante CarPlay (sperimentale)</string>
-    <string name="settings_car_music_link_drop_description">Su alcune unità il collegamento musicale Bluetooth dell’auto con l’iPhone mette in pausa la musica di CarPlay appena parte. Con questa opzione, DiPlay scollega solo quel collegamento musicale con l’iPhone di questa sessione mentre CarPlay è attivo e prova a ricollegarlo quando CarPlay termina; su alcune unità non è possibile, e la musica Bluetooth dell’auto può restare scollegata dopo la fine di CarPlay. Le chiamate tramite il Bluetooth dell’auto e l’abbinamento restano. Non fa nulla se l’audio di CarPlay passa dal Bluetooth dell’auto. Via cavo usa l’iPhone scelto in DiPlay. Ha effetto alla prossima connessione.</string>
+    <string name="settings_car_music_link_drop_description">Su alcune unità il collegamento musicale Bluetooth dell’auto con l’iPhone mette in pausa la musica di CarPlay appena parte. Con questa opzione, DiPlay scollega solo quel collegamento musicale con l’iPhone di questa sessione mentre CarPlay è attivo e prova a ricollegarlo quando CarPlay termina; su alcune unità non è possibile, e la musica Bluetooth dell’auto può restare scollegata dopo la fine di CarPlay. Dove l’unità lo consente, DiPlay disattiva anche l’impostazione della musica Bluetooth dell’auto per quell’iPhone mentre CarPlay è attivo e la riattiva dopo; se l’unità si spegne prima, DiPlay la riattiva alla prossima apertura. Le chiamate tramite il Bluetooth dell’auto e l’abbinamento restano. Non fa nulla se l’audio di CarPlay passa dal Bluetooth dell’auto. Via cavo usa l’iPhone scelto in DiPlay. Ha effetto alla prossima connessione.</string>
     <string name="call_echo_cancellation">Cancellazione dell’eco nelle chiamate (sperimentale)</string>
     <string name="call_echo_cancellation_description">Cerca di ridurre l’eco dell’altoparlante inviato all’interlocutore durante le chiamate CarPlay. I risultati dipendono dalla head unit. Si applica alla prossima connessione CarPlay.</string>
     <string name="call_voice_filter">Voci più chiare nelle chiamate (sperimentale)</string>
@@ -809,6 +822,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">Accendi il Wi-Fi dell\'auto per scansionare le reti.</string>
     <string name="settings_wifi_channel_scan_band_change">La scelta attuale è %1$s. Usare il canale %2$d passerà Wi-Fi Direct a 2,4 GHz.</string>
     <string name="settings_wifi_channel_scan_session_running">La scansione non è disponibile mentre CarPlay è connesso.</string>
+    <string name="settings_weak_device_mode">Modalità head unit lenta (sperimentale)</string>
+    <string name="settings_weak_device_mode_description">Un interruttore per le head unit lente: abbassa la Risoluzione al 75% se superiore, usa l\'Uscita video diretta e imposta il Buffer musicale (CarPlay wireless) sul valore più stabile, quindi la musica inizia e va in pausa più tardi. Mentre è attivo, le regolazioni dell\'immagine non si applicano. Disattivandolo si annullano le modifiche apportate a queste impostazioni mentre era attivo. Si applica alla prossima connessione CarPlay.</string>
     <string name="settings_fps_counter">Contatore FPS</string>
     <string name="settings_fps_counter_description">Mostra un contatore nell’angolo in alto a destra di CarPlay: fotogrammi mostrati al secondo (verde da 50, giallo da 30, rosso sotto), fotogrammi ricevuti dall’iPhone al secondo e tempo di decodifica. Uno schermo fermo mostra pochi fotogrammi perché l’iPhone non ne invia.</string>
     <string name="car_button_in_carplay">Pulsante dell’auto in CarPlay</string>
@@ -904,7 +919,13 @@
     <string name="update_install">Installa %1$s</string>
     <string name="update_failed">Aggiornamento non riuscito</string>
     <string name="update_available_home">Aggiornamento disponibile</string>
+    <string name="update_available_dialog_message">DiPlay %1$s è disponibile. Scaricalo ora o installalo più tardi in Impostazioni → Info.</string>
     <string name="update_saved_to">Salvato in %1$s</string>
+    <string name="update_installed_version">Versione installata: %1$s</string>
+    <string name="update_latest_version">Ultima versione disponibile: %1$s</string>
+    <string name="update_release_notes">Note di rilascio:</string>
+    <string name="update_no_release_notes">Nessuna nota di rilascio disponibile.</string>
+    <string name="update_no_internet">DiPlay non è riuscito a raggiungere GitHub. Controlla la connessione a Internet e riprova.</string>
     <string name="backup_title">Backup delle impostazioni</string>
     <string name="backup_open">Backup o ripristino su un telefono</string>
     <string name="backup_open_description">Mostra un codice QR così il browser di un telefono sulla stessa rete può esportare o importare le impostazioni di DiPlay. Il servizio si ferma quando lasci la pagina.</string>
@@ -917,6 +938,8 @@
     <string name="backup_import_invalid">Questo file non è un backup delle impostazioni di DiPlay.</string>
     <string name="settings_background_update_checks">Controlla gli aggiornamenti in background</string>
     <string name="settings_background_update_checks_description">Una volta al giorno, DiPlay controlla su GitHub se c’è una nuova versione e la mostra nella schermata Home. Non scarica mai nulla senza un tuo tocco.</string>
+    <string name="settings_update_offer_dialog">Mostra una finestra di dialogo quando viene trovato un aggiornamento</string>
+    <string name="settings_update_offer_dialog_description">Quando il controllo giornaliero trova una nuova versione, DiPlay chiede anche una volta, nella sua schermata Home, se vuoi scaricarla. Non lo chiede mentre CarPlay è in funzione o si sta avviando. Non controlla se l’auto è in movimento.</string>
     <string name="setup_guide">Guida alla configurazione</string>
     <string name="setup_guide_description">Trova la tua versione di DiLink, scegli una connessione e attiva le funzioni adatte alla tua auto.</string>
     <string name="setup_step_of">PASSO %1$d DI %2$d</string>
@@ -1086,6 +1109,8 @@
     <string name="connection_help_existing_wifi_needs_password">L’iPhone avvia CarPlay wireless solo su una rete Wi-Fi con password. Inserisci la password WPA2 del router in Configurazione connessione. Se il router non ne ha una, impostala e ricollega l’auto e l’iPhone. Poi riprova.</string>
     <string name="hotspot_interface_not_found">L’interfaccia dell’hotspot salvata in DiPlay non esiste su quest’auto</string>
     <string name="connection_help_hotspot_interface_not_found">In Configurazione connessione tocca Modifica hotspot salvato, svuota Interfaccia dell’hotspot (facoltativa), poi riprova.</string>
+    <string name="settings_hotspot_interface_needed">L’Android di quest’auto non ha un servizio Wi-Fi e DiPlay non ha trovato alcuna interfaccia dell’hotspot</string>
+    <string name="settings_hotspot_interface_needed_help">In Configurazione connessione tocca Modifica hotspot salvato, inserisci l’interfaccia di rete dell’hotspot dell’auto in Interfaccia dell’hotspot (facoltativa), poi riprova.</string>
     <string name="connection_help_car_hotspot_off">Accendi l’hotspot dell’auto nelle impostazioni dell’auto, poi riprova.</string>
     <string name="last_connection_attempt">Ultimo tentativo di connessione (%1$s): %2$s</string>
     <string name="last_carplay_connection_problem">Ultima connessione CarPlay (%1$s): %2$s</string>
@@ -1096,7 +1121,7 @@
     <string name="settings_cluster_speedometer_album_color">Usa il colore dell’album per lo sfondo del tachimetro</string>
     <string name="settings_cluster_speedometer_album_color_description">Abbina il colore della cornice dell’album con transizioni fluide. Mantiene l’opacità selezionata.</string>
     <string name="settings_fit_screen_shape">Evita notch e angoli arrotondati</string>
-    <string name="settings_fit_screen_shape_description">Per un telefono o un tablet usato come head unit. Tiene i pulsanti e il dock di CarPlay lontani dal notch della fotocamera e dagli angoli arrotondati; le mappe riempiono comunque lo schermo. Un’area sicura impostata nel menu della sessione ha la precedenza. Si applica alla prossima connessione.</string>
+    <string name="settings_fit_screen_shape_description">Per un telefono o un tablet usato come head unit. Tiene i pulsanti e il dock di CarPlay lontani dal notch della fotocamera e dagli angoli arrotondati; le mappe riempiono comunque lo schermo. Un’area sicura impostata nel menu della sessione ha la precedenza. Si applica alla prossima connessione; attivarla durante una sessione può riconnettere CarPlay appena torni alla sua schermata.</string>
     <string name="settings_safe_area_fitted_summary">Area sicura: adattata a notch e angoli, %1$d x %2$d a (%3$d, %4$d) in %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">Non disponibile</string>
     <string name="settings_wifi_direct_unsupported_help">In Configurazione connessione scegli Hotspot integrato dell’auto o Wi-Fi esistente / Stessa LAN, poi riprova.</string>
