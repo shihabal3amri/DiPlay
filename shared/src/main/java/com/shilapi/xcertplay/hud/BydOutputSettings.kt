@@ -11,6 +11,7 @@ object BydOutputSettings {
     private const val PREFS = "diplay_byd_outputs"
     private const val KEY_ENABLED = "navigation_enabled"
     private const val KEY_CLUSTER_STREAM_PAUSE = "cluster_stream_pause"
+    private const val KEY_CLUSTER_PROJECTION_SHAPE = "cluster_projection_shape"
     private const val KEY_BATTERY_TO_IPHONE = "battery_to_iphone"
     private const val KEY_LOW_CHARGE_PERCENT = "low_charge_percent"
     private const val KEY_CHARGING_CONNECTORS = "charging_connectors"
@@ -18,9 +19,13 @@ object BydOutputSettings {
     private const val KEY_VIDEO_WHILE_PARKED = "video_while_parked"
     private const val KEY_CLUSTER_SONG = "cluster_song"
     private const val KEY_CLUSTER_SONG_ON_CHANGE = "cluster_song_on_change"
+    private const val KEY_CLUSTER_SONG_GATE = "cluster_song_gate"
     private const val KEY_HUD_SONG = "hud_song"
     private const val KEY_CARPLAY_CALLS = "carplay_calls"
     private const val KEY_CARPLAY_CALL_CONTROLS = "carplay_call_controls_experimental"
+    private const val KEY_PHONE_AUDIO_ROUTE = "phone_audio_route_experimental"
+    private const val KEY_PHONE_AUDIO_ROUTE_APPS = "phone_audio_route_apps_experimental"
+    private const val KEY_FCE_CLUSTER = "fce_cluster_guidance_experimental"
     private const val KEY_OEM_CLUSTER_HOLD = "oem_cluster_hold"
     private const val KEY_LEGACY_VEHICLE_PROBE = "legacy_vehicle_probe"
     const val DEFAULT_LOW_CHARGE_PERCENT = 20
@@ -35,6 +40,26 @@ object BydOutputSettings {
 
     fun setClusterStreamPause(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_CLUSTER_STREAM_PAUSE, enabled).apply()
+
+    /**
+     * How the CarPlay map is projected on the cluster: half screen (default) keeps the cluster's own
+     * speed and status readouts beside the map, full screen lets the map fill it.
+     *
+     * DiPlay switches the cluster to half screen whenever the map appears, which overrides the shape
+     * picked on the car, so the choice lives here. The setting is not DiLink 3 specific: a DiLink 4.0
+     * cluster asks for the same one (#728).
+     */
+    fun clusterProjectionShape(context: Context): BydClusterProjectionShape {
+        val saved = prefs(context).getString(KEY_CLUSTER_PROJECTION_SHAPE, null)
+        return BydClusterProjectionShape.entries.firstOrNull { it.key == saved } ?: BydClusterProjectionShape.HALF
+    }
+
+    fun setClusterProjectionShape(context: Context, shape: BydClusterProjectionShape) =
+        prefs(context).edit().putString(KEY_CLUSTER_PROJECTION_SHAPE, shape.key).apply()
+
+    /** Head units whose cluster shape DiPlay can set today: DiLink 3 takes the AutoContainer commands. */
+    fun projectionShapeAvailable(context: Context): Boolean =
+        BydAmapAdapter.find { packageName -> installed(context, packageName) } == BydAmapAdapter.DILINK3
 
     /** Tell the iPhone the car's charge and range (needs ADB over network); applies on the next connection. */
     fun batteryToIphone(context: Context): Boolean = prefs(context).getBoolean(KEY_BATTERY_TO_IPHONE, false)
@@ -79,6 +104,18 @@ object BydOutputSettings {
     fun setClusterSong(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_CLUSTER_SONG, enabled).apply()
 
+    /**
+     * Open the gate so the dashboard music card appears. DiPlay writes the song to the instrument
+     * cluster (device 1007), but BYD's card stays hidden until the car's media stack has been opened
+     * once; opening the gate launches the media app, which briefly covers the screen and then returns
+     * to DiPlay. Off keeps the write but the card may stay hidden unless the media stack was already
+     * active. Applies at once. Defaults on so the song keeps showing as before.
+     */
+    fun clusterSongGate(context: Context): Boolean = prefs(context).getBoolean(KEY_CLUSTER_SONG_GATE, false)
+
+    fun setClusterSongGate(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_CLUSTER_SONG_GATE, enabled).apply()
+
     /** Show CarPlay calls on the dashboard and HUD like BYD's CarPlay app (needs ADB over network); applies at once. */
     fun carPlayCalls(context: Context): Boolean = prefs(context).getBoolean(KEY_CARPLAY_CALLS, false)
 
@@ -91,6 +128,21 @@ object BydOutputSettings {
 
     fun setCarPlayCallControls(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_CARPLAY_CALL_CONTROLS, enabled).apply()
+
+    /**
+     * Hold a Telecom call during CarPlay calls so the car's own phone audio state, and its echo canceller,
+     * handle the call. Replaces DiPlay's own canceller for those calls; applies at the next call.
+     */
+    fun phoneAudioRoute(context: Context): Boolean = prefs(context).getBoolean(KEY_PHONE_AUDIO_ROUTE, false)
+
+    fun setPhoneAudioRoute(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_PHONE_AUDIO_ROUTE, enabled).apply()
+
+    /** The same for voice-over-IP calls in other apps; only calls that record from VOICE_COMMUNICATION qualify. */
+    fun phoneAudioRouteApps(context: Context): Boolean = prefs(context).getBoolean(KEY_PHONE_AUDIO_ROUTE_APPS, false)
+
+    fun setPhoneAudioRouteApps(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_PHONE_AUDIO_ROUTE_APPS, enabled).apply()
 
     /** Show a new song on the dashboard for a few seconds only, then an empty card. */
     fun clusterSongOnChange(context: Context): Boolean = prefs(context).getBoolean(KEY_CLUSTER_SONG_ON_CHANGE, false)
@@ -144,11 +196,34 @@ object BydOutputSettings {
     fun standaloneHudAvailable(context: Context): Boolean = BydStandaloneHudOutput.available(context)
     fun standaloneHudDiagnosticReport(context: Context): String = BydStandaloneHudOutput.diagnostics(context)
 
+    /** The report's "Dashboard song:" line: these settings, the gate, ADB access and the last write (#1110). */
+    fun clusterSongDiagnosticReport(context: Context): String = BydClusterSong.report(context.applicationContext)
+
     /** Whether the head unit has a BYD navigation receiver. This says nothing about ADB vehicle data. */
-    fun navigationAvailable(context: Context): Boolean =
-        BydStandaloneHudOutput.available(context) ||
-            BydAmapAdapter.find { installed(context, it) } != null ||
-            installed(context, "com.ts.car.someip.service")
+    fun navigationAvailable(context: Context): Boolean = navigationReceivers(context).isNotEmpty()
+
+    /**
+     * The navigation receivers this head unit has, by package (#1196): the standalone HUD receiver on its
+     * tested firmware, the AMap cluster adapters (com.byd.amapservice, com.example.amapservice) and the
+     * SOME/IP gateway that feeds the windshield HUD.
+     */
+    fun navigationReceivers(context: Context): List<String> = buildList {
+        if (BydStandaloneHudOutput.available(context)) add(BydStandaloneHudOutput.RECEIVER_PACKAGE)
+        BydAmapAdapter.entries.filter { installed(context, it.packageName) }.forEach { add(it.packageName) }
+        if (installed(context, NavigationOutputLines.SOMEIP_PACKAGE)) add(NavigationOutputLines.SOMEIP_PACKAGE)
+    }
+
+    /** Whether the head unit has the FCE vehicle-property service that feeds its cluster's navigation view. */
+    fun fceClusterAvailable(): Boolean = FceClusterBridge.available()
+
+    /**
+     * Opt-in for [FceClusterBridge]: it writes vendor vehicle properties whose meaning was confirmed on one
+     * car only, and another head unit with the same service could read them differently.
+     */
+    fun fceCluster(context: Context): Boolean = prefs(context).getBoolean(KEY_FCE_CLUSTER, false)
+
+    fun setFceCluster(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_FCE_CLUSTER, enabled).apply()
 
     /** Whether the head unit has a BYD navigation receiver or is a BYD head unit, so settings can show navigation/map options. */
     fun available(context: Context): Boolean =

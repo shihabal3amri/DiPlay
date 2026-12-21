@@ -70,13 +70,15 @@ class AdbClusterActivity : Activity() {
         videoRegion.addView(waiting, FrameLayout.LayoutParams(-1, -1))
         turnCard = ClusterTurnCardView(this).apply { visibility = View.GONE }
         root.addView(turnCard, FrameLayout.LayoutParams(-1, -1))
+        root.addView(ClusterMusicView(this), FrameLayout.LayoutParams(-1, -1))
+        root.addView(ClusterSpeedometerView(this), FrameLayout.LayoutParams(-1, -1))
         safeAreaPreview = SafeAreaEditorView(this).apply {
             visibility = View.GONE
             interactive = false
             dimOutside = false
         }
         root.addView(safeAreaPreview, FrameLayout.LayoutParams(-1, -1))
-        setContentView(root)
+        setContentView(ClusterDashboardView(this, root, onPlayerShown = { ClusterActivityOutput.presented(this) }, legacyBounds = legacy))
         root.post {
             val attached = root.display?.displayId ?: -1
             if (attached > 0 && !legacy) confirmDisplay(token, attached)
@@ -118,6 +120,8 @@ class AdbClusterActivity : Activity() {
         }
         routeStatus = getString(R.string.adb_cluster_routed)
         surface?.let { ClusterActivityOutput.attach(this, it) }
+        if (com.shilapi.xcertplay.airplay.ClusterPlayerSettings.enabled(this))
+            window.decorView.post { ClusterActivityOutput.presented(this) }
         updateStream()
     }
 
@@ -159,7 +163,9 @@ internal object ClusterActivityOutput {
     /** Texture updates confirm an output frame, rather than only a successful shell reply. */
     fun presented(window: AdbClusterActivity) {
         if (legacyPresented || activity.get() !== window || !AirPlayPersistence.loadLegacyClusterEnabled(window) ||
-            !streamActive || surfaceOwner !== window || surface?.isValid != true || !hasConfirmedRoute()) return
+            !hasConfirmedRoute()) return
+        val player = com.shilapi.xcertplay.airplay.ClusterPlayerSettings.enabled(window)
+        if (!player && (!streamActive || surfaceOwner !== window || surface?.isValid != true)) return
         legacyPresented = true
         main.removeCallbacks(retryTick)
     }
@@ -167,6 +173,8 @@ internal object ClusterActivityOutput {
     fun acceptsToken(token: String?): Boolean = token != null && token == launchToken && (hostOwner != null || previewHost.get() != null)
     fun hasConfirmedRoute(): Boolean = activity.get()?.let { !it.isFinishing && !it.isDestroyed } == true &&
         expectedDisplay > 0
+    /** A launch is running, or the shell accepted it and the window has not confirmed its display yet. */
+    fun routeSettling(): Boolean = !hasConfirmedRoute() && (launchPending || (launchToken != null && expectedDisplay > 0))
     fun confirm(window: AdbClusterActivity, token: String?, display: Int): Boolean {
         if (!acceptsToken(token) || display <= 0 || display != expectedDisplay ||
             !AdbClusterRouter.enabled(window)) return false
@@ -320,7 +328,10 @@ internal object ClusterActivityOutput {
     }
 
     /** Settings may change while the projection host is paused. Stop its old lease immediately. */
-    fun stopForSettings() { closeRoute() }
+    fun stopForSettings() {
+        AdbClusterRouter.forgetMissingTarget()
+        closeRoute()
+    }
 
     fun stop(owner: Any) {
         if (hostOwner !== owner) return

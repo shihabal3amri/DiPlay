@@ -33,6 +33,77 @@ class MediaAudioBufferTest {
     }
 
     @Test
+    fun `wireless calls start with the call delay plus headroom`() {
+        // 48 kHz mono call: 96 bytes per ms.
+        val plan = MediaAudioBuffer.plan(false, 48_000, 1, minBufferBytes = 3_840, mediaMillis = 1000,
+            callMillis = MediaAudioBuffer.callMillis(wireless = true))
+        assertEquals(11_520, plan.startBytes)
+        assertEquals(30_720, plan.trackBufferBytes)
+    }
+
+    @Test
+    fun `wired calls keep the low-latency buffer`() {
+        assertEquals(0, MediaAudioBuffer.callMillis(wireless = false))
+        val lowLatency = MediaAudioBuffer.plan(false, 48_000, 1, minBufferBytes = 3_840, mediaMillis = 1000)
+        assertEquals(lowLatency, MediaAudioBuffer.plan(false, 48_000, 1, minBufferBytes = 3_840, mediaMillis = 1000,
+            callMillis = MediaAudioBuffer.callMillis(wireless = false)))
+    }
+
+    @Test
+    fun `stereo calls count both channels`() {
+        // 48 kHz stereo: 192 bytes per ms.
+        val plan = MediaAudioBuffer.plan(false, 48_000, 2, minBufferBytes = 3_840, mediaMillis = 1000, callMillis = 120)
+        assertEquals(23_040, plan.startBytes)
+        assertEquals(61_440, plan.trackBufferBytes)
+    }
+
+    @Test
+    fun `the call delay leaves music alone`() {
+        assertEquals(MediaAudioBuffer.plan(true, 48_000, 2, minBufferBytes = 7_680, mediaMillis = 500),
+            MediaAudioBuffer.plan(true, 48_000, 2, minBufferBytes = 7_680, mediaMillis = 500, callMillis = 120))
+    }
+
+    @Test
+    fun `the call delay never undercuts the device minimum`() {
+        val plan = MediaAudioBuffer.plan(false, 48_000, 1, minBufferBytes = 20_000, mediaMillis = 300, callMillis = 120)
+        assertEquals(20_000, plan.startBytes)
+        assertEquals(80_000, plan.trackBufferBytes)
+    }
+
+    @Test
+    fun `wired presets step by 50 ms up to 200 ms, then by 100 ms up to 1000 ms`() {
+        assertEquals(listOf(50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000), MediaAudioBuffer.wiredPresets)
+        assertEquals(MediaAudioBuffer.DEFAULT_MILLIS, MediaAudioBuffer.wiredPresets[4])
+        assertEquals(MediaAudioBuffer.MOST_STABLE_MILLIS, MediaAudioBuffer.wiredPresets.last())
+    }
+
+    @Test
+    fun `wireless keeps the classic presets`() {
+        assertEquals(listOf(300, 500, 1000), MediaAudioBuffer.wirelessPresets)
+        assertEquals(MediaAudioBuffer.DEFAULT_MILLIS, MediaAudioBuffer.sanitizeWireless(50))
+        assertEquals(MediaAudioBuffer.DEFAULT_MILLIS, MediaAudioBuffer.sanitizeWireless(400))
+        assertEquals(50, MediaAudioBuffer.sanitizeWired(50))
+    }
+
+    @Test
+    fun `delays saved by earlier versions stay selected`() {
+        for (millis in listOf(300, 500, 1000)) {
+            assertEquals(millis, MediaAudioBuffer.sanitize(millis))
+            assertEquals(millis, MediaAudioBuffer.sanitizeWireless(millis))
+            assertEquals(millis, MediaAudioBuffer.sanitizeWired(millis))
+        }
+    }
+
+    @Test
+    fun `shortest music buffer still keeps the low-latency floor and headroom`() {
+        val plan = MediaAudioBuffer.plan(true, 48_000, 2, minBufferBytes = 7_680, mediaMillis = 50)
+        assertEquals(9_600, plan.startBytes)
+        assertEquals(48_000, plan.trackBufferBytes)
+        // A device minimum above the preset wins over it.
+        assertEquals(15_360, MediaAudioBuffer.plan(true, 48_000, 2, minBufferBytes = 15_360, mediaMillis = 50).startBytes)
+    }
+
+    @Test
     fun `unknown delay falls back to the default`() {
         assertEquals(MediaAudioBuffer.DEFAULT_MILLIS, MediaAudioBuffer.sanitize(250))
         assertEquals(57_600, MediaAudioBuffer.plan(true, 48_000, 2, 7_680, mediaMillis = 42).startBytes)

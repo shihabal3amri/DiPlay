@@ -32,14 +32,21 @@ class BluetoothRfcommStreamException internal constructor(
 class BluetoothRfcommDuplexStream internal constructor(
     private val socket: BluetoothRfcommSocketAccess,
     private val onDiagnostic: (String) -> Unit = {},
+    /** Called once, on the reader thread, when the peer delivers its first byte. */
+    private val onFirstByte: () -> Unit = {},
 ) : BlockingDuplexByteStream {
-    constructor(socket: BluetoothSocket, onDiagnostic: (String) -> Unit = {}) : this(
+    constructor(
+        socket: BluetoothSocket,
+        onDiagnostic: (String) -> Unit = {},
+        onFirstByte: () -> Unit = {},
+    ) : this(
         object : BluetoothRfcommSocketAccess {
             override fun inputStream(): InputStream? = socket.inputStream
             override fun outputStream(): OutputStream? = socket.outputStream
             override fun close() = socket.close()
         },
         onDiagnostic,
+        onFirstByte,
     )
 
     private val lock = Object()
@@ -52,6 +59,10 @@ class BluetoothRfcommDuplexStream internal constructor(
     private var failure: IOException? = null
     private var readCalls = 0L
     private var receivedBytes = 0L
+    private var flushAllowed = true
+
+    /** Bytes the peer has delivered so far; zero for as long as nothing answers. */
+    val bytesReceived: Long get() = synchronized(lock) { receivedBytes }
 
     // Acquire both streams before starting any reader or iAP2 protocol thread. Android getters
     // have platform-nullability, and some vendor sockets return null after connect() succeeds.
@@ -75,7 +86,7 @@ class BluetoothRfcommDuplexStream internal constructor(
             }
             try {
                 output.write(data)
-                output.flush()
+                if (flushAllowed) flushOutput()
             } catch (error: Exception) {
                 val io = BluetoothRfcommStreamException(
                     BluetoothRfcommStreamException.Operation.WRITE,
@@ -84,6 +95,21 @@ class BluetoothRfcommDuplexStream internal constructor(
                 )
                 throw fail(io)
             }
+        }
+    }
+
+    /**
+     * Android's socket flush polls the TIOCOUTQ ioctl. A Ford SYNC+ (i.MX8, Android 8.1) refuses
+     * that ioctl with EACCES although the write itself succeeded (#582). The bytes are already
+     * queued, so this socket stops flushing instead of failing the link.
+     */
+    private fun flushOutput() {
+        try {
+            output.flush()
+        } catch (error: IOException) {
+            if (!refusedIoctl(error)) throw error
+            flushAllowed = false
+            report("Bluetooth RFCOMM flush refused by the head unit; sending without flush")
         }
     }
 
@@ -172,12 +198,17 @@ class BluetoothRfcommDuplexStream internal constructor(
                     }
 
                     0 -> Unit
-                    else -> synchronized(lock) {
-                        if (closed) return
-                        receivedBytes += count
-                        pending.addLast(if (count == buffer.size) buffer else buffer.copyOf(count))
-                        pendingBytes += count
-                        lock.notifyAll()
+                    else -> {
+                        val first = synchronized(lock) {
+                            if (closed) return
+                            val first = receivedBytes == 0L
+                            receivedBytes += count
+                            pending.addLast(if (count == buffer.size) buffer else buffer.copyOf(count))
+                            pendingBytes += count
+                            lock.notifyAll()
+                            first
+                        }
+                        if (first) notifyFirstByte()
                     }
                 }
             }
@@ -278,6 +309,12 @@ class BluetoothRfcommDuplexStream internal constructor(
         }
     }
 
+    private fun notifyFirstByte() {
+        try { onFirstByte() } catch (_: Exception) {
+            // Like diagnostics, the callback cannot stop the reader.
+        }
+    }
+
     private fun closeSocketOnce(): IOException? {
         synchronized(lock) {
             if (socketCloseStarted) return null
@@ -318,3 +355,9 @@ class BluetoothRfcommDuplexStream internal constructor(
         private val EMPTY = ByteArray(0)
     }
 }
+
+private val PERMISSION_ERRNO = Regex("\\bE(ACCES|PERM)\\b")
+
+/** A permission refusal as android.system.ErrnoException words it: "ioctl failed: EACCES (…)". */
+internal fun refusedIoctl(error: Throwable): Boolean =
+    generateSequence(error) { it.cause }.take(8).any { it.message?.contains(PERMISSION_ERRNO) == true }

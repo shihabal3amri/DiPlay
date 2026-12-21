@@ -2,6 +2,7 @@ package com.shilapi.xcertplay.airplay
 
 import com.shilapi.xcertplay.media.OpusEncoderSupport
 import com.shilapi.xcertplay.media.SoftwareOpusEncoder
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -9,22 +10,75 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AirPlayInfoPlistTest {
+    private val appearanceKeys =
+        listOf("uiAppearanceMode", "uiAppearanceSetting", "mapAppearanceMode", "mapAppearanceSetting")
+
+    private fun twoDisplayConfig() = AirPlayConfig(
+        deviceName = "test", deviceId = "02:00:00:00:00:02", btMac = "02:00:00:00:00:02",
+        sourceVersion = "366.0",
+        main = AirPlayDisplayConfig(widthPixels = 1280, heightPixels = 720),
+        cluster = AirPlayDisplayConfig(widthPixels = 960, heightPixels = 360),
+    )
+
+    /** What every release since 0.2.16 puts in /info for one display of [twoDisplayConfig], in wire order. */
+    private fun displaySince0216(uuid: String, type: Int, width: Int, height: Int, heightPhysical: Int) = linkedMapOf<String, Any?>(
+        "uuid" to uuid,
+        "type" to type,
+        "maxFPS" to 60,
+        "widthPixels" to width,
+        "heightPixels" to height,
+        "widthPhysical" to 200,
+        "heightPhysical" to heightPhysical,
+        "features" to 10,
+        "primaryInputDevice" to 1,
+        "uiAppearanceMode" to 0,
+        "uiAppearanceSetting" to 0,
+        "mapAppearanceMode" to 0,
+        "mapAppearanceSetting" to 0,
+        "viewAreas" to listOf(
+            linkedMapOf<String, Any?>(
+                "widthPixels" to width,
+                "heightPixels" to height,
+                "originXPixels" to 0,
+                "originYPixels" to 0,
+                "safeArea" to linkedMapOf<String, Any?>(
+                    "widthPixels" to width,
+                    "heightPixels" to height,
+                    "originXPixels" to 0,
+                    "originYPixels" to 0,
+                    "drawUIOutsideSafeArea" to true,
+                ),
+            ),
+        ),
+        "initialViewArea" to 0,
+    )
+
+    /** The setting must not change a byte for a driver who never touches it (#346, #1159). */
     @Test
-    fun bothDisplaysDeclareAutomaticAppearanceAtConnection() {
-        val config = AirPlayConfig(
-            deviceName = "test", deviceId = "02:00:00:00:00:02", btMac = "02:00:00:00:00:02",
-            sourceVersion = "366.0",
-            main = AirPlayDisplayConfig(widthPixels = 1280, heightPixels = 720),
-            cluster = AirPlayDisplayConfig(widthPixels = 960, heightPixels = 360),
+    fun byDefaultTheInfoReplyIsByteForByteTheOneSentSince0216() {
+        val info = AirPlayInfoPlist.build(twoDisplayConfig())
+        val since0216 = LinkedHashMap(info)
+        since0216["displays"] = listOf(
+            displaySince0216(AirPlayInfoPlist.MAIN_UUID, 110, 1280, 720, 113),
+            displaySince0216(AirPlayInfoPlist.ALT_UUID, 111, 960, 360, 75),
         )
-        val displays = AirPlayInfoPlist.build(config)["displays"] as List<*>
+        assertArrayEquals(BplistCodec.encode(since0216), BplistCodec.encode(info))
+    }
+
+    @Test
+    fun turnedOffNoDisplayDeclaresAppearanceAndNothingElseChanges() {
+        val on = AirPlayInfoPlist.build(twoDisplayConfig())
+        val off = AirPlayInfoPlist.build(twoDisplayConfig().copy(declareAutomaticAppearance = false))
+        val displays = off["displays"] as List<*>
         assertEquals(2, displays.size)
         for (display in displays) {
-            val fields = display as Map<*, *>
-            for (key in listOf("uiAppearanceMode", "uiAppearanceSetting", "mapAppearanceMode", "mapAppearanceSetting")) {
-                assertEquals(key, 0, fields[key])
-            }
+            for (key in appearanceKeys) assertFalse(key, (display as Map<*, *>).containsKey(key))
         }
+        val onWithoutAppearance = LinkedHashMap(on)
+        onWithoutAppearance["displays"] = (on["displays"] as List<*>).map { display ->
+            (display as Map<*, *>).filterKeys { it !in appearanceKeys }
+        }
+        assertArrayEquals(BplistCodec.encode(onWithoutAppearance), BplistCodec.encode(off))
     }
 
     @Test
@@ -43,6 +97,7 @@ class AirPlayInfoPlistTest {
         val view = (display["viewAreas"] as List<*>).single() as Map<*, *>
         val safe = view["safeArea"] as Map<*, *>
         assertEquals(0, display["initialViewArea"])
+        assertFalse(display.containsKey("cornerMasks"))
         assertEquals(1280, view["widthPixels"])
         assertEquals(720, view["heightPixels"])
         assertEquals(0, view["originXPixels"])
@@ -370,5 +425,125 @@ class AirPlayInfoPlistTest {
             assertEquals(split.originX, splitSafe["originXPixels"])
             assertEquals(split.originY, splitSafe["originYPixels"])
         }
+    }
+
+    @Test
+    fun cornerMasksIsAdvertisedWhenConfigured() {
+        fun displayWithMasks(enabled: Boolean?): Map<*, *> {
+            val info = AirPlayInfoPlist.build(
+                AirPlayConfig(
+                    deviceName = "test",
+                    deviceId = "02:00:00:00:00:02",
+                    btMac = "02:00:00:00:00:02",
+                    sourceVersion = "366.0",
+                    main = AirPlayDisplayConfig(widthPixels = 1280, heightPixels = 720, mainDisplayCornerMasks = enabled),
+                    cluster = AirPlayDisplayConfig(widthPixels = 960, heightPixels = 360, mainDisplayCornerMasks = true),
+                ),
+            )
+            val displays = (info["displays"] as List<*>).map { it as Map<*, *> }
+            val mainDisplay = displays.single { it["uuid"] == AirPlayInfoPlist.MAIN_UUID }
+            val clusterDisplay = displays.single { it["uuid"] == AirPlayInfoPlist.ALT_UUID }
+            assertFalse(clusterDisplay.containsKey("cornerMasks"))
+            return mainDisplay
+        }
+
+        assertEquals(true, displayWithMasks(true)["cornerMasks"])
+        assertEquals(false, displayWithMasks(false)["cornerMasks"])
+        assertFalse(displayWithMasks(null).containsKey("cornerMasks"))
+    }
+
+    @Test
+    fun mainDisplayDisableSafeAreaOmitsSafeAreaFromViewAreasWhileKeepingClusterIntact() {
+        val config = AirPlayConfig(
+            deviceName = "test",
+            deviceId = "02:00:00:00:00:02",
+            btMac = "02:00:00:00:00:02",
+            sourceVersion = "366.0",
+            main = AirPlayDisplayConfig(widthPixels = 1280, heightPixels = 720, mainDisplayCornerMasks = true),
+            cluster = AirPlayDisplayConfig(widthPixels = 960, heightPixels = 360, mainDisplayDisableSafeArea = true),
+        )
+        val info = AirPlayInfoPlist.build(config)
+        val displays = (info["displays"] as List<*>).map { it as Map<*, *> }
+        val mainDisplay = displays.single { it["uuid"] == AirPlayInfoPlist.MAIN_UUID }
+        val clusterDisplay = displays.single { it["uuid"] == AirPlayInfoPlist.ALT_UUID }
+
+        val mainView = (mainDisplay["viewAreas"] as List<*>).single() as Map<*, *>
+        assertFalse(mainView.containsKey("safeArea"))
+
+        // AltScreen (cluster) must keep its safeArea even if mainDisplayDisableSafeArea was passed
+        val clusterView = (clusterDisplay["viewAreas"] as List<*>).single() as Map<*, *>
+        assertTrue(clusterView.containsKey("safeArea"))
+    }
+
+    @Test
+    fun speechWithout8And16KhzLeavesHigherRatesAndOtherStreams() {
+        val base = AirPlayConfig(
+            deviceName = "test",
+            deviceId = "02:00:00:00:00:02",
+            btMac = "02:00:00:00:00:02",
+            sourceVersion = "366.0",
+            main = AirPlayDisplayConfig(widthPixels = 1280, heightPixels = 720),
+        )
+        fun outputs(config: AirPlayConfig, type: Int, audioType: String): Int =
+            (AirPlayInfoPlist.build(config)["audioFormats"] as List<*>).map { it as Map<*, *> }
+                .single { it["type"] == type && it["audioType"] == audioType }["audioOutputFormats"] as Int
+        val on = base.copy(speechWithout8And16Khz = true)
+        // #148, #341: over USB the iPhone picked 0x8, PCM 8 kHz stereo, for navigation prompts.
+        for ((type, audioType) in listOf(100 to "default", 100 to "alert", 101 to "default")) {
+            assertEquals(0x3c, outputs(base, type, audioType) and 0x3c)
+            assertEquals(0, outputs(on, type, audioType) and 0x3c)
+            assertEquals(outputs(base, type, audioType) and 0x3c.inv(), outputs(on, type, audioType))
+        }
+        assertEquals(outputs(base, 100, "telephony"), outputs(on, 100, "telephony"))
+        assertEquals(outputs(base, 100, "media"), outputs(on, 100, "media"))
+    }
+
+    @Test
+    fun callAtCallRateOffersTelephonyOnlyAsPcmAtTheVocoderRates() {
+        val base = AirPlayConfig(
+            deviceName = "test",
+            deviceId = "02:00:00:00:00:02",
+            btMac = "02:00:00:00:00:02",
+            sourceVersion = "366.0",
+            main = AirPlayDisplayConfig(widthPixels = 1280, heightPixels = 720),
+            microphone = true,
+        )
+        fun format(config: AirPlayConfig, audioType: String) =
+            (AirPlayInfoPlist.build(config)["audioFormats"] as List<*>).map { it as Map<*, *> }
+                .single { it["type"] == 100 && it["audioType"] == audioType }
+        val on = base.copy(callAtCallRate = true)
+        // Default: PCM mono 8/16/24/32/48 kHz plus the three Opus rates.
+        assertEquals(0x70004154, format(base, "telephony")["audioOutputFormats"])
+        // On: PCM mono 8, 16, 24 and 32 kHz; no Opus, no 44.1 or 48 kHz.
+        assertEquals(0x154, format(on, "telephony")["audioOutputFormats"])
+        // The call microphone is offered at the same rates; every other stream is untouched.
+        assertEquals(0x70004154, format(base, "telephony")["audioInputFormats"])
+        assertEquals(0x154, format(on, "telephony")["audioInputFormats"])
+        // Without a microphone there is still no input offer.
+        assertFalse(format(on.copy(microphone = false), "telephony").containsKey("audioInputFormats"))
+        for (audioType in listOf("default", "alert", "media", "speechRecognition", "compatibility")) {
+            assertEquals(format(base, audioType), format(on, audioType))
+        }
+    }
+
+    @Test
+    fun callAtCallRateIsOfferedOverUsbOnly() {
+        val on = AirPlayConfig(
+            deviceName = "test",
+            deviceId = "02:00:00:00:00:02",
+            btMac = "02:00:00:00:00:02",
+            sourceVersion = "366.0",
+            main = AirPlayDisplayConfig(widthPixels = 1280, heightPixels = 720),
+            microphone = true,
+            callAtCallRate = true,
+        )
+        fun telephony(config: AirPlayConfig) =
+            (AirPlayInfoPlist.build(config)["audioFormats"] as List<*>).map { it as Map<*, *> }
+                .single { it["type"] == 100 && it["audioType"] == "telephony" }
+        assertEquals(0x154, telephony(on.forTransport(wireless = false))["audioOutputFormats"])
+        // Over Wi-Fi the usual offer, Opus included.
+        assertEquals(0x70004154, telephony(on.forTransport(wireless = true))["audioOutputFormats"])
+        assertEquals(0x70004154, telephony(on.forTransport(wireless = true))["audioInputFormats"])
+        assertEquals(on.copy(callAtCallRate = false), on.forTransport(wireless = true))
     }
 }

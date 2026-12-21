@@ -14,6 +14,63 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BluetoothRfcommDuplexStreamTest {
+    @Test fun bytesReceivedStaysZeroUntilThePeerDeliversSomething() {
+        val silent = BluetoothRfcommDuplexStream(FakeSocket(BlockingInput()))
+        assertNull(silent.recv(16, 50))
+        assertEquals(0L, silent.bytesReceived)
+        silent.close()
+
+        val answering = BluetoothRfcommDuplexStream(FakeSocket(ByteArrayInputStream(byteArrayOf(1, 2, 3))))
+        assertArrayEquals(byteArrayOf(1, 2, 3), answering.recv(16, 2_000))
+        assertEquals(3L, answering.bytesReceived)
+        answering.close()
+    }
+
+    // BluetoothAdapterProof hangs on this: the first byte proves the adapter real, once per link.
+    @Test fun theFirstByteIsAnnouncedOnceAndASilentLinkNeverAnnouncesIt() {
+        val firstBytes = AtomicInteger()
+        val announced = CountDownLatch(1)
+        val oneByteAtATime = object : InputStream() {
+            private val bytes = ArrayDeque(listOf<Byte>(1, 2, 3))
+            override fun read(): Int = bytes.removeFirstOrNull()?.toInt() ?: -1
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val next = bytes.removeFirstOrNull() ?: return -1
+                b[off] = next
+                return 1
+            }
+        }
+        val answering = BluetoothRfcommDuplexStream(FakeSocket(oneByteAtATime), onFirstByte = {
+            firstBytes.incrementAndGet()
+            announced.countDown()
+        })
+        val received = ByteArrayOutputStream()
+        while (received.size() < 3) {
+            val chunk = answering.recv(16, 2_000)
+            if (chunk == null || chunk.isEmpty()) break
+            received.write(chunk)
+        }
+        assertArrayEquals(byteArrayOf(1, 2, 3), received.toByteArray())
+        assertTrue(announced.await(2, TimeUnit.SECONDS))
+        assertArrayEquals(ByteArray(0), answering.recv(16, 2_000))
+        answering.close()
+        assertEquals(1, firstBytes.get())
+
+        val silentFirstBytes = AtomicInteger()
+        val silent = BluetoothRfcommDuplexStream(FakeSocket(object : InputStream() { override fun read() = -1 }),
+            onFirstByte = { silentFirstBytes.incrementAndGet() })
+        assertArrayEquals(ByteArray(0), silent.recv(16, 2_000))
+        silent.close()
+        assertEquals(0, silentFirstBytes.get())
+    }
+
+    @Test fun aFailingFirstByteCallbackCannotStopTheReader() {
+        val stream = BluetoothRfcommDuplexStream(FakeSocket(ByteArrayInputStream(byteArrayOf(7))),
+            onFirstByte = { throw IllegalStateException("callback failed") })
+        assertArrayEquals(byteArrayOf(7), stream.recv(16, 2_000))
+        assertArrayEquals(ByteArray(0), stream.recv(16, 2_000))
+        stream.close()
+    }
+
     @Test fun missingInputFailsSynchronouslyWithoutReadingOrOpeningOutput() {
         val lines = CopyOnWriteArrayList<String>()
         val socket = FakeSocket(null)
@@ -133,6 +190,49 @@ class BluetoothRfcommDuplexStreamTest {
         assertEquals(1, socket.closes.get())
         assertEquals(1, lines.count { it.contains("result=FAILED") })
         assertFalse(lines.joinToString().contains("private"))
+    }
+
+    @Test fun refusedFlushIoctlKeepsTheLinkAndStopsFlushing() {
+        val input = BlockingInput()
+        val written = ByteArrayOutputStream()
+        var flushes = 0
+        // Ford SYNC+ (#582): LocalSocket's flush polls TIOCOUTQ and SELinux refuses the ioctl.
+        val socket = FakeSocket(input, object : OutputStream() {
+            override fun write(value: Int) = written.write(value)
+            override fun flush() {
+                flushes++
+                throw IOException("ioctl failed: EACCES (Permission denied)", IOException("ioctl failed: EACCES (Permission denied)"))
+            }
+        })
+        val lines = CopyOnWriteArrayList<String>()
+        val stream = BluetoothRfcommDuplexStream(socket, lines::add)
+        assertTrue(input.entered.await(2, TimeUnit.SECONDS))
+
+        stream.send(byteArrayOf(1, 2))
+        stream.send(byteArrayOf(3))
+        stream.close()
+
+        assertArrayEquals(byteArrayOf(1, 2, 3), written.toByteArray())
+        assertEquals(1, flushes)
+        assertEquals(1, lines.count { it.contains("flush refused") })
+        assertFalse(lines.any { it.contains("result=FAILED") })
+    }
+
+    @Test fun otherFlushFailuresStillEndTheLink() {
+        val input = BlockingInput()
+        val socket = FakeSocket(input, object : OutputStream() {
+            override fun write(value: Int) = Unit
+            override fun flush() = throw IOException("write failed: EPIPE (Broken pipe)")
+        })
+        val stream = BluetoothRfcommDuplexStream(socket)
+        assertTrue(input.entered.await(2, TimeUnit.SECONDS))
+
+        val failure = expectFailure { stream.send(byteArrayOf(1)) }
+        stream.close()
+
+        assertEquals(BluetoothRfcommStreamException.Reason.WRITE_FAILED, failure.reason)
+        assertFalse(refusedIoctl(IOException("write failed: EPIPE (Broken pipe)")))
+        assertTrue(refusedIoctl(IOException("x", IOException("ioctl failed: EPERM (Operation not permitted)"))))
     }
 
     @Test fun failingDiagnosticCallbackCannotPreventGetterFailureCleanup() {

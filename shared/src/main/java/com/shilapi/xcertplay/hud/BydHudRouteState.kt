@@ -8,6 +8,10 @@ internal data class BydHudGuidance(
     val gaode: Int = 0,
     val road: String = "",
     val arrivalEpochSeconds: Long? = null,
+    /** Route time left, for an arrival time when the iPhone sends no arrival epoch. */
+    val remainingSeconds: Long? = null,
+    /** Wall-clock time [remainingSeconds] was received, so an arrival time from it does not creep later. */
+    val remainingAtMillis: Long? = null,
 )
 
 internal data class BydAppleManeuver(
@@ -34,9 +38,13 @@ internal class BydHudRouteState(
     /**
      * The dashboard overlay keeps the last instruction across a wireless session drop: the iPhone
      * often sends NoRouteSet (0) while the tunnel is tearing down, which is not a real arrival.
-     * Arrived (2) still ends the route. The overlay's own stale window retires a truly ended one.
+     * Arrived (2) still ends the route. While the session stays up, NoRouteSet is the driver
+     * ending guidance, and the card goes after [noRouteHideNs] unless guidance comes back; a
+     * card left showing the last turn after a cancelled route was #511.
      */
     private val keepAcrossNoRoute: Boolean = false,
+    private val noRouteHideNs: Long = NO_ROUTE_HIDE_NS,
+    private val wallMillis: () -> Long = System::currentTimeMillis,
 ) {
     private data class Maneuver(val type: Int, val drivingSide: Int, val afterRoad: String)
 
@@ -47,9 +55,12 @@ internal class BydHudRouteState(
     private var currentRoad = ""
     private var arrivalEpochSeconds: Long? = null
     private var remainingSeconds: Long? = null
+    private var remainingAtMillis: Long? = null
     private var remainingMeters: Long? = null
     private var emptyListSinceNs: Long? = null
     private var lastRouteUpdateNs: Long? = null
+    private var noRouteSinceNs: Long? = null
+    private var holdingAcrossDrop = false
 
     fun accept(messageId: Int, payload: ByteArray): BydHudRouteChange {
         if (!validTlvs(payload)) return BydHudRouteChange.NONE
@@ -69,6 +80,8 @@ internal class BydHudRouteState(
             gaode = gaode,
             road = roadFor(maneuver),
             arrivalEpochSeconds = arrivalEpochSeconds,
+            remainingSeconds = remainingSeconds,
+            remainingAtMillis = remainingAtMillis,
         )
     }
 
@@ -89,11 +102,24 @@ internal class BydHudRouteState(
         currentRoad = ""
         arrivalEpochSeconds = null
         remainingSeconds = null
+        remainingAtMillis = null
         remainingMeters = null
         emptyListSinceNs = null
         lastRouteUpdateNs = null
+        noRouteSinceNs = null
+        holdingAcrossDrop = false
         maneuvers.clear()
         return wasActive
+    }
+
+    /**
+     * The wireless session dropped with guidance on screen. NoRouteSet before the drop, and from the
+     * session that replaces it, is the handoff's, so the card stays until new guidance or its stale
+     * window.
+     */
+    fun holdAcrossDrop() {
+        noRouteSinceNs = null
+        holdingAcrossDrop = true
     }
 
     private fun activeManeuver(): Maneuver? {
@@ -102,6 +128,8 @@ internal class BydHudRouteState(
         if (nanoTime() - updated >= staleRouteNs) return null
         val emptySince = emptyListSinceNs
         if (emptySince != null && nanoTime() - emptySince >= emptyListHideNs) return null
+        val noRouteSince = noRouteSinceNs
+        if (noRouteSince != null && nanoTime() - noRouteSince >= noRouteHideNs) return null
         return maneuvers[activeIndex]
     }
 
@@ -116,7 +144,13 @@ internal class BydHudRouteState(
             forEachTlv(data) { type, value, valueLength ->
                 if (type == 0x01 && valueLength >= 1) noRoute = data[value] == 0.toByte()
             }
-            if (noRoute) return BydHudRouteChange.NONE
+            if (noRoute) {
+                // Repeats keep the first time, so they cannot postpone the hide.
+                if (!holdingAcrossDrop && noRouteSinceNs == null) noRouteSinceNs = nanoTime()
+                return BydHudRouteChange.NONE
+            }
+            noRouteSinceNs = null
+            holdingAcrossDrop = false
         }
         lastRouteUpdateNs = nanoTime()
         var state: Int? = null
@@ -128,7 +162,10 @@ internal class BydHudRouteState(
                 type == 0x01 && valueLength >= 1 -> state = data[value].toInt() and 0xff
                 type == 0x03 -> currentRoad = utf8(data, value, valueLength)
                 type == 0x05 && valueLength >= 8 -> arrivalEpochSeconds = u64(data, value).takeIf { it > 0 }
-                type == 0x06 && valueLength >= 8 -> remainingSeconds = u64(data, value).takeIf { it >= 0 }
+                type == 0x06 && valueLength >= 8 -> {
+                    remainingSeconds = u64(data, value).takeIf { it >= 0 }
+                    remainingAtMillis = wallMillis()
+                }
                 type == 0x07 && valueLength >= 4 -> remainingMeters = u32(data, value)
                 type == 0x0a && valueLength >= 4 -> {
                     distance = u32(data, value).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -223,5 +260,6 @@ internal class BydHudRouteState(
         private const val TLV_HEADER_BYTES = 4
         private const val STALE_ROUTE_NS = 30_000_000_000L
         private const val EMPTY_LIST_HIDE_NS = 3_000_000_000L
+        private const val NO_ROUTE_HIDE_NS = 5_000_000_000L
     }
 }

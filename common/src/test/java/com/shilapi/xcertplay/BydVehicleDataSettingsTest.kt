@@ -55,6 +55,7 @@ class BydVehicleDataSettingsTest {
         shadowOf(context.packageManager).removePackage("com.byd.amapservice")
         context.getSharedPreferences("diplay_byd_outputs", 0).edit().clear().commit()
         context.getSharedPreferences("diplay_byd_vehicle_fields", 0).edit().clear().commit()
+        context.getSharedPreferences("diplay_last_problem", 0).edit().clear().commit()
         BydVehicleFieldStore.clearMemoryForTests()
     }
 
@@ -84,6 +85,65 @@ class BydVehicleDataSettingsTest {
         assertTrue(switches().any { it.contentDescription == activity.getString(R.string.car_battery_for_the_iphone) })
         assertTrue(switches().any { it.contentDescription == activity.getString(R.string.wheel_speed_for_tunnels) })
         assertTrue(switches().any { it.contentDescription == activity.getString(R.string.video_while_parked) })
+    }
+
+    @Test fun aTappedAdbCheckShowsItsResult() {
+        // #724: on a head unit without network ADB only the status line changed, so the button seemed dead.
+        openSettings()
+        texts().single { it.text == activity.getString(R.string.advanced_vehicle_data) }.performClick()
+        android.provider.Settings.Global.putInt(activity.contentResolver, android.provider.Settings.Global.ADB_ENABLED, 0)
+        backend.checkResult = BydAdbAccess.Status(BydAdbAccess.State.ADB_OFF)
+        texts().single { it.text == activity.getString(R.string.check_adb_access) }.performClick()
+        backend.run("diplay-adb-state")
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(activity.getString(R.string.adb_off), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
+
+    // #1180: after the driver fixes ADB, Check ADB access that reads the gear ends Home's "videos can't play" line.
+    @Test fun anAdbCheckThatReadsTheGearClearsTheVideoLine() {
+        BydOutputSettings.setVideoWhileParked(context, true)
+        LastConnectionProblem.videoGearUnreadable(context, LocalAdb.Access.NOT_APPROVED, replied = false)
+        openSettings()
+        texts().single { it.text == activity.getString(R.string.advanced_vehicle_data) }.performClick()
+
+        backend.checkResult = BydAdbAccess.Status(BydAdbAccess.State.READY, batteryPercent = 75.0, rangeKm = 450)
+        texts().single { it.text == activity.getString(R.string.check_adb_access) }.performClick()
+        backend.run("diplay-adb-state")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(VideoGearProblem.NOT_APPROVED, LastConnectionProblem.loadVideo(context)?.problem)
+
+        backend.checkResult = readableStatus()
+        texts().single { it.text == activity.getString(R.string.check_adb_access) }.performClick()
+        backend.run("diplay-adb-state")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(null, LastConnectionProblem.loadVideo(context))
+    }
+
+    @Test fun turningVideoWhileParkedOffAndOnDoesNotBringBackAStaleVideoLine() {
+        BydOutputSettings.setVideoWhileParked(context, true)
+        LastConnectionProblem.videoGearUnreadable(context, LocalAdb.Access.NOT_APPROVED, replied = false)
+        openSettings()
+        texts().single { it.text == activity.getString(R.string.advanced_vehicle_data) }.performClick()
+
+        vehicleSwitch(R.string.video_while_parked).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        vehicleSwitch(R.string.video_while_parked).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(BydOutputSettings.videoWhileParked(context))
+        assertEquals(null, LastConnectionProblem.loadVideo(context))
+    }
+
+    @Test fun anAdbCheckWithUsbDebuggingOnSaysTheNetworkDoesNotAnswer() {
+        // #1002: on DiLink UI7.0 the developer-options switch stays on after a restart while nothing listens on 5555.
+        openSettings()
+        texts().single { it.text == activity.getString(R.string.advanced_vehicle_data) }.performClick()
+        android.provider.Settings.Global.putInt(activity.contentResolver, android.provider.Settings.Global.ADB_ENABLED, 1)
+        backend.checkResult = BydAdbAccess.Status(BydAdbAccess.State.ADB_OFF)
+        texts().single { it.text == activity.getString(R.string.check_adb_access) }.performClick()
+        backend.run("diplay-adb-state")
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(activity.getString(R.string.adb_network_not_answering), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun successfulLiveProbeRevealsOnlySupportedSettings() {
@@ -209,6 +269,21 @@ class BydVehicleDataSettingsTest {
         vehicleSwitch(R.string.cluster_song).performClick()
 
         assertTrue(BydOutputSettings.clusterSong(context))
+    }
+
+    @Test fun gateSwitchShowsOnlyWhenClusterSongIsOn() {
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = "com.byd.amapservice" })
+        openSettings()
+        openCategory(R.string.settings_navigation)
+
+        assertEquals(1, switches().count { it.contentDescription == activity.getString(R.string.cluster_song) })
+        assertEquals(0, switches().count { it.contentDescription == activity.getString(R.string.cluster_song_gate) })
+
+        vehicleSwitch(R.string.cluster_song).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, switches().count { it.contentDescription == activity.getString(R.string.cluster_song_gate) })
+        assertFalse(BydOutputSettings.clusterSongGate(context)) // default false
     }
 
     @Test fun scheduledValidationCannotLeaveAUserProbeStuck() {
@@ -693,7 +768,7 @@ class BydVehicleDataSettingsTest {
         val second = layoutRoot()
         assertEquals(savedY, second.scrollY)
 
-        ReflectionHelpers.setField(activity, "page", "about")
+        ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.ABOUT)
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
         val third = layoutRoot()
         assertEquals(0, third.scrollY)

@@ -3,6 +3,14 @@ package com.shilapi.xcertplay.transport
 import android.util.Log
 import java.io.Closeable
 import java.util.ArrayDeque
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Bounds the queued receive bytes for one wired TCP connection. Wired sessions disable iAP2
+ * acknowledgements and ACK a payload as soon as it is queued, so a slow reader has no backpressure;
+ * 8 MiB clears the 2 MiB artwork limit with room for a busy head unit to fall behind.
+ */
+internal const val MAX_RECEIVED_BYTES = 8 * 1024 * 1024
 
 /**
  * USBMUX version-2 host over an already claimed iPhone bulk pipe.
@@ -23,6 +31,9 @@ class Iap2UsbMuxHost private constructor(
     private var failure: IphoneUsbException? = null
     private var nextMuxSequence = 0
     private var nextMuxAcknowledgement = 0
+    private var receivedFrames = 0
+    private val loggedControlFrames = AtomicInteger()
+    private val loggedLargeWrites = AtomicInteger()
     private var nextSourcePort = FIRST_SOURCE_PORT
     private lateinit var readerThread: Thread
     private val receiveFrames = UsbMuxFrameBuffer { line ->
@@ -83,7 +94,7 @@ class Iap2UsbMuxHost private constructor(
         flags: Int,
         payload: ByteArray,
     ) {
-        if (payload.size > 512) Log.i("xcertplay-usb", "usbmux TX source=$sourcePort destination=$destinationPort bytes=${payload.size} seq=$sequence ack=$acknowledgement")
+        if (payload.size > 512 && loggedLargeWrites.incrementAndGet() <= LOGGED_RX_FRAMES) Log.i("xcertplay-usb", "usbmux TX source=$sourcePort destination=$destinationPort bytes=${payload.size} seq=$sequence ack=$acknowledgement")
         val tcp = ByteArray(TCP_HEADER_BYTES + payload.size)
         putU16(tcp, 0, sourcePort)
         putU16(tcp, 2, destinationPort)
@@ -160,7 +171,8 @@ class Iap2UsbMuxHost private constructor(
                 receiveFrames.takeFrame()?.let { frame ->
                     // LIVI only trusts the length field on receive: iPhone replies do not
                     // carry the 0xFEEDFACE word in the header's fourth field.
-                    Log.i(
+                    // One line per frame filled logcat within a minute of a wired session (#634).
+                    if (++receivedFrames <= LOGGED_RX_FRAMES) Log.i(
                         "xcertplay-usb",
                         "usbmux rx proto=${frame.protocol} length=${frame.length} word8=0x" +
                             frame.word8.toUInt().toString(16),
@@ -229,7 +241,7 @@ class Iap2UsbMuxHost private constructor(
             throw IphoneUsbException.Protocol("Invalid USBMUX TCP header length")
         }
         val destinationPort = readU16(frame, offset + 2)
-        if (length == tcpHeaderBytes) Log.i("xcertplay-usb", "usbmux TCP control destination=$destinationPort flags=${frame[13].toInt() and 0xff} ack=${readU32(frame, 8)} window=${readU16(frame, 14)}")
+        if (length == tcpHeaderBytes && (frame[13].toInt() and TCP_SYN_FIN_RST != 0 || loggedControlFrames.incrementAndGet() <= LOGGED_RX_FRAMES)) Log.i("xcertplay-usb", "usbmux TCP control destination=$destinationPort flags=${frame[13].toInt() and 0xff} ack=${readU32(frame, 8)} window=${readU16(frame, 14)}")
         val connection = synchronized(stateLock) { connections[destinationPort] } ?: return
         connection.onPacket(
             flags = frame[offset + 13].toInt() and 0xff,
@@ -265,6 +277,7 @@ class Iap2UsbMuxHost private constructor(
 
     companion object {
         const val LOCKDOWN_PORT = 62078
+        private const val LOGGED_RX_FRAMES = 50
 
         private const val PROTOCOL_VERSION = 0
         private const val PROTOCOL_SETUP = 2
@@ -276,6 +289,7 @@ class Iap2UsbMuxHost private constructor(
         private const val NANOS_PER_MILLISECOND = 1_000_000L
         private const val MUX_HEADER_BYTES = 16
         private const val TCP_HEADER_BYTES = 20
+        private const val TCP_SYN_FIN_RST = 0x07
         private const val TCP_WINDOW_FIELD = 512
         private const val FIRST_SOURCE_PORT = 1
         private const val HANDSHAKE_TIMEOUT_MILLIS = 60_000L
@@ -333,6 +347,7 @@ class Iap2UsbMuxTcpConnection internal constructor(
     private val stateLock = Object()
     private val writeLock = Any()
     private val received = ArrayDeque<ByteArray>()
+    private var receivedBytes = 0
     private var nextSequence = 0
     private var nextAcknowledgement = 0
     private var connected = false
@@ -389,10 +404,13 @@ class Iap2UsbMuxTcpConnection internal constructor(
                 return ByteArray(0)
             }
             val packet = received.removeFirst()
+            receivedBytes -= packet.size
             return if (packet.size <= maxBytes) {
                 packet
             } else {
-                received.addFirst(packet.copyOfRange(maxBytes, packet.size))
+                val tail = packet.copyOfRange(maxBytes, packet.size)
+                received.addFirst(tail)
+                receivedBytes += tail.size
                 packet.copyOf(maxBytes)
             }
         }
@@ -497,11 +515,38 @@ class Iap2UsbMuxTcpConnection internal constructor(
             return
         }
         if (payload.isNotEmpty()) {
+            var overflow = false
             synchronized(stateLock) {
                 if (closed) return
-                nextAcknowledgement += payload.size
-                received.addLast(payload)
-                stateLock.notifyAll()
+                if (receivedBytes + payload.size > MAX_RECEIVED_BYTES) {
+                    // TCP is a reliable ordered stream: silently dropping the oldest payload would
+                    // corrupt the stream and then ACK bytes we never delivered. Fail the connection
+                    // loudly instead, matching the other bounded receive queues in this module.
+                    failure = IphoneUsbException.Protocol(
+                        "USBMUX TCP receive buffer for port $destinationPort exceeded $MAX_RECEIVED_BYTES bytes",
+                    )
+                    closed = true
+                    received.clear()
+                    receivedBytes = 0
+                    stateLock.notifyAll()
+                    overflow = true
+                } else {
+                    nextAcknowledgement += payload.size
+                    received.addLast(payload)
+                    receivedBytes += payload.size
+                    stateLock.notifyAll()
+                }
+            }
+            if (overflow) {
+                // Leave the phone a reset before dropping the connection, as abort() does, so its
+                // service is not left half-open until its own timeout. Best effort: the pipe may be gone.
+                try {
+                    sendControl(TCP_RST or TCP_ACK)
+                } catch (_: IphoneUsbException) {
+                    // A failed reset cannot make the local connection usable again.
+                }
+                host.removeConnection(this)
+                return
             }
             sendControl(TCP_ACK)
         }
