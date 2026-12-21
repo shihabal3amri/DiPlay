@@ -71,10 +71,6 @@ internal data class BydFirmwareCatalog(
 
     fun device(field: BydVehicleField): Int = devices[field.deviceName] ?: field.defaultDevice
 
-    /** Raw lookup for side-panel symbols that do not belong to the iPhone-forwarding `BydVehicleField` set. */
-    fun fidForSymbol(symbol: String?): Int? = symbol?.let(symbols::get)
-    fun deviceForName(name: String): Int? = devices[name]
-
     companion object {
         private const val DEVICE_PREFIX = "BYDAutoConstants.BYDAUTO_DEVICE_"
 
