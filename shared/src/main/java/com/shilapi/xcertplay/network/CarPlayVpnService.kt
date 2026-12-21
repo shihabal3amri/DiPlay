@@ -242,6 +242,7 @@ class CarPlayVpnService : VpnService() {
         generation: Int,
         replacement: AirPlayAttachment,
     ) {
+        limitEvents.set(0)
         val listeners = if (replacement.additionalAddresses.isEmpty()) {
             AirPlayPortSelector.BoundListeners(
                 listOf(AirPlayPortSelector.bind(replacement.address, replacement.config.port) { busy, bound ->
@@ -448,7 +449,7 @@ class CarPlayVpnService : VpnService() {
 
     /**
      * Says in the diagnostic report that the connection limits acted, without an address. Only the 1st, 2nd,
-     * 4th, 8th ... event is written, so a flood of connections cannot push everything else out of the report.
+     * 4th, 8th ... event of a listener is written, so a flood of connections cannot push everything else out of the report.
      */
     private fun reportLimit(event: String) {
         val count = limitEvents.incrementAndGet()

@@ -124,6 +124,24 @@ class AirPlayConnectionLimitsSwitchTest {
         assertTrue(report.toString(), limitLines().none { "127.0.0.1" in it })
     }
 
+    // One start after another uses the same service. The count must not carry over, or a later start's report can
+    // miss the only event it had.
+    @Test fun onTheReportNamesEveryDoublingAndStartsAgainWithTheNextListener() {
+        attach(limited = true)
+        connect(AirPlayConnectionLimits.MAX_PER_PEER + 5)
+        waitFor { limitLines().size == 3 }
+        Thread.sleep(300)
+        assertEquals(report.toString(), listOf(1, 2, 4), limitLines().map { it.substringAfter("limitEvents=").toInt() }.sorted())
+
+        repeat(2) {
+            report.clear()
+            attach(limited = true)
+            connect(AirPlayConnectionLimits.MAX_PER_PEER + 1)
+            waitFor { limitLines().isNotEmpty() }
+            assertTrue(report.toString(), limitLines().firstOrNull().orEmpty().endsWith(" limitEvents=1"))
+        }
+    }
+
     @Test fun onAPairedIphoneOutlivesTheWatchdogAndIsNotDroppedForANewConnection() {
         attach(limited = true)
         val controller = AirPlayCrypto.ed25519Generate()
