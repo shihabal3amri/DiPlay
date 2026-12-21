@@ -116,4 +116,45 @@ class WirelessPermissionRefusalTest {
         requireNotNull(controller).resume()
         assertEquals(activity.getString(R.string.allow_nearby_devices_for_diplay_in_the_head_unit_s_app_per), stage(activity))
     }
+
+    // What is already allowed is not asked for again (#784): only the rest goes to Android, and a
+    // refusal of that rest is named as before.
+    @Config(sdk = [33])
+    @Test fun onlyTheMissingPermissionIsAskedForWhenPartIsAlreadyAllowed() {
+        shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        val activity = open()
+        assertEquals(listOf(Manifest.permission.NEARBY_WIFI_DEVICES), answer(activity))
+        assertEquals(activity.getString(R.string.allow_nearby_devices_for_diplay_in_the_head_unit_s_app_per), stage(activity))
+    }
+
+    // The answer to the shorter request is judged on every permission the start needs, not on the answer alone.
+    @Config(sdk = [33])
+    @Test fun allowingTheMissingPermissionCompletesWhatTheStartNeeds() {
+        shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        val activity = open()
+        assertEquals(listOf(Manifest.permission.NEARBY_WIFI_DEVICES),
+            answer(activity, granted = setOf(Manifest.permission.NEARBY_WIFI_DEVICES)))
+        assertTrue(ReflectionHelpers.getField<Boolean>(activity, "wirelessPermissionsReady"))
+    }
+
+    // Android 12 with Nearby devices already allowed: only Location is asked for.
+    @Config(sdk = [32])
+    @Test fun onlyLocationIsAskedForWhenNearbyDevicesIsAlreadyAllowed() {
+        shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        val activity = open()
+        assertEquals(listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
+            answer(activity))
+        assertEquals(activity.getString(R.string.allow_precise_location_for_diplay_in_the_head_unit_s_app_p), stage(activity))
+    }
+
+    // Android 12 after the driver chose approximate location: precise location is asked for together with
+    // approximate location, which some Android 12 releases require before they show the dialog.
+    @Config(sdk = [32])
+    @Test fun preciseLocationIsAskedForTogetherWithApproximateLocation() {
+        shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val activity = open()
+        assertEquals(listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
+            answer(activity))
+        assertEquals(activity.getString(R.string.allow_precise_location_for_diplay_in_the_head_unit_s_app_p), stage(activity))
+    }
 }

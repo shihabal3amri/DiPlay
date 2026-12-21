@@ -1166,14 +1166,11 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun requestWirelessPermissions() {
-        val permissions = requiredWirelessPermissions()
-        // Only request permissions that are not already granted. Some OEM ROMs (e.g. Samsung One UI)
-        // silently deny the whole batch when a merged permission request array contains a permission
-        // whose rationale state is not expected, so filtering ahead of time keeps the system dialog
-        // focused on exactly the missing permissions.
-        val permissionsNotGranted = permissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (permissionsNotGranted.isEmpty()) {
-            Log.i("Evan", "all granted")
+        // Only what is not allowed yet is asked for (#784, see WirelessPermissions.toRequest). The answer is
+        // still judged on every required permission, in the callback of wirelessPermissions.
+        val permissionsToRequest =
+            WirelessPermissions.toRequest(requiredWirelessPermissions(), missingWirelessPermissions())
+        if (permissionsToRequest.isEmpty()) {
             wirelessPermissionsReady = true
             updateHotspotStatusBlock()
             maybeStartCarPlay()
@@ -1182,7 +1179,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         wirelessPermissionsReady = false
         updateHotspotStatusBlock()
         awaitingWirelessPermissions = true
-        wirelessPermissions.launch(permissionsNotGranted.toTypedArray())
+        wirelessPermissions.launch(permissionsToRequest.toTypedArray())
     }
 
     private fun hasRequiredWirelessPermissions(): Boolean =
