@@ -5922,13 +5922,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             if (lux.isFinite() && lux >= 0f) {
                 handler.post {
                     ambientLightStatus?.text =
-                        getString(R.string.ambient_sensor_status_reading, lux.roundToInt())
+                        getString(R.string.settings_ambient_sensor_reading, lux.roundToInt())
                 }
             }
         }
         status.text =
-            if (probe.available && started) getString(R.string.ambient_sensor_status_waiting)
-            else getString(R.string.ambient_sensor_status_unavailable)
+            if (probe.available && started) getString(R.string.settings_ambient_sensor_waiting)
+            else getString(R.string.settings_ambient_sensor_unavailable,
+                getString(R.string.carplay_night_system), getString(R.string.carplay_night_schedule))
     }
 
     private fun stopAmbientLightProbe() {
