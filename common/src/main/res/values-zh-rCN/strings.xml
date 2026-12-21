@@ -194,6 +194,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">放弃更改并退出设置</string>
     <string name="disconnect">断开连接</string>
+    <string name="session_notification_channel">CarPlay 连接</string>
+    <string name="session_notification_running">CarPlay 连接运行中</string>
     <string name="discovering_iphone">正在查找 iPhone</string>
     <string name="display_and_performance">显示与性能</string>
     <string name="done">完成</string>
@@ -1005,6 +1007,8 @@
     <string name="connection_help_existing_wifi_needs_password">iPhone 只会在有密码的 Wi-Fi 上启动无线 CarPlay。请在“连接设置”中填入路由器的 WPA2 密码。如果路由器没有密码，请先设置一个，并让车机和 iPhone 重新连接。然后重试。</string>
     <string name="hotspot_interface_not_found">DiPlay 中保存的热点网络接口在此车机上不存在</string>
     <string name="connection_help_hotspot_interface_not_found">请在“连接设置”中点击“编辑已保存的热点”，清空“热点网络接口（可选）”，然后重试。</string>
+    <string name="settings_hotspot_interface_needed">此车机的 Android 没有 Wi-Fi 服务，DiPlay 未找到热点网络接口</string>
+    <string name="settings_hotspot_interface_needed_help">请在“连接设置”中点击“编辑已保存的热点”，在“热点网络接口（可选）”中填写车机热点的网络接口，然后重试。</string>
     <string name="connection_help_car_hotspot_off">请在车机设置中开启车机热点，然后重试。</string>
     <string name="last_connection_attempt">上次连接尝试（%1$s）：%2$s</string>
     <string name="last_carplay_connection_problem">上次 CarPlay 连接（%1$s）：%2$s</string>
@@ -1066,7 +1070,7 @@
     <string name="settings_cluster_speedometer_album_color">速度表背景使用专辑颜色</string>
     <string name="settings_cluster_speedometer_album_color_description">平滑过渡到专辑边框的颜色，并保留所选的不透明度。</string>
     <string name="settings_fit_screen_shape">避开刘海和圆角</string>
-    <string name="settings_fit_screen_shape_description">适用于用作车机的手机或平板。让 CarPlay 的按钮和程序栏避开摄像头刘海和屏幕圆角，地图仍铺满全屏。在会话菜单中设置的安全区域优先。下次连接时生效。</string>
+    <string name="settings_fit_screen_shape_description">适用于用作车机的手机或平板。让 CarPlay 的按钮和程序栏避开摄像头刘海和屏幕圆角，地图仍铺满全屏。在会话菜单中设置的安全区域优先。下次连接时生效；在会话期间开启时，返回 CarPlay 后可能会立即重新连接。</string>
     <string name="settings_safe_area_fitted_summary">安全区域：已避开刘海和圆角，%1$d x %2$d，位于 (%3$d, %4$d)，画面 %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">不可用</string>
     <string name="settings_wifi_direct_unsupported_help">请在“连接设置”中选择“车载热点”或“现有 Wi-Fi / 同一局域网”，然后重试。</string>

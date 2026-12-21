@@ -193,6 +193,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">放棄變更並離開設定</string>
     <string name="disconnect">中斷連線</string>
+    <string name="session_notification_channel">CarPlay 連線</string>
+    <string name="session_notification_running">CarPlay 連線執行中</string>
     <string name="discovering_iphone">正在尋找 iPhone</string>
     <string name="display_and_performance">顯示方式與效能</string>
     <string name="done">完成</string>
@@ -1005,6 +1007,8 @@
     <string name="connection_help_existing_wifi_needs_password">iPhone 只會在有密碼的 Wi-Fi 上啟動無線 CarPlay。請在「連線設定」填入路由器的 WPA2 密碼。路由器如果沒有密碼，請先設定一組，並讓車機和 iPhone 重新連上。然後重試。</string>
     <string name="hotspot_interface_not_found">DiPlay 儲存的熱點網路介面在此車機上不存在</string>
     <string name="connection_help_hotspot_interface_not_found">請在「連線設定」點一下「編輯已儲存的熱點」，清除「熱點網路介面（選填）」，再重試。</string>
+    <string name="settings_hotspot_interface_needed">此車機的 Android 沒有 Wi-Fi 服務，DiPlay 找不到熱點網路介面</string>
+    <string name="settings_hotspot_interface_needed_help">請在「連線設定」點一下「編輯已儲存的熱點」，在「熱點網路介面（選填）」填入車機熱點的網路介面，再重試。</string>
     <string name="connection_help_car_hotspot_off">請在車機設定中開啟車機熱點，再重試。</string>
     <string name="last_connection_attempt">上次連線嘗試（%1$s）：%2$s</string>
     <string name="last_carplay_connection_problem">上次 CarPlay 連線（%1$s）：%2$s</string>
@@ -1066,7 +1070,7 @@
     <string name="settings_cluster_speedometer_album_color">速度表背景使用專輯顏色</string>
     <string name="settings_cluster_speedometer_album_color_description">平滑過渡至專輯邊框的顏色，並保留所選的不透明度。</string>
     <string name="settings_fit_screen_shape">避開瀏海和圓角</string>
-    <string name="settings_fit_screen_shape_description">適用於當作車機使用的手機或平板。讓 CarPlay 的按鈕和程式列避開相機瀏海和螢幕圓角，地圖仍會填滿整個螢幕。在連線期間的選單中設定的安全區域優先。下次連線時生效。</string>
+    <string name="settings_fit_screen_shape_description">適用於當作車機使用的手機或平板。讓 CarPlay 的按鈕和程式列避開相機瀏海和螢幕圓角，地圖仍會填滿整個螢幕。在連線期間的選單中設定的安全區域優先。下次連線時生效；在連線期間開啟時，返回 CarPlay 後可能會立即重新連線。</string>
     <string name="settings_safe_area_fitted_summary">安全區域：已避開瀏海和圓角，%1$d x %2$d，位於 (%3$d, %4$d)，畫面 %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">無法使用</string>
     <string name="settings_wifi_direct_unsupported_help">請在「連線設定」選擇「車載熱點」或「現有 Wi-Fi / 同一區域網路」，再重試。</string>

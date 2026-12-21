@@ -201,6 +201,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">Descartar mudanças e sair das configurações</string>
     <string name="disconnect">Desconectar</string>
+    <string name="session_notification_channel">Conexão do CarPlay</string>
+    <string name="session_notification_running">Conexão do CarPlay em andamento</string>
     <string name="discovering_iphone">Procurando o iPhone</string>
     <string name="display_and_performance">Tela e desempenho</string>
     <string name="done">Concluído</string>
@@ -349,7 +351,7 @@
     <string name="s_5_ghz">5 GHz</string>
     <string name="s_60_fps_smoother_motion">60 fps · movimento mais suave</string>
     <string name="s_60_lightest_load" formatted="false">60% · carga mais leve</string>
-    <string name="s_80_lighter_load" formatted="false">80% · carga mais leve</string>
+    <string name="s_80_lighter_load" formatted="false">80% · carga leve</string>
     <string name="safe_area">Área segura</string>
     <string name="safe_area_waiting_for_activity_size">Área segura: aguardando o tamanho da atividade</string>
     <string name="save">Salvar</string>
@@ -983,7 +985,7 @@
     <string name="settings_speech_without_low_rates">Voz de navegação mais clara pelo USB (experimental)</string>
     <string name="settings_speech_without_low_rates_description">Pelo USB o iPhone pode enviar os avisos de navegação e as respostas faladas da Siri como áudio de qualidade telefônica de 8 kHz. Isto deixa de oferecer 8 e 16 kHz para esse áudio para que o iPhone escolha uma taxa maior. Se os avisos ficarem silenciosos, desligue. Vale na próxima conexão.</string>
     <string name="settings_call_at_call_rate">Chamadas na taxa própria da chamada (experimental)</string>
-    <string name="settings_call_at_call_rate_description">Oferece as chamadas como PCM na taxa própria da chamada (8, 16, 24 ou 32 kHz) em vez de Opus de 48 kHz, como o receptor CarPlay de fábrica faz. Só por cabo USB: pelo Wi-Fi o iPhone então mantinha todo o som do CarPlay nele mesmo, por isso as sessões sem fio oferecem os formatos habituais. Tem efeito na próxima conexão. Se uma chamada não tiver som, desligue isto.</string>
+    <string name="settings_call_at_call_rate_description">Oferece as chamadas como PCM na taxa própria da chamada (8, 16, 24 ou 32 kHz) em vez de Opus de 48 kHz, como o receptor CarPlay de fábrica faz. Só por cabo USB: pelo Wi-Fi o iPhone então manteria todo o som do CarPlay nele mesmo, por isso as sessões sem fio oferecem os formatos habituais. Tem efeito na próxima conexão. Se uma chamada não tiver som, desligue isto.</string>
     <string name="bluetooth_connections_not_real">O Bluetooth do Android desta central relata uma conexão, mas nada chega ao iPhone: até uma conexão a um serviço que não existe tem sucesso. O Bluetooth aqui é tratado pelo módulo próprio do fabricante, que os apps não podem usar, então o CarPlay sem fio não pode funcionar nesta central. Tente uma conexão USB.</string>
     <string name="bluetooth_cannot_open_connections">O Bluetooth do Android desta central não consegue abrir conexões para apps: o firmware dela deixa de fora a parte pela qual os apps se conectam. Chamadas e música pelo Bluetooth próprio do carro não são afetadas, mas o CarPlay sem fio não pode funcionar nesta central. Tente uma conexão USB.</string>
     <string name="bluetooth_will_not_stay_on_hint">Se o Bluetooth não permanecer ligado ali, esta central mantém o Bluetooth para as próprias chamadas e música, e os apps não podem usá-lo. O CarPlay sem fio não pode funcionar nesse caso: use um cabo USB.</string>
@@ -1015,6 +1017,8 @@
     <string name="connection_help_car_hotspot_details_differ">Na Configuração de conexão, toque em Editar hotspot salvo e copie o nome e a senha das configurações de hotspot do carro, depois tente de novo.</string>
     <string name="hotspot_interface_not_found">A interface de hotspot salva no DiPlay não existe neste carro</string>
     <string name="connection_help_hotspot_interface_not_found">Na Configuração de conexão, toque em Editar hotspot salvo, limpe a Interface de hotspot (opcional), depois tente de novo.</string>
+    <string name="settings_hotspot_interface_needed">O Android deste carro não tem serviço de Wi-Fi, e o DiPlay não encontrou nenhuma interface de hotspot</string>
+    <string name="settings_hotspot_interface_needed_help">Na Configuração de conexão, toque em Editar hotspot salvo, digite a interface de rede do hotspot do carro em Interface de hotspot (opcional), depois tente de novo.</string>
     <string name="connection_help_car_hotspot_off">Ligue o hotspot do carro nas configurações do carro, depois tente de novo.</string>
     <string name="last_connection_attempt">Última tentativa de conexão (%1$s): %2$s</string>
     <string name="connection_help_hotspot">Verifique se o hotspot do carro está ligado e se o nome e a senha dele correspondem às configurações do DiPlay. Se disponível, use 5 GHz, depois tente de novo.</string>
@@ -1106,7 +1110,7 @@
     <string name="settings_call_attenuation_description">Abaixa a voz de quem está do outro lado nas chamadas do CarPlay sem mudar o volume de chamadas do carro. Vale na hora, seja qual for a saída que a chamada usa. Deixe em 0 dB, a menos que as suas chamadas soem distorcidas ou ásperas. Em um BYD Han (DiLink 3), as chamadas soaram limpas em cerca de -12 a -16 dB em um teste de audição.</string>
     <string name="settings_car_hotspot_scan_pause_description">Algumas centrais mantêm o próprio cliente Wi-Fi ligado ao lado do hotspot do carro e procuram redes regularmente; cada busca corta a música por um instante. Com isto ligado, o DiPlay pausa essa busca enquanto o CarPlay roda, só nessas centrais. O carro então também não entra sozinho em uma rede conhecida, como o hotspot do seu telefone, até o CarPlay terminar. Desligue para deixar o carro entrar automaticamente. Vale na próxima conexão.</string>
     <string name="settings_fit_screen_shape">Ajustar ao notch e aos cantos arredondados</string>
-    <string name="settings_fit_screen_shape_description">Para um telefone ou tablet usado como central. Mantém os botões e o dock do CarPlay longe do notch da câmera e dos cantos arredondados; os mapas continuam preenchendo a tela. Uma área segura definida no menu da sessão tem prioridade. Vale na próxima conexão.</string>
+    <string name="settings_fit_screen_shape_description">Para um telefone ou tablet usado como central. Mantém os botões e o dock do CarPlay longe do notch da câmera e dos cantos arredondados; os mapas continuam preenchendo a tela. Uma área segura definida no menu da sessão tem prioridade. Vale na próxima conexão; ligar durante uma sessão pode reconectar o CarPlay assim que você voltar a ele.</string>
     <string name="settings_safe_area_fitted_summary">Área segura: ajustada ao notch e aos cantos, %1$d x %2$d em (%3$d, %4$d) de %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">Não disponível</string>
     <string name="settings_wifi_direct_unsupported_help">Escolha Hotspot interno do carro ou Wi-Fi existente / Mesma LAN em Configuração de conexão e tente de novo.</string>

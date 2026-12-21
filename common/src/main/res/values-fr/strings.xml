@@ -201,6 +201,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">Ignorer les modifications et quitter les paramètres</string>
     <string name="disconnect">Déconnecter</string>
+    <string name="session_notification_channel">Connexion CarPlay</string>
+    <string name="session_notification_running">Connexion CarPlay en cours</string>
     <string name="discovering_iphone">Recherche de l’iPhone</string>
     <string name="display_and_performance">Affichage et performances</string>
     <string name="done">OK</string>
@@ -1036,6 +1038,8 @@
     <string name="connection_help_existing_wifi_needs_password">L’iPhone ne démarre CarPlay sans fil que sur un réseau Wi-Fi protégé par un mot de passe. Saisissez le mot de passe WPA2 du routeur dans Configuration de la connexion. Si le routeur n’en a pas, définissez-en un et reconnectez-y la voiture et l’iPhone. Réessayez ensuite.</string>
     <string name="hotspot_interface_not_found">L’interface de point d’accès enregistrée dans DiPlay n’existe pas sur cette voiture</string>
     <string name="connection_help_hotspot_interface_not_found">Dans Configuration de la connexion, touchez Modifier le point d’accès enregistré, videz Interface du point d’accès (facultatif), puis réessayez.</string>
+    <string name="settings_hotspot_interface_needed">L’Android de cette voiture n’a pas de service Wi-Fi et DiPlay n’a trouvé aucune interface de point d’accès</string>
+    <string name="settings_hotspot_interface_needed_help">Dans Configuration de la connexion, touchez Modifier le point d’accès enregistré, saisissez l’interface réseau du point d’accès de la voiture dans Interface du point d’accès (facultatif), puis réessayez.</string>
     <string name="connection_help_car_hotspot_off">Activez le point d’accès dans les paramètres de la voiture, puis réessayez.</string>
     <string name="last_connection_attempt">Dernière tentative de connexion (%1$s) : %2$s</string>
     <string name="last_carplay_connection_problem">Dernière connexion CarPlay (%1$s) : %2$s</string>
@@ -1094,7 +1098,7 @@
     <string name="settings_cluster_speedometer_album_color">Utiliser la couleur de l’album pour le fond du compteur de vitesse</string>
     <string name="settings_cluster_speedometer_album_color_description">Reprend la couleur du cadre de l’album, avec des transitions douces. Conserve l’opacité choisie.</string>
     <string name="settings_fit_screen_shape">Contourner l’encoche et les coins arrondis</string>
-    <string name="settings_fit_screen_shape_description">Pour un téléphone ou une tablette utilisé comme autoradio. Garde les boutons et le dock de CarPlay à l’écart de l’encoche de la caméra et des coins arrondis ; les cartes remplissent toujours l’écran. Une zone de sécurité définie dans le menu de la session est prioritaire. S’applique à la prochaine connexion.</string>
+    <string name="settings_fit_screen_shape_description">Pour un téléphone ou une tablette utilisé comme autoradio. Garde les boutons et le dock de CarPlay à l’écart de l’encoche de la caméra et des coins arrondis ; les cartes remplissent toujours l’écran. Une zone de sécurité définie dans le menu de la session est prioritaire. S’applique à la prochaine connexion ; l’activer pendant une session peut reconnecter CarPlay dès que vous y revenez.</string>
     <string name="settings_safe_area_fitted_summary">Zone de sécurité : ajustée à l’encoche et aux coins, %1$d x %2$d à (%3$d, %4$d) dans %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">Non disponible</string>
     <string name="settings_wifi_direct_unsupported_help">Choisissez Point d’accès intégré de la voiture ou Wi-Fi existant / même réseau local dans Configuration de la connexion, puis réessayez.</string>
