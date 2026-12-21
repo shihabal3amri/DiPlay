@@ -1,11 +1,23 @@
 package com.shilapi.xcertplay
 
+import android.graphics.RectF
 import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.shilapi.xcertplay.panel.TilePalette
+import java.time.Duration
 import java.util.concurrent.ExecutorService
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
@@ -67,6 +80,73 @@ class SidePanelContentsTest {
         assertEquals(Color(DiPlayPalette.of(false).overlayPrimaryText), day.primary)
     }
 
+    @Test fun aSidewaysDragFromTheEdgeFacingCarPlayStillMovesThePanelOverItsTiles() {
+        showComposedPanel()
+        val edge = dp(10).toFloat()
+        val down = SystemClock.uptimeMillis()
+        assertTrue(touch(down, MotionEvent.ACTION_DOWN, edge, 300f))
+        // The tiles keep the touch until it is a drag across the edge.
+        assertNull(get("sidePanelDrag"))
+        touch(down, MotionEvent.ACTION_MOVE, edge + dp(40), 302f)
+        assertNotNull("the edge drag must reach onSidePanelTouch through the tiles", get("sidePanelDrag"))
+        touch(down, MotionEvent.ACTION_MOVE, edge + dp(80), 302f)
+        assertEquals(PANEL_LEFT + dp(80), (panel.layoutParams as FrameLayout.LayoutParams).leftMargin)
+        touch(down, MotionEvent.ACTION_CANCEL, edge + dp(80), 302f)
+        assertNull(get("sidePanelDrag"))
+    }
+
+    @Test fun tilesKeepTapsScrollsAndDragsAwayFromThatEdge() {
+        showComposedPanel()
+        val slop = ViewConfiguration.get(activity).scaledTouchSlop
+        // A tap at the edge stays with the tiles.
+        var down = SystemClock.uptimeMillis()
+        touch(down, MotionEvent.ACTION_DOWN, dp(10).toFloat(), 300f)
+        touch(down, MotionEvent.ACTION_UP, dp(10).toFloat(), 300f)
+        assertNull(get("sidePanelDrag"))
+        // A scroll that starts at the edge stays with the tiles.
+        down = SystemClock.uptimeMillis()
+        touch(down, MotionEvent.ACTION_DOWN, dp(10).toFloat(), 300f)
+        touch(down, MotionEvent.ACTION_MOVE, dp(10).toFloat(), 300f + slop * 4)
+        touch(down, MotionEvent.ACTION_MOVE, dp(10).toFloat() + slop * 6, 300f + slop * 4)
+        touch(down, MotionEvent.ACTION_UP, dp(10).toFloat() + slop * 6, 300f + slop * 4)
+        assertNull(get("sidePanelDrag"))
+        // A sideways drag in the middle of the panel is not an edge drag.
+        down = SystemClock.uptimeMillis()
+        touch(down, MotionEvent.ACTION_DOWN, dp(150).toFloat(), 300f)
+        touch(down, MotionEvent.ACTION_MOVE, dp(190).toFloat(), 300f)
+        assertNull(get("sidePanelDrag"))
+        touch(down, MotionEvent.ACTION_UP, dp(190).toFloat(), 300f)
+        assertEquals(PANEL_LEFT, (panel.layoutParams as FrameLayout.LayoutParams).leftMargin)
+    }
+
+    /**
+     * The panel as a driver has it once it opened: tiles composed and laid out, on the right of the screen with
+     * the edge facing CarPlay on its left. The host here is never created, so the tiles get a started window.
+     */
+    private fun showComposedPanel() {
+        call("ensureSidePanelContents")
+        val window = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        (get("sidePanelCompose") as ComposeView).apply {
+            setViewTreeLifecycleOwner(window)
+            setViewTreeViewModelStoreOwner(window)
+            setViewTreeSavedStateRegistryOwner(window)
+        }
+        set("sidePanelScreen", RectF(0f, 0f, PANEL_LEFT + dp(300).toFloat(), dp(400).toFloat()))
+        set("sidePanelEdge", Gravity.START)
+        window.setContentView(panel, FrameLayout.LayoutParams(dp(300), dp(400), Gravity.TOP or Gravity.LEFT)
+            .apply { leftMargin = PANEL_LEFT })
+        panel.visibility = android.view.View.VISIBLE
+        repeat(5) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)) }
+        assertTrue("the tiles must be composed and laid out", (get("sidePanelCompose") as ComposeView).childCount > 0)
+    }
+
+    private fun touch(down: Long, action: Int, x: Float, y: Float): Boolean {
+        val event = MotionEvent.obtain(down, down + 16, action, x, y, 0)
+        return try { panel.dispatchTouchEvent(event) } finally { event.recycle() }
+    }
+
+    private fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
+
     @Suppress("UNCHECKED_CAST")
     private fun palette(): TilePalette = (get("sidePanelTilePalette") as MutableState<TilePalette?>).value!!
 
@@ -78,5 +158,9 @@ class SidePanelContentsTest {
 
     private fun set(name: String, value: Any?) {
         activity.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(activity, value)
+    }
+
+    private companion object {
+        const val PANEL_LEFT = 600
     }
 }

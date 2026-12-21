@@ -2336,7 +2336,43 @@ open class CarPlayHostActivity : ComponentActivity() {
     // DiPlay's side panel: placed over the part of the stream CarPlay leaves black (placeSidePanel), so it
     // follows the video when it is letterboxed; touches elsewhere still reach the gesture layer and CarPlay.
     private fun buildSidePanel(): LinearLayout {
-        val panel = LinearLayout(this).apply {
+        // The tiles take every touch on them (taps, long presses, the scroll), so the panel's own edge drag
+        // (onSidePanelTouch) would never see one. A drag across the edge that faces CarPlay is taken back
+        // from them here once it passes the touch slop; a tap, a scroll or a held long press stays with them.
+        val panel = object : LinearLayout(this) {
+            private var edgeDown: MotionEvent? = null
+
+            override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        dropEdgeDown()
+                        if (sidePanelScreen != null && nearSidePanelEdge(this, event)) edgeDown = MotionEvent.obtain(event)
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val down = edgeDown ?: return false
+                        val dx = event.x - down.x
+                        val dy = event.y - down.y
+                        val moved = maxOf(Math.abs(dx), Math.abs(dy))
+                        if (moved <= ViewConfiguration.get(context).scaledTouchSlop) return false
+                        edgeDown = null
+                        // The first move past the slop decides, as the tiles' scroll does: along the drag axis and
+                        // before a long press would lift a tile, it is the edge drag, started where the finger went down.
+                        val along = Math.abs(if (sidePanelEdge == Gravity.TOP) dy else dx)
+                        val quick = event.eventTime - down.eventTime < ViewConfiguration.getLongPressTimeout()
+                        val taken = along >= moved && quick && onSidePanelTouch(this, down)
+                        down.recycle()
+                        return taken
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dropEdgeDown()
+                }
+                return false
+            }
+
+            private fun dropEdgeDown() {
+                edgeDown?.recycle()
+                edgeDown = null
+            }
+        }.apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             isClickable = true
@@ -2440,12 +2476,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // Only a touch near that edge drags; the rest of the panel keeps its taps.
-                val distance = when (sidePanelEdge) {
-                    Gravity.TOP -> event.y
-                    Gravity.END -> panel.width - event.x
-                    else -> event.x
-                }
-                if (distance > dp(56)) return false
+                if (!nearSidePanelEdge(panel, event)) return false
                 showSidePanelGripHint()
                 val edge = when (sidePanelEdge) {
                     Gravity.TOP -> params.topMargin.toFloat()
@@ -2497,6 +2528,16 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
         }
         return false
+    }
+
+    // Whether a touch on the panel is close enough to the edge that faces CarPlay to drag that edge.
+    private fun nearSidePanelEdge(panel: View, event: MotionEvent): Boolean {
+        val distance = when (sidePanelEdge) {
+            Gravity.TOP -> event.y
+            Gravity.END -> panel.width - event.x
+            else -> event.x
+        }
+        return distance <= dp(56)
     }
 
     private fun showSidePanelGripHint() {
