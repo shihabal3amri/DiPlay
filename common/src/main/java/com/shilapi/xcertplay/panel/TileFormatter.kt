@@ -145,6 +145,11 @@ object TileFormatter {
         return main.copy(secondary = subText)
     }
 
+    /** The clock tile: "13:05" on a 24-hour head unit, "1:05" on a 12-hour one (no AM/PM, as before). */
+    fun clock(hourOfDay: Int, minute: Int, is24Hour: Boolean): String =
+        if (is24Hour) "%02d:%02d".format(hourOfDay, minute)
+        else "%d:%02d".format((hourOfDay + 11) % 12 + 1, minute)
+
     private fun gear(code: Int) = when (code) {
         1 -> "P"; 2 -> "R"; 3 -> "N"; 4 -> "D"; 5 -> "M"; 6 -> "S"; else -> "—"
     }

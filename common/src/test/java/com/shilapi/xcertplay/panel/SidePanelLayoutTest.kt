@@ -133,6 +133,14 @@ class TileFormatterTest {
         assertEquals("—", cells[0].value)
     }
 
+    @Test fun clockFollowsThe24HourSetting() = assertEquals("13:05", TileFormatter.clock(13, 5, is24Hour = true))
+
+    @Test fun clockFollowsThe12HourSetting() {
+        assertEquals("1:05", TileFormatter.clock(13, 5, is24Hour = false))
+        assertEquals("12:07", TileFormatter.clock(0, 7, is24Hour = false))
+        assertEquals("12:30", TileFormatter.clock(12, 30, is24Hour = false))
+    }
+
     @Test fun absentValueHidesTile() {
         val readout = TileFormatter.value("soc", null)
         assertTrue(!readout.present)

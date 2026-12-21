@@ -226,7 +226,7 @@ private fun BoxScope.DragAffordances(palette: TilePalette, size: TileSize) {
 /** The hero's content for single-value tiles: label line, oversized value with inline unit, subline and arc. */
 @Composable
 private fun HeroValueTile(kind: TileKind, palette: TilePalette) {
-    val readout = readoutFor(kind)
+    val readout = readoutFor(kind, android.text.format.DateFormat.is24HourFormat(LocalContext.current))
     val accent = accentColor(readout, palette)
     val strip = readout.present && !readout.stale && readout.accent != TileAccent.NONE
     Row(Modifier.fillMaxSize()) {
@@ -290,7 +290,7 @@ private fun TileContent(kind: TileKind, item: SidePanelLayout.Placed, palette: T
  */
 @Composable
 private fun ValueTile(kind: TileKind, item: SidePanelLayout.Placed, palette: TilePalette) {
-    val readout = readoutFor(kind)
+    val readout = readoutFor(kind, android.text.format.DateFormat.is24HourFormat(LocalContext.current))
     val accent = accentColor(readout, palette)
     val strip = readout.present && !readout.stale && readout.accent != TileAccent.NONE
     val primary = readout.primaryRes
@@ -501,12 +501,13 @@ private fun readValue(id: String): Pair<Double?, Boolean> {
 }
 
 /** The value a tile shows, read fresh so each recomposition (the live tick or the model revision) picks it up. */
-private fun readoutFor(kind: TileKind): TileReadout {
+private fun readoutFor(kind: TileKind, is24Hour: Boolean): TileReadout {
     val stale = kind.fields.firstOrNull()?.let { readValue(it).second } ?: false
     val readout = when (kind.format) {
         TileFormat.CLOCK -> {
+            // The head unit's 12/24-hour choice, as the panel's clock followed it before the tiles.
             val now = Calendar.getInstance()
-            TileReadout("%02d:%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)))
+            TileReadout(TileFormatter.clock(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), is24Hour))
         }
         TileFormat.BATTERY -> {
             // The built-in card has no field list of its own: it shows SOC over range from the repository.
