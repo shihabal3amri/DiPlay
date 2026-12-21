@@ -144,7 +144,15 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
                 "car Bluetooth music setting can't be given back on this head unit: setPriority() is not available; " +
                     "it stays off until the car's own Bluetooth settings turn it on again"
             }
-            false -> "car Bluetooth music setting give-back refused; DiPlay tries again when it opens"
+            // A refusal for an iPhone the car has forgotten can't turn into a yes later, and its kept note
+            // would stand in the way of every other iPhone's hold. Asked only after a refusal: where the car
+            // takes the value for a forgotten iPhone, it is still given back.
+            false -> if (link.bonded(note.address) == false) {
+                clearHeld()
+                "car Bluetooth music setting not given back: the iPhone is no longer paired with the car"
+            } else {
+                "car Bluetooth music setting give-back refused; DiPlay tries again when it opens"
+            }
         }
     }
 

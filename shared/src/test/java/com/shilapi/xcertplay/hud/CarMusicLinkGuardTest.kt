@@ -350,6 +350,40 @@ class CarMusicLinkGuardTest {
     }
 
     @Test
+    fun aRefusedGiveBackForAnIphoneNoLongerPairedDropsItsNote() {
+        // The car forgot the other iPhone: its note can never be given back, and kept it would stop every
+        // later hold. Bluetooth that can't be read (off) is no proof of that, so the note stays then.
+        val other = "11:22:33:44:55:66"
+        val gone = FakeJournal(held = HeldPriority(other, 100))
+        val unpaired = FakeLink(priorities = mutableMapOf(other to 0, phone to 100), paired = false, setPriorityResult = false)
+        val line = CarMusicLinkGuard(gone).restore(unpaired)
+        assertEquals(listOf("setPriority $other 100"), unpaired.calls)
+        assertEquals("car Bluetooth music setting not given back: the iPhone is no longer paired with the car", line)
+        assertNull(gone.held)
+        assertFalse(CarMusicLinkGuard(gone).pending())
+
+        // The next session's iPhone is held again once the note is gone.
+        unpaired.setPriorityResult = true
+        assertTrue(CarMusicLinkGuard(gone).hold(unpaired, phone)!!.startsWith("car Bluetooth music held off"))
+        assertEquals(HeldPriority(phone, 100), gone.held)
+
+        val unknown = FakeJournal(held = HeldPriority(other, 100))
+        val unreadable = FakeLink(paired = null, setPriorityResult = false)
+        assertTrue(CarMusicLinkGuard(unknown).restore(unreadable)!!.contains("give-back refused"))
+        assertEquals(HeldPriority(other, 100), unknown.held)
+    }
+
+    @Test
+    fun aGiveBackTheCarTakesIsNotStoppedByAnIphoneNoLongerPaired() {
+        // Stock Android 9 and 10 store the value for any address: the give-back goes through as before.
+        val journal = FakeJournal(held = HeldPriority(phone, 100))
+        val link = FakeLink(priorities = mutableMapOf(phone to 0), paired = false)
+        assertEquals("car Bluetooth music setting given back (100)", CarMusicLinkGuard(journal).restore(link))
+        assertEquals(100, link.priorities!![phone])
+        assertNull(journal.held)
+    }
+
+    @Test
     fun aNoteIsDroppedWhenTheCarHasPutAValueOfItsOwnThere() {
         // Unpaired and paired again since the switched-off drive: the car's value is "undefined" now. Holding
         // it could not be undone, and the old note must not write ON over it at the end of the session.
