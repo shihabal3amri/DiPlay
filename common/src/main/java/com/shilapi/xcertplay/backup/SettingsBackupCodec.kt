@@ -34,6 +34,9 @@ object SettingsBackupCodec {
         "speech_without_8_16_khz", "car_bluetooth_audio", "car_music_link_drop", "call_echo_cancellation", "call_voice_filter",
         "call_speakerphone", "call_media_output",
         "smooth_video", "direct_video_output", "low_latency_decoder", "mtk_decoder_tuning", "fps_counter",
+        // With the values it saved: the three settings it changes travel too, and only the switch undoes them.
+        "weak_device_mode", "weak_device_prev_display_scale_percent", "weak_device_prev_direct_video_output",
+        "weak_device_prev_wireless_music_buffer_millis",
         "adb_cluster_activity_enabled", "platform21_cluster_enabled", "generic_cluster_enabled",
         "center_map_overlay", "center_map_auto_hide",
         "center_map_follows_dashboard", "settings_gesture_fingers", "display_width_physical_mm",
@@ -43,8 +46,10 @@ object SettingsBackupCodec {
         "declare_automatic_appearance",
         "black_corner_radius_dp", "fit_screen_shape",
         "adapt_pip_resolution", "auto_start_on_boot", "bt_suspend_during_carplay", "hide_byd_call_popup",
+        "bluetooth_auto_on",
         "launcher_bubble", "launcher_bubble_size",
         "bt_suspend_delay_seconds", "location_reporting_enabled", "external_controller", "usb_charging_current",
+        "limit_control_connections",
     )
 
     /** Families of layout settings with many keys and nothing sensitive in them. */
@@ -63,14 +68,15 @@ object SettingsBackupCodec {
         "speech_without_8_16_khz", "car_bluetooth_audio", "car_music_link_drop", "call_echo_cancellation",
         "call_voice_filter", "call_speakerphone", "call_media_output",
         "smooth_video", "direct_video_output", "low_latency_decoder", "mtk_decoder_tuning", "fps_counter",
+        "weak_device_mode", "weak_device_prev_direct_video_output",
         "adb_cluster_activity_enabled", "platform21_cluster_enabled", "generic_cluster_enabled",
         "center_map_overlay", "center_map_auto_hide", "center_map_follows_dashboard",
         "right_hand_drive", "hide_top_bar", "hide_bottom_bar", "temporary_system_bars",
         "harman_fullscreen", "carplay_same_task", "safe_area_draw_outside",
         "main_display_disable_safe_area", "declare_automatic_appearance", "fit_screen_shape",
-        "adapt_pip_resolution", "auto_start_on_boot", "bt_suspend_during_carplay",
+        "adapt_pip_resolution", "auto_start_on_boot", "bt_suspend_during_carplay", "bluetooth_auto_on",
         "hide_byd_call_popup", "launcher_bubble",
-        "location_reporting_enabled", "external_controller",
+        "location_reporting_enabled", "external_controller", "limit_control_connections",
     )
     private val AIRPLAY_INT_KEYS = setOf(
         "ui_scale_percent", "display_scale_tenths", "display_scale_percent",
@@ -80,6 +86,7 @@ object SettingsBackupCodec {
         "media_buffer_ms", "wired_media_buffer_ms", "ambient_delay_seconds",
         "settings_gesture_fingers", "display_width_physical_mm",
         "black_corner_radius_dp", "launcher_bubble_size", "bt_suspend_delay_seconds",
+        "weak_device_prev_display_scale_percent", "weak_device_prev_wireless_music_buffer_millis",
         // Fixed keys of the carplay_night_ prefix family.
         "carplay_night_start_minute", "carplay_night_end_minute",
     )

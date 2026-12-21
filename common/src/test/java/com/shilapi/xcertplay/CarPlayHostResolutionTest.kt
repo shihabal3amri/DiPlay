@@ -119,6 +119,14 @@ class CarPlayHostResolutionTest {
         assertTrue(config(100).declareAutomaticAppearance)
     }
 
+    @Test fun theConnectionLimitsFollowTheirSettingAndAreOffUntilTheDriverTurnsThemOn() {
+        assertFalse(config(100).limitControlConnections)
+        AirPlayPersistence.saveLimitControlConnections(activity, true)
+        assertTrue(config(100).limitControlConnections)
+        AirPlayPersistence.saveLimitControlConnections(activity, false)
+        assertFalse(config(100).limitControlConnections)
+    }
+
     private fun config(percent: Int, uiPercent: Int = 100, width: Int = 1920, height: Int = 990): AirPlayConfig {
         set("displayScalePercent", percent)
         set("uiScalePercent", uiPercent)

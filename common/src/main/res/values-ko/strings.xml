@@ -118,6 +118,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Android 헤드 유닛용 독립형 CarPlay 수신기입니다. 유선 및 무선 연결은 헤드 유닛에서 실행되며 로컬 인증을 사용합니다. 일반 iPhone은 탈옥, Mac, 동글 또는 로그인 없이 연결할 수 있습니다.\n\n이 미리보기는 실험적인 액세서리 식별 정보를 사용합니다. 모든 iPhone 및 헤드 유닛과의 호환성을 계속 테스트 중입니다. Apple 인증 제품이 아닙니다.</string>
     <string name="android_9_compatibility">Android 9 호환성</string>
     <string name="app_permissions">앱 권한</string>
+    <string name="settings_permissions">권한</string>
+    <string name="settings_permissions_summary">DiPlay에 필요한 모든 권한을 한곳에 모았습니다. 기능 스위치는 각 기능에 그대로 있습니다.</string>
+    <string name="settings_permission_overlay_missing">다른 앱 위에 표시: 허용되지 않음.</string>
+    <string name="settings_permission_overlay_open">다른 앱 위에 표시 허용</string>
+    <string name="settings_permission_accessibility_missing">접근성 서비스가 꺼져 있습니다. USB 확인을 자동으로 처리할 수 없습니다.</string>
+    <string name="settings_permission_grant_adb_hint">로컬 ADB로 접근성, 사용 정보 접근, 다른 앱 위에 표시를 허용합니다. 시스템 설정과 앱 권한은 위 버튼을 사용합니다.</string>
+    <string name="settings_permission_grant_adb">ADB 권한 부여</string>
+    <string name="settings_permission_open">권한 열기</string>
     <string name="app_settings">앱 설정</string>
     <string name="apply_and_reconnect">적용 후 다시 연결</string>
     <string name="audio">오디오</string>
@@ -175,6 +183,8 @@
     <string name="connect_when_diplay_opens">DiPlay를 열 때 연결</string>
     <string name="connect_when_iphone_bluetooth_connects">선택한 iPhone이 다시 연결되면 연결</string>
     <string name="connect_when_iphone_bluetooth_connects_description">차량이 깨어난 후 DiPlay를 열고, 선택한 iPhone이 Bluetooth로 연결되면 무선 CarPlay를 시작합니다. 일부 헤드 유닛은 백그라운드 실행을 제한합니다.</string>
+    <string name="settings_bluetooth_auto_on">Bluetooth 자동으로 켜기</string>
+    <string name="settings_bluetooth_auto_on_description">차량이 절전 상태일 때 Android Bluetooth를 끄는 헤드 유닛용입니다. DiPlay를 열거나 무선 CarPlay를 시작할 때 Bluetooth가 꺼져 있으면 DiPlay가 켭니다. DiPlay가 실행 중일 때 Bluetooth를 끄면 차량이 절전 상태에서 깨어나거나 DiPlay가 다시 시작될 때까지 꺼진 상태로 유지됩니다. Android 13 이상에서는 ADB가 필요합니다.</string>
     <string name="connect_with_usb">USB로 연결</string>
     <string name="connect_your_iphone_with_a_usb_cable">USB 케이블로 iPhone 연결</string>
     <string name="connecting_bluetooth">Bluetooth 연결 중</string>
@@ -689,6 +699,7 @@
     <string name="hotspot_control_timeout">차량 핫스팟을 기다리는 동안 시간이 초과되었습니다. 차량 설정에서 핫스팟을 여세요.</string>
     <string name="hotspot_control_failed">차량이 핫스팟을 시작하지 못했습니다. 차량 설정에서 핫스팟을 여세요.</string>
     <string name="byd_adb_features">BYD 기능 · ADB 필요</string>
+    <string name="settings_car_hotspot_adb">ADB를 통한 차량 핫스팟</string>
     <string name="location_reporting_reconnects">이 설정을 변경하면 연결 중인 CarPlay 세션이 다시 연결됩니다.</string>
     <string name="diagnostic_report_saved_in_app">공개 저장 위치를 사용할 수 없어 보고서를 DiPlay 내에 비공개로 저장했습니다. 여기서 공유하거나 확인할 수 있습니다. 자동으로 전송되지 않습니다.</string>
     <string name="diagnostic_report_saved_to_path">보고서를 다음 위치에 저장했습니다:\n%1$s\n\n여기서 공유하거나 확인할 수도 있습니다. 자동으로 전송되지 않습니다.</string>
@@ -797,7 +808,7 @@
     <string name="settings_car_bluetooth_audio">차량 Bluetooth로 CarPlay 오디오 재생 (실험 기능)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay는 iPhone에 CarPlay 오디오를 제공하지 않으므로 음악, 내비게이션 및 통화는 iPhone과 차량 간 Bluetooth 연결을 통해 재생되어야 합니다. iPhone을 차량과 페어링된 상태로 두고 차량의 오디오 소스로 Bluetooth를 선택하세요. 소리가 iPhone에서 재생되면 이 기능을 끄세요. 세션 중에 이 변경을 적용하면 CarPlay가 다시 연결됩니다.</string>
     <string name="settings_car_music_link_drop">CarPlay 중 차량 Bluetooth 음악 연결 끊기 (실험 기능)</string>
-    <string name="settings_car_music_link_drop_description">일부 헤드 유닛에서는 차량 자체의 iPhone Bluetooth 음악 연결이 CarPlay 음악이 시작되자마자 일시 정지시킵니다. 켜면 CarPlay가 실행되는 동안 DiPlay가 이 세션의 iPhone과의 음악 연결만 끊고, CarPlay가 끝나면 다시 연결을 시도합니다. 일부 헤드 유닛에서는 이것이 불가능하며, CarPlay가 끝난 뒤에도 차량 Bluetooth 음악이 꺼진 채로 남을 수 있습니다. 차량 Bluetooth 통화와 페어링은 유지됩니다. CarPlay 오디오가 차량 Bluetooth로 재생될 때는 아무것도 하지 않습니다. 케이블 연결에서는 DiPlay에서 선택한 iPhone을 사용합니다. 다음 연결부터 적용됩니다.</string>
+    <string name="settings_car_music_link_drop_description">일부 헤드 유닛에서는 차량 자체의 iPhone Bluetooth 음악 연결이 CarPlay 음악이 시작되자마자 일시 정지시킵니다. 켜면 CarPlay가 실행되는 동안 DiPlay가 이 세션의 iPhone과의 음악 연결만 끊고, CarPlay가 끝나면 다시 연결을 시도합니다. 일부 헤드 유닛에서는 이것이 불가능하며, CarPlay가 끝난 뒤에도 차량 Bluetooth 음악이 꺼진 채로 남을 수 있습니다. 헤드 유닛이 허용하는 경우 DiPlay는 CarPlay가 실행되는 동안 이 iPhone에 대한 차량 Bluetooth 음악 설정도 끄고, CarPlay가 끝나면 다시 켭니다. 그 전에 헤드 유닛이 꺼지면 다음에 DiPlay를 열 때 다시 켭니다. 차량 Bluetooth 통화와 페어링은 유지됩니다. CarPlay 오디오가 차량 Bluetooth로 재생될 때는 아무것도 하지 않습니다. 케이블 연결에서는 DiPlay에서 선택한 iPhone을 사용합니다. 다음 연결부터 적용됩니다.</string>
     <string name="call_echo_cancellation">통화 에코 제거 (실험 기능)</string>
     <string name="call_echo_cancellation_description">CarPlay 통화 중 상대방에게 전달되는 스피커 에코를 줄입니다. 결과는 헤드 유닛에 따라 다릅니다. 다음 CarPlay 연결부터 적용됩니다.</string>
     <string name="call_voice_filter">더 선명한 통화 음성 (실험 기능)</string>
@@ -828,6 +839,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">네트워크를 스캔하려면 차량 Wi-Fi를 켜세요.</string>
     <string name="settings_wifi_channel_scan_band_change">현재 선택은 %1$s입니다. 채널 %2$d을 사용하면 Wi-Fi Direct가 2.4 GHz로 전환됩니다.</string>
     <string name="settings_wifi_channel_scan_session_running">CarPlay가 연결된 동안에는 스캔할 수 없습니다.</string>
+    <string name="settings_weak_device_mode">저사양 헤드 유닛 모드 (실험 기능)</string>
+    <string name="settings_weak_device_mode_description" formatted="false">느린 헤드 유닛용 스위치 하나: 해상도가 75%보다 높으면 75%로 낮추고, 직접 영상 출력을 사용하며, 음악 버퍼(무선 CarPlay)를 가장 안정적인 값으로 설정합니다(음악 시작과 일시 정지가 늦어집니다). 켜져 있는 동안에는 화면 조정이 적용되지 않습니다. 끄면 켜져 있는 동안 해당 설정에 가한 변경이 모두 되돌려집니다. 다음 CarPlay 연결부터 적용됩니다.</string>
     <string name="settings_fps_counter">FPS 표시기</string>
     <string name="settings_fps_counter_description">CarPlay 오른쪽 위에 초당 표시 프레임 수(50 이상은 녹색, 30 이상은 노란색, 그 미만은 빨간색), iPhone에서 초당 수신한 프레임 수, 디코딩 시간을 표시합니다. 정지 화면에서는 iPhone이 프레임을 보내지 않으므로 표시되는 프레임 수가 적습니다.</string>
     <string name="car_button_in_carplay">CarPlay의 차량 버튼</string>
@@ -921,7 +934,13 @@
     <string name="update_install">%1$s 설치</string>
     <string name="update_failed">업데이트 실패</string>
     <string name="update_available_home">업데이트 사용 가능</string>
+    <string name="update_available_dialog_message">DiPlay %1$s 버전을 사용할 수 있습니다. 지금 다운로드하거나 나중에 설정 → 정보에서 설치하세요.</string>
     <string name="update_saved_to">%1$s에 저장됨</string>
+    <string name="update_installed_version">설치된 버전: %1$s</string>
+    <string name="update_latest_version">사용 가능한 최신 버전: %1$s</string>
+    <string name="update_release_notes">릴리스 노트:</string>
+    <string name="update_no_release_notes">릴리스 노트가 없습니다.</string>
+    <string name="update_no_internet">GitHub에 연결하지 못했습니다. 인터넷 연결을 확인한 후 다시 시도하세요.</string>
     <string name="backup_title">설정 백업</string>
     <string name="backup_open">휴대전화에서 백업 또는 복원</string>
     <string name="backup_open_description">같은 네트워크에 연결된 휴대전화 브라우저에서 DiPlay 설정을 내보내거나 가져올 수 있도록 QR 코드를 표시합니다. 페이지를 나가면 서비스가 중지됩니다.</string>
@@ -934,6 +953,8 @@
     <string name="backup_import_invalid">이 파일은 DiPlay 설정 백업 파일이 아닙니다.</string>
     <string name="settings_background_update_checks">백그라운드에서 업데이트 확인</string>
     <string name="settings_background_update_checks_description">DiPlay가 하루에 한 번 GitHub에서 새 버전을 확인해 홈 화면에 표시합니다. 탭하지 않으면 다운로드하지 않습니다.</string>
+    <string name="settings_update_offer_dialog">업데이트를 찾으면 대화상자 표시</string>
+    <string name="settings_update_offer_dialog_description">하루 한 번의 확인에서 새 버전을 찾으면 DiPlay가 홈 화면에서 다운로드할지 한 번 묻습니다. CarPlay가 실행 중이거나 시작 중일 때는 묻지 않습니다. 차량이 움직이고 있는지는 확인하지 않습니다.</string>
     <string name="setup_guide">설정 안내</string>
     <string name="setup_guide_description">DiLink 버전을 확인하고 연결 방식을 선택한 뒤 차량에 맞는 기능을 켜세요.</string>
     <string name="setup_step_of">%1$d/%2$d단계</string>

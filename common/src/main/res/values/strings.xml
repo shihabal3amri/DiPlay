@@ -118,6 +118,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">An independent CarPlay receiver for Android head units. Wired and wireless connections run on the head unit, with local authentication. A standard iPhone can connect without a jailbreak, Mac, dongle or sign-in.\n\nThis preview uses an experimental accessory identity. Compatibility with every iPhone and head unit is still being tested. It is not an Apple-certified product.</string>
     <string name="android_9_compatibility">Android 9 compatibility</string>
     <string name="app_permissions">App permissions</string>
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_permissions_summary">Every permission DiPlay needs, in one place. Feature switches stay with their features.</string>
+    <string name="settings_permission_overlay_missing">Draw over other apps: not allowed.</string>
+    <string name="settings_permission_overlay_open">Allow drawing over other apps</string>
+    <string name="settings_permission_accessibility_missing">Accessibility service is off. USB prompts cannot be confirmed automatically.</string>
+    <string name="settings_permission_grant_adb_hint">Grants accessibility, usage access and draw-over-apps over local ADB. System settings and app permissions use the buttons above.</string>
+    <string name="settings_permission_grant_adb">Grant ADB permissions</string>
+    <string name="settings_permission_open">Open Permissions</string>
     <string name="app_settings">App settings</string>
     <string name="apply_and_reconnect">Apply and reconnect</string>
     <string name="audio">Audio</string>
@@ -175,6 +183,8 @@
     <string name="connect_when_diplay_opens">Connect when DiPlay opens</string>
     <string name="connect_when_iphone_bluetooth_connects">Connect when the selected iPhone reconnects</string>
     <string name="connect_when_iphone_bluetooth_connects_description">After the car wakes, open DiPlay and start wireless CarPlay when the selected iPhone connects over Bluetooth. Some head units restrict background launches.</string>
+    <string name="settings_bluetooth_auto_on">Turn on Bluetooth automatically</string>
+    <string name="settings_bluetooth_auto_on_description">For head units that turn Android Bluetooth off while the car sleeps. When DiPlay opens or wireless CarPlay starts and Bluetooth is off, DiPlay turns it on. If you turn Bluetooth off while DiPlay is running, it stays off until the car has slept or DiPlay restarts. Android 13 and newer need ADB.</string>
     <string name="connect_with_usb">Connect with USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Connect your iPhone with a USB cable</string>
     <string name="connecting_bluetooth">Connecting Bluetooth</string>
@@ -700,6 +710,7 @@
     <string name="hotspot_control_timeout">Timed out waiting for the car hotspot. Open the hotspot in car settings.</string>
     <string name="hotspot_control_failed">The car could not start its hotspot. Open the hotspot in car settings.</string>
     <string name="byd_adb_features">BYD features · needs ADB</string>
+    <string name="settings_car_hotspot_adb">Car hotspot over ADB</string>
     <string name="location_reporting_reconnects">Changing this setting reconnects an active CarPlay session.</string>
     <string name="diagnostic_report_saved_in_app">Your report was saved privately in DiPlay because a public save location was unavailable. Share it or view it here. Nothing is sent automatically.</string>
     <string name="diagnostic_report_saved_to_path">Your report was saved to:\n%1$s\n\nYou can also share it or view it here. Nothing is sent automatically.</string>
@@ -808,7 +819,7 @@
     <string name="settings_car_bluetooth_audio">CarPlay audio over the car\'s Bluetooth (experimental)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay offers the iPhone no CarPlay audio, so music, navigation and calls should go over the iPhone\'s Bluetooth connection with the car. Keep the iPhone paired with the car and choose Bluetooth as the car\'s audio source. If the sound plays on the iPhone instead, turn this off. During an active session, applying this change reconnects CarPlay.</string>
     <string name="settings_car_music_link_drop">Drop the car\'s Bluetooth music during CarPlay (experimental)</string>
-    <string name="settings_car_music_link_drop_description">On some head units the car\'s own Bluetooth music link with the iPhone pauses CarPlay music as soon as it starts. With this on, DiPlay drops only that music link to this session\'s iPhone while CarPlay runs and tries to connect it again when CarPlay ends; on some head units that isn\'t possible, and the car\'s Bluetooth music can stay off after CarPlay ends. Calls over the car\'s Bluetooth and the pairing stay. Does nothing when CarPlay audio plays over the car\'s Bluetooth. Over a cable it uses the iPhone chosen in DiPlay. Applies at the next connection.</string>
+    <string name="settings_car_music_link_drop_description">On some head units the car\'s own Bluetooth music link with the iPhone pauses CarPlay music as soon as it starts. With this on, DiPlay drops only that music link to this session\'s iPhone while CarPlay runs and tries to connect it again when CarPlay ends; on some head units that isn\'t possible, and the car\'s Bluetooth music can stay off after CarPlay ends. Where the head unit allows it, DiPlay also turns off the car\'s own Bluetooth music setting for that iPhone while CarPlay runs and turns it back on afterwards; if the head unit is switched off before that, DiPlay turns it back on the next time it opens. Calls over the car\'s Bluetooth and the pairing stay. Does nothing when CarPlay audio plays over the car\'s Bluetooth. Over a cable it uses the iPhone chosen in DiPlay. Applies at the next connection.</string>
     <string name="call_echo_cancellation">Call echo cancellation (experimental)</string>
     <string name="call_echo_cancellation_description">Tries to reduce speaker echo sent to the other person during CarPlay calls. Results depend on the head unit. Applies at the next CarPlay connection.</string>
     <string name="call_voice_filter">Clearer call voices (experimental)</string>
@@ -839,6 +850,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">Turn on the car\'s Wi-Fi to scan for networks.</string>
     <string name="settings_wifi_channel_scan_band_change">Your current choice is %1$s. Using channel %2$d will switch Wi-Fi Direct to 2.4 GHz.</string>
     <string name="settings_wifi_channel_scan_session_running">Scanning is unavailable while CarPlay is connected.</string>
+    <string name="settings_weak_device_mode">Weak head-unit mode (experimental)</string>
+    <string name="settings_weak_device_mode_description">One switch for slow head units: lowers Resolution to 75% if it is higher, uses Direct video output and sets Music buffer (wireless CarPlay) to its most stable value, so music starts and pauses later. While it is on, Picture adjustments do not apply. Turning it off undoes any change made to those settings while it was on. Applies at the next CarPlay connection.</string>
     <string name="settings_fps_counter">FPS counter</string>
     <string name="settings_fps_counter_description">Shows a counter in the top-right corner of CarPlay: frames shown per second (green from 50, yellow from 30, red below), frames received from the iPhone per second, and the decode time. A still screen shows few frames because the iPhone sends none.</string>
     <string name="fps_counter_text" translatable="false">%1$d FPS\nRX %2$d · %3$s</string>
@@ -938,7 +951,13 @@
     <string name="update_install">Install %1$s</string>
     <string name="update_failed">Update failed</string>
     <string name="update_available_home">Update available</string>
+    <string name="update_available_dialog_message">DiPlay %1$s is available. Download it now, or install it later from Settings → About.</string>
     <string name="update_saved_to">Saved to %1$s</string>
+    <string name="update_installed_version">Installed version: %1$s</string>
+    <string name="update_latest_version">Latest available version: %1$s</string>
+    <string name="update_release_notes">Release notes:</string>
+    <string name="update_no_release_notes">No release notes available.</string>
+    <string name="update_no_internet">DiPlay could not reach GitHub. Check the internet connection and try again.</string>
     <string name="backup_title">Back up settings</string>
     <string name="backup_open">Back up or restore on a phone</string>
     <string name="backup_open_description">Show a QR code so a phone browser on the same network can export or import DiPlay settings. The service stops when you leave the page.</string>
@@ -951,6 +970,8 @@
     <string name="backup_import_invalid">This file is not a DiPlay settings backup.</string>
     <string name="settings_background_update_checks">Check for updates in the background</string>
     <string name="settings_background_update_checks_description">Once a day, DiPlay checks GitHub for a new version and shows it on the home screen. It never downloads without your tap.</string>
+    <string name="settings_update_offer_dialog">Show a dialog when an update is found</string>
+    <string name="settings_update_offer_dialog_description">When the daily check finds a new version, DiPlay also asks once on its home screen whether to download it. It does not ask while CarPlay is running or starting. It does not check whether the car is moving.</string>
     <string name="setup_guide">Setup guide</string>
     <string name="setup_guide_description">Find your DiLink version, choose a connection and turn on the features that suit your car.</string>
     <string name="setup_step_of">STEP %1$d OF %2$d</string>

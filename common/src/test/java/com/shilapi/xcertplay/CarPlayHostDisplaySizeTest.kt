@@ -896,6 +896,27 @@ class CarPlayHostDisplaySizeTest {
         }
     }
 
+    @Test fun exitGivesTheCarsBluetoothMusicBackBeforeTheProcessEnds() {
+        // The delayed restore would come 20 s later, and the process is gone by then.
+        val sink = CarMusicSink.heldBySession(activity)
+        ShadowProcess.clearKilledProcesses()
+        try {
+            invoke("exitApplication")
+            // The calls are made on the main thread, so it has to run while the teardown waits for them.
+            val teardown = Thread { (getField("teardownExecutor") as PausedExecutorService).runAll() }
+            teardown.start()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (teardown.isAlive && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                teardown.join(5)
+            }
+            assertEquals(listOf("setPriority 100"), sink.calls)
+            assertTrue(ShadowProcess.wasKilled(Process.myPid()))
+        } finally {
+            ShadowProcess.clearKilledProcesses()
+        }
+    }
+
     @Test @Config(sdk = [30]) fun teardownRechecksStartupPrerequisites() {
         allowStartup()
         startSession()

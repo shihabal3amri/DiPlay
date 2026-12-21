@@ -19,5 +19,9 @@
     <string name="carplay_night_schedule_same_time">Les heures de début et de fin doivent être différentes.</string>
     <string name="carplay_night_hint">Enregistrez et revenez à CarPlay pour appliquer.</string>
     <string name="carplay_night_ambient_hint">Utilise le seuil et le délai ci-dessous. Sans capteur de luminosité, suit Android.</string>
+    <string name="settings_ambient_sensor_unavailable">Capteur de luminosité : indisponible. Cet autoradio ne met pas de capteur de luminosité à la disposition des apps. Choisissez plutôt « %1$s » ou « %2$s ».</string>
+    <string name="settings_ambient_sensor_waiting">Capteur de luminosité : disponible, en attente de mesures</string>
+    <string name="settings_ambient_sensor_silent">Capteur de luminosité : disponible, mais il n’envoie aucune mesure. Choisissez plutôt « %1$s » ou « %2$s ».</string>
+    <string name="settings_ambient_sensor_reading">Capteur de luminosité : disponible, %1$d lux actuellement</string>
     <string name="carplay_night_time_note">Quand l’apparence est réglée sur Automatique dans les réglages de CarPlay, CarPlay tient aussi compte de l’heure de l’iPhone. Même si vous choisissez Toujours jour, CarPlay peut rester sombre la nuit.</string>
 </resources>

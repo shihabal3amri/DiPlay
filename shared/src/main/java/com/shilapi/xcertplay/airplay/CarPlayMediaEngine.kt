@@ -250,6 +250,13 @@ class CarPlayMediaEngine(
         if (capture != null) audioCaptures[streamKey] = capture
         val clockProbe = RtpClockProbe()
         val microphoneStart = microphone?.let { config -> MicrophoneStart { sink.onMicrophoneStarted(streamId, config) } }
+        // Atomic with TEARDOWN, which removes the pending entry before it stops the microphone.
+        fun whileMicrophonePending(start: () -> Unit) {
+            pendingMicrophone.computeIfPresent(streamKey) { _, pending ->
+                if (pending === microphone) start()
+                pending
+            }
+        }
         val audio = AudioStream(key, type, session::logDebug)
         val (dataPort, controlPort) = audio.listen(
             object : AudioStream.Listener {
@@ -257,7 +264,7 @@ class CarPlayMediaEngine(
                     meta.firstSample = firstSample
                     meta.originNs = System.nanoTime()
                     sink.onAudioStarted(streamId, format, firstSample)
-                    microphoneStart?.onDownlink()
+                    microphoneStart?.onDownlink(::whileMicrophonePending)
                 }
 
                 override fun onRtp(rtp: ByteArray, sample: Int) {
@@ -289,12 +296,8 @@ class CarPlayMediaEngine(
         audioMeta[streamKey] = meta
         if (microphoneStart != null && MicrophoneStart.startsWithoutDownlink(audioType)) {
             microphoneStart.scheduleSilentStart(microphoneScheduler, MicrophoneStart.SILENT_START_MILLIS) { startNow ->
-                // Atomic with TEARDOWN, which removes the pending entry before it stops the microphone.
                 var started = false
-                pendingMicrophone.computeIfPresent(streamKey) { _, pending ->
-                    if (pending === microphone) started = startNow()
-                    pending
-                }
+                whileMicrophonePending { started = startNow() }
                 if (started) {
                     session.logDebug(
                         "Audio: microphone started without downlink audio type=$type audioType=$audioType " +
@@ -603,7 +606,8 @@ class CarPlayMediaEngine(
             .forEach { sink.onScreenStreamActive(it.type, false) }
         sessionStreams.forEach { streams.remove(it)?.close() }
         audioMeta.clear()
-        pendingMicrophone.clear()
+        // Only this session's: a microphone starts, and TEARDOWN stops it, only while its entry is here.
+        pendingMicrophone.keys.filter { it.session === session }.forEach { pendingMicrophone.remove(it) }
         audioCaptures.values.forEach(AudioPacketCapture::close)
         audioCaptures.clear()
     }

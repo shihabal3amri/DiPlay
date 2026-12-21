@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay
 
 import android.content.Context
+import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import com.shilapi.xcertplay.hud.BydCallPopupGuard
 import com.shilapi.xcertplay.hud.BydOutputSettings
 
@@ -16,6 +17,9 @@ internal object DiagnosticSettingsReport {
         callSettings(context),
         "Multi-window resolution: adapt_pip_resolution=${AirPlayPersistence.loadAdaptPipResolution(context)}",
         BydOutputSettings.clusterSongDiagnosticReport(context),
+        // Whether DiPlay may turn Android Bluetooth on, and what came of it (#918).
+        "Automatic Bluetooth: bluetooth_auto_on=${AirPlayPersistence.loadBluetoothAutoOn(context)}; " +
+            "since app start: last=${BydBluetoothSuspend.lastTurnOn}",
         StartupPhonePicker.diagnosticLine(DiPlayPreferences.askWhichIphone(context)),
     )
 
