@@ -80,14 +80,19 @@ internal object CarPlayVideo : CarPlayVideoListener {
     private var deferredUiUntil = 0L
     private val retiredItems = LinkedHashSet<String>()
     private var closedLiveSource: String? = null
-    private var closedLiveByBack = false // else the iPhone ended it
+    /** Left with Back or for another app's item; only a channel that the iPhone ended itself may start without a tap. */
+    private var closedLiveNeedsTap = false
     /**
      * The item that Back on a live stream or the end of a video took off the screen. The iPhone keeps it in the
      * queue and can go on with a play command alone, without queuing it again.
      */
     private data class ClosedItem(val stream: Long, val uuid: Any?, val url: String, val streaming: Boolean,
-        val app: String?, val live: Boolean, val startMillis: Int = 0, val videoButtonUntil: Long = 0L)
+        val app: String?, val live: Boolean, val startMillis: Int = 0)
     private var closedItem: ClosedItem? = null
+    /** Until then the iPhone may bring back the closed live channel, because the driver tapped the video button. */
+    private var videoButtonUntil = 0L
+    /** Back on a stream whose playlist had not loaded: it can be a live channel, which repeats its play command. */
+    private var reopenNeedsButton = false
     /** Streams that another one took the player from, with the source of the live channel that was playing, if any. */
     private val supersededStreams = LinkedHashMap<Long, String?>()
     private val inactiveItems = LinkedHashMap<Long, Any?>()
@@ -330,7 +335,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
         tapTracking = false
         retiredItems.clear()
         closedLiveSource = null
-        closedLiveByBack = false
+        closedLiveNeedsTap = false
         closedItem = null
         supersededStreams.clear()
         inactiveItems.clear()
@@ -355,6 +360,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
     }
 
     override fun onVideoUiRequested() {
+        val receivedAt = SystemClock.uptimeMillis()
         val generation = commandGeneration
         main.post {
             if (generation != commandGeneration) {
@@ -367,11 +373,13 @@ internal object CarPlayVideo : CarPlayVideoListener {
             }
             if (VideoInCar.allowed) deferredUiUntil = SystemClock.uptimeMillis() + LIVE_OPEN_REQUEST_MILLIS
             if (url == null || !VideoInCar.allowed) {
-                // Opening the closed item at once would flash the last channel when the driver picked another one.
-                closedItem?.let {
-                    note("video UI request waiting for the iPhone to play or queue an item")
-                    if (hasTapRequest(SystemClock.uptimeMillis())) closedItem = it.copy(videoButtonUntil = deferredUiUntil)
-                }
+                // A finished video plays again, as it would after Back. The iPhone keeps it in its queue and may send
+                // no play command with the request.
+                closedItem?.takeIf { !it.live }?.let { if (reopenClosedItem(it.stream, receivedAt)) return@post }
+                // A closed live channel opens only with the iPhone's next play command or item. When the driver picked
+                // another channel, the old one can still show until the new item arrives.
+                if (closedItem != null) note("video UI request waiting for the iPhone to play or queue an item")
+                if (hasTapRequest(SystemClock.uptimeMillis())) videoButtonUntil = deferredUiUntil
                 show()
                 return@post
             }
@@ -409,7 +417,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
     /** Play or pause from the car (wheel or on-screen button); tells the iPhone at once. Main thread. */
     fun setPlaying(next: Boolean) {
         playbackStateRevision++
-        if (next) dismissedByUser = false
+        if (next) {
+            dismissedByUser = false
+            reopenNeedsButton = false
+        }
         val wasPlaying = playing
         playing = next
         if (wasPlaying && !next) cancelPendingUrls()
@@ -488,7 +499,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
     }
 
     /** Pause locally and ignore in-flight play requests briefly while the iPhone catches up. */
-    fun dismissPlayer(positionMillis: Int?, isLive: Boolean = false) {
+    fun dismissPlayer(positionMillis: Int?, isLive: Boolean = false, loading: Boolean = false) {
         playbackStateRevision++
         clearPhoneStop()
         commandGeneration++
@@ -496,6 +507,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
         clearTapRequest()
         note("player returned live=$isLive generation=$playbackGeneration")
         dismissedByUser = true
+        reopenNeedsButton = loading && !isLive
         resumeBlockedUntil = SystemClock.uptimeMillis() + BACK_PLAY_GUARD_MILLIS
         cancelOpening()
         clearDeferredOpen()
@@ -530,18 +542,20 @@ internal object CarPlayVideo : CarPlayVideoListener {
 
     private fun currentItem(live: Boolean): ClosedItem? {
         val stream = streamId ?: return null
+        if (!ownsRemoteItem(stream)) return null // the iPhone removed it already
         return url?.let { ClosedItem(stream, itemUuid, it, streaming, itemApp, live) }
     }
 
     /**
      * The iPhone plays the item it still has in the queue. A closed live channel needs a tap on CarPlay's video
      * button first: live apps repeat their play command every few seconds, also after Back. A finished video starts
-     * again from the beginning, or from where the iPhone moved it, once the commands sent before its end have passed.
+     * again from the beginning, or from where the iPhone moved it, once the commands sent before its end have passed;
+     * the video button starts it too ([onVideoUiRequested]).
      */
     private fun reopenClosedItem(stream: Long, receivedAt: Long): Boolean {
         val item = closedItem?.takeIf { it.stream == stream } ?: return false
         if (url != null || !VideoInCar.allowed ||
-            (if (item.live) receivedAt >= item.videoButtonUntil else receivedAt < resumeBlockedUntil)) return false
+            (if (item.live) receivedAt >= videoButtonUntil else receivedAt < resumeBlockedUntil)) return false
         note("closed item reopened live=${item.live} stream=$stream")
         claimPlaybackStream(stream)
         playbackStateRevision++
@@ -577,7 +591,8 @@ internal object CarPlayVideo : CarPlayVideoListener {
         cancelClose()
         note("live playback ended reason=$reason stream=$streamId source=${identityFingerprint(url)}")
         closedLiveSource = itemKey(0, url)
-        closedLiveByBack = reason == "back"
+        // A live app sends its channel again by itself, also after a switch to another app's video has ended.
+        closedLiveNeedsTap = reason != "remote_stop"
         if (reason == "back") setPlaying(false) else {
             playbackStateRevision++
             playing = false
@@ -657,10 +672,11 @@ internal object CarPlayVideo : CarPlayVideoListener {
                     inactivePlayRequests[streamId]?.let { receivedAt - it in 0..LIVE_OPEN_REQUEST_MILLIS } == true
                 val sourceKey = itemKey(0, item.url)
                 val nextApp = (queued?.get("clientBundleID") as? String)?.takeIf { it.isNotBlank() }
-                val tappedReopen = hasTapRequest(receivedAt)
-                // After Back the closed channel needs a tap. One that the iPhone ended itself is only kept from taking
-                // over another item: with nothing else queued, the driver started it again on the iPhone.
-                if (sourceKey != null && sourceKey == closedLiveSource && !tappedReopen && (closedLiveByBack || url != null)) {
+                val tappedReopen = hasTapRequest(receivedAt) || receivedAt < videoButtonUntil
+                // After Back, or after the driver chose another app's video, the closed channel needs a tap. One that
+                // the iPhone ended itself is only kept from taking over another item: with nothing else queued, the
+                // driver started it again on the iPhone.
+                if (sourceKey != null && sourceKey == closedLiveSource && !tappedReopen && (closedLiveNeedsTap || url != null)) {
                     val currentStream = this.streamId
                     if (currentStream != null && currentStream != streamId && url != null && playing &&
                         activity?.takeUnless { it.isFinishing }?.let { it.ownsCurrentItem() && !it.isLiveItem() } == true) {
@@ -691,8 +707,8 @@ internal object CarPlayVideo : CarPlayVideoListener {
                     return
                 }
                 // The iPhone can queue the source again under a new id right after Back; that is not a new selection.
-                val staysDismissed = dismissedByUser && item.url == url && receivedAt < resumeBlockedUntil &&
-                    !tappedReopen && !openDeferredItem
+                val staysDismissed = dismissedByUser && item.url == url &&
+                    (receivedAt < resumeBlockedUntil || reopenNeedsButton) && !tappedReopen && !openDeferredItem
                 val resumePosition = if (repeatedItem || retainsSource || staysDismissed) startMillis else item.startMillis
                 acknowledgeQueueSelection(streamId, item.uuid)
                 claimPlaybackStream(streamId)
@@ -729,6 +745,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 itemApp = nextApp
                 clearTapRequest()
                 dismissedByUser = staysDismissed
+                reopenNeedsButton = reopenNeedsButton && staysDismissed
                 clearDeferredOpen()
                 finishIphoneLoads() // a new item replaces one the iPhone did not stop first
                 synchronized(urlRequestLock) {
@@ -763,7 +780,8 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 }
                 note("rate received stream=$streamId playing=$nextPlaying currentStream=${this.streamId} " +
                     "dismissed=$dismissedByUser awaitingReplacement=$awaitingLiveReplacement")
-                if (nextPlaying && dismissedByUser && this.streamId == streamId && receivedAt < resumeBlockedUntil) {
+                if (nextPlaying && dismissedByUser && this.streamId == streamId &&
+                    (receivedAt < resumeBlockedUntil || reopenNeedsButton)) {
                     // Keep reporting pause even if an in-flight/repeated phone command asks to play.
                     note("play ignored reason=back_guard")
                     reply(streamId, VideoInCar.playbackStateNotification(false, itemUuid))
@@ -1234,6 +1252,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
     }
 
     private fun clearDeferredOpen() {
+        videoButtonUntil = 0L
         deferredPlayStream = null
         deferredPlayUntil = 0L
         deferredUiUntil = 0L
@@ -1261,9 +1280,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
     /**
      * The iPhone ended the item of the player on screen. It often queues the same source again on a new stream, so the
      * player waits for that, but the car must not go on with a video the iPhone has closed and no longer controls.
+     * An item paused with Back goes the same way when its stream ends: the video button must not open it any more.
      */
     private fun closeUnlessQueuedAgain() {
-        if (pendingClose != null || url == null || dismissedByUser) return
+        if (pendingClose != null || url == null) return
         val generation = playbackGeneration
         val live = activity?.isLiveItem() == true
         pendingClose = Runnable {
@@ -1335,6 +1355,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
         }
         finishIphoneLoads()
         dismissedByUser = false
+        reopenNeedsButton = false
         clearDeferredOpen()
         cancelOpening()
         openAfterClose = false

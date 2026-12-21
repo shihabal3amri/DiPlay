@@ -320,9 +320,11 @@ class CarPlayVideoActivity : ComponentActivity() {
 
     private fun returnToCarPlay() {
         if (isFinishing) return
-        // Until the playlist has loaded, the item stays paused like a video; only a known live channel is dropped.
+        // Until the playlist has loaded, the item stays paused like a video; only a known live channel is dropped. As it
+        // can still be a live channel, whose app repeats its play command, only the video button opens it again then.
         val isLive = isLiveItem()
-        CarPlayVideo.dismissPlayer(if (prepared && !isLive) player.currentPosition.toInt() else null, isLive)
+        CarPlayVideo.dismissPlayer(if (prepared && !isLive) player.currentPosition.toInt() else null, isLive,
+            loading = !prepared && CarPlayVideo.streaming)
         // The player may have been opened from the app task; finish alone can expose the start page.
         OwnScreenStart.start(this, CarPlayScreen.intent(this))
         finish()
@@ -373,7 +375,8 @@ class CarPlayVideoActivity : ComponentActivity() {
             positionSeconds = player.currentPosition / 1000.0,
             durationSeconds = if (isLiveItem()) Double.NaN else duration / 1000.0,
             bufferedSeconds = player.bufferedPosition / 1000.0,
-            playWhenReady = player.playWhenReady,
+            // At its end Media3 keeps playWhenReady; the item is paused there, not loading.
+            playWhenReady = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
             buffering = player.playbackState == Player.STATE_BUFFERING,
             seekableDurationSeconds = duration / 1000.0,
         )
