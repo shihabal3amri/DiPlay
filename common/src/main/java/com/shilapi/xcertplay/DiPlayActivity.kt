@@ -2699,8 +2699,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun about(content: LinearLayout) {
         // The offer tells the driver to install later from here, so a release the check already
-        // cached is offered directly instead of asking for another check.
-        if (updateStage == UpdateStage.IDLE && updateRelease == null) {
+        // cached is offered directly instead of asking for another check. The Settings search builds
+        // this page detached to index it; that must not look like a visit to About.
+        if (searchIndexSink == null && updateStage == UpdateStage.IDLE && updateRelease == null) {
             UpdateAvailability.available(this, version())?.let { release ->
                 updateRelease = release
                 updateStage = UpdateStage.AVAILABLE

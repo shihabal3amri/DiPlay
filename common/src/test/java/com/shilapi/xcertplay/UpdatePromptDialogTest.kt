@@ -345,6 +345,18 @@ class UpdatePromptDialogTest {
         )
     }
 
+    /** The Settings search builds every page, About included, to index it. That is not a visit to About. */
+    @Test fun searchingSettingsDoesNotSpendTheOffer() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        val controller = openSettings()
+
+        ReflectionHelpers.callInstanceMethod<Any>(controller.get(), "buildSettingsSearchIndex")
+        controller.get().onBackPressedDispatcher.onBackPressed()
+        idle()
+
+        assertEquals(1, offers().size)
+    }
+
     /** A download already under way or ready to install must not be restarted by the offer. */
     @Test fun anUpdateAlreadyUnderWayIsNotOfferedAgain() {
         UpdateAvailability.save(context, release("v0.2.99"))
