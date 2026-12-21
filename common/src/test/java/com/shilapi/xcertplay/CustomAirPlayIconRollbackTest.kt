@@ -70,11 +70,19 @@ class CustomAirPlayIconRollbackTest {
         assertArrayEquals(original, iconFile()!!.readBytes())
     }
 
-    @Test fun anIconAddedToNoneIsRemoved() {
-        val rollback = CustomAirPlayIconRollback(context).apply { capture() }
+    @Test fun anIconTheMenuAddedToNoneIsRemoved() {
+        val rollback = CustomAirPlayIconRollback(context).apply { capture(); retainOriginal() }
         AirPlayPersistence.saveCustomAirPlayIcon(context, original)
         assertTrue(rollback.restore())
         assertNull(iconFile())
+    }
+
+    // The full settings can choose an image while this menu waits behind them.
+    @Test fun anIconAnotherScreenAddedIsKept() {
+        val rollback = CustomAirPlayIconRollback(context).apply { capture() }
+        AirPlayPersistence.saveCustomAirPlayIcon(context, original)
+        assertFalse(rollback.restore())
+        assertArrayEquals(original, iconFile()!!.readBytes())
     }
 
     @Test fun nothingIsWrittenBeforeTheCaptureRan() {

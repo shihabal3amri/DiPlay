@@ -13,7 +13,7 @@ import java.security.MessageDigest
  * one background thread, in order: [capture] when the menu opens keeps only a fingerprint,
  * [retainOriginal] keeps the bytes just before the menu itself replaces or removes the icon, and
  * [restore] reads and writes nothing unless the menu did, and then only when the file no longer
- * matches the fingerprint.
+ * matches the fingerprint. An icon that another screen changed meanwhile is left alone.
  */
 internal class CustomAirPlayIconRollback(context: Context) {
     private data class Fingerprint(val size: Long, val sha256: String)
@@ -22,6 +22,7 @@ internal class CustomAirPlayIconRollback(context: Context) {
     private var captured = false
     private var original: Fingerprint? = null
     private var originalBytes: ByteArray? = null
+    private var menuChangesIcon = false
 
     fun capture() {
         original = try {
@@ -35,6 +36,7 @@ internal class CustomAirPlayIconRollback(context: Context) {
     }
 
     fun retainOriginal() {
+        menuChangesIcon = true
         val expected = original ?: return
         if (originalBytes != null) return
         val bytes = try {
@@ -48,7 +50,7 @@ internal class CustomAirPlayIconRollback(context: Context) {
 
     /** Returns whether the icon file had to be rewritten or removed. */
     fun restore(): Boolean {
-        if (!captured) return false
+        if (!captured || !menuChangesIcon) return false
         val expected = original
         return try {
             if (expected == null) {
@@ -57,7 +59,7 @@ internal class CustomAirPlayIconRollback(context: Context) {
                 AirPlayPersistence.clearCustomAirPlayIcon(context)
                 !added.exists()
             } else {
-                // Without kept bytes the menu never touched the icon, so there is nothing to compare or put back.
+                // Without kept bytes there is nothing to put back.
                 val bytes = originalBytes ?: return false
                 val current = AirPlayPersistence.loadCustomAirPlayIconFile(context)?.let(::fingerprint)
                 if (current == expected) return false
