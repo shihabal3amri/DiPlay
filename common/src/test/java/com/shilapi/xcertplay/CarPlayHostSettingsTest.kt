@@ -27,6 +27,8 @@ import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.orchestration.*
 import com.shilapi.xcertplay.transport.Iap2IdentificationConfig
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.io.File
 import java.io.FileOutputStream
@@ -340,6 +342,28 @@ class CarPlayHostSettingsTest {
 
         invoke("cancelSettingsEdits")
         runIconWork()
+        assertArrayEquals(icon, AirPlayPersistence.loadCustomAirPlayIconFile(activity)!!.readBytes())
+    }
+
+    @Test fun aSessionStartingAsTheMenuClosesSendsTheIconThatIsPutBack() {
+        val icon = activity.resources.openRawResource(R.raw.placeholder_icon).use { it.readBytes() }
+        AirPlayPersistence.saveCustomAirPlayIcon(activity, icon)
+        // A real icon thread: the session has to wait for it, which a paused one would never answer.
+        (field("iconExecutor") as ExecutorService).shutdownNow()
+        val iconThread = Executors.newSingleThreadExecutor()
+        setField("iconExecutor", iconThread)
+        attachController()
+        invoke("openSettingsMenu")
+        views(menu()).filterIsInstance<Button>()
+            .first { it.text == activity.getString(R.string.default_icon) }.performClick()
+        iconThread.submit {}.get(10, TimeUnit.SECONDS)
+        assertNull(AirPlayPersistence.loadCustomAirPlayIconFile(activity))
+        // The icon thread is busy as the menu closes, so the icon is not back yet when the session asks.
+        iconThread.execute { Thread.sleep(150) }
+        invoke("cancelSettingsEdits")
+
+        val sent = invoke("loadAirPlayIcon") as AirPlayIcon
+        assertArrayEquals(AirPlayIconSizing.fit(icon)!!.second, sent.data)
         assertArrayEquals(icon, AirPlayPersistence.loadCustomAirPlayIconFile(activity)!!.readBytes())
     }
 

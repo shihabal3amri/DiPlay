@@ -788,6 +788,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     // Reads, writes and decodes the custom car-button icon in order, away from the touch path.
     private val iconExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var iconPreviewGeneration = 0
+    // Main thread. Set once the menu replaces or removes the icon; see [awaitMenuIconChange].
+    private var menuChangedIcon = false
     private val logLines = ArrayDeque<LogEntry>()
     private val expireOldLogLines = Runnable { refreshLogView(System.currentTimeMillis()) }
     private val refreshTurnOverlay = object : Runnable {
@@ -3741,7 +3743,25 @@ open class CarPlayHostActivity : ComponentActivity() {
     /** Keeps the icon the menu opened with before the menu replaces or removes it. */
     private fun retainSettingsBaselineIcon() {
         val customIcon = settingsBaseline?.customIcon ?: return
+        menuChangedIcon = true
         runIconIo(customIcon::retainOriginal)
+    }
+
+    /**
+     * A session can start in the same turn that closes the menu, while [iconExecutor] is still removing
+     * the icon or putting a discarded one back. Reading the file then would send the discarded icon to
+     * the iPhone, or find it half written and delete it as broken. So the first session after the menu
+     * changed the icon waits for the queued icon work.
+     */
+    private fun awaitMenuIconChange() {
+        if (!menuChangedIcon) return
+        menuChangedIcon = false
+        try {
+            iconExecutor.submit(Runnable {}).get(ICON_IO_EXIT_WAIT_MILLIS, TimeUnit.MILLISECONDS)
+        } catch (error: Exception) {
+            // Shut down, or storage slower than the wait: the session reads the icon as it is now.
+            Log.w(TAG, "Icon work still queued as the session reads the car-button icon", error)
+        }
     }
 
     private fun restoreSettingsBaseline() {
@@ -5270,6 +5290,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun loadAirPlayIcon(): AirPlayIcon {
+        awaitMenuIconChange()
         val customBytes = try {
             AirPlayPersistence.loadCustomAirPlayIconFile(this)?.readBytes()
         } catch (_: Exception) {
