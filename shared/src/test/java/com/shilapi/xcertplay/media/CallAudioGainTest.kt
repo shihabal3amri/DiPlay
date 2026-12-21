@@ -142,4 +142,19 @@ class CallAudioGainTest {
             sink.close()
         }
     }
+
+    // A saved report drops every line with "PHONE " in it, so a call on its own output is named as the stats line does.
+    @Test fun aChangeOnTheCallOutputIsReportedInALineTheReportKeeps() {
+        val reports = mutableListOf<String>()
+        val sink = AndroidMediaSink(callAttenuationDb = -18, onAudioDiagnostic = reports::add)
+        try {
+            val call = renderer(sink, "telephony")
+            call.mapTo(AudioChannel.PHONE)
+            call.javaClass.getDeclaredMethod("applyCallAttenuation").apply { isAccessible = true }.invoke(call)
+            assertEquals(listOf("Audio: call attenuation=-18dB channel=CALL applied=true"),
+                reports.filter { it.contains("call attenuation") })
+        } finally {
+            sink.close()
+        }
+    }
 }

@@ -104,10 +104,11 @@ class DiagnosticRedactorTest {
                 inBytes = Long.MAX_VALUE, inFrames = Int.MAX_VALUE, inGapMaxMs = Long.MAX_VALUE,
                 windowMs = Long.MAX_VALUE,
             )
-        // VideoStatsTest pins the senderLag field and its 999999 ms limit; the rest is a line from a T507 report.
+        // VideoStatsTest pins the shownGap, bunched and senderLag fields and the limits of shownGap and senderLag;
+        // bunched is every frame of a window at 60 fps, and the rest is a line from a T507 report.
         val video = "12:00:00.000  Video: video stats rx=19.2fps shown=19.4fps maxGap=273ms kbps=3514 recoveries=0 " +
             "touch2frame avg=-1ms max=0ms n=0 touchSendMax=0ms decode p50=58ms p90=163ms late=0 delay=120ms " +
-            "senderLag min=999999ms max=999999ms"
+            "shownGap=1999ms bunched=300 senderLag min=999999ms max=999999ms"
         val raised = prefix + ConnectionDiagnosticLines.ncmPumpPriority("in", nice = -16)
         val refused = prefix +
             ConnectionDiagnosticLines.ncmPumpPriority("out", nice = Int.MIN_VALUE, refused = "SecurityException")
@@ -211,6 +212,7 @@ class DiagnosticRedactorTest {
             "interfaceState=up multicast=true ipv4Usable=1 ipv6LinkLocal=1 ipv6Scoped=1",
             "p2pGroup=present owner=true sameGroup=true reportedP2pClients=0 association=unknown legacyClients=not_exposed",
             "bonjourAdded=0 bonjourResolved=0 bonjourAddressMismatch=0 connectProbes=0 connectProbe2xx=0 lastProbe=not_started",
+            "wireless endpoint addressCount=2 family=IPv6 families=IPv6,IPv4 offerAll=true port=7000 channel=36 security=WPA_WPA2",
             "control probe stage=REQUEST_SENT attempt=1 family=IPv6",
             "airplay TCP accepted family=IPv6",
             "airplay control request method=POST route=pair-verify contentBytes=128",
