@@ -110,7 +110,9 @@ fun SidePanelPanel(model: SidePanelModel, palette: TilePalette) {
         }
         val edgePx = with(density) { 60.dp.toPx() }
         val stepPx = with(density) { 24.dp.toPx() }
-        if (model.editing) {
+        // A long-press on a tile is the only way into the editor, so a panel with every tile removed keeps
+        // the editor (its + opens the drawer) instead of showing an empty card the driver cannot change.
+        if (model.editing || model.widgets.isEmpty()) {
             SidePanelEditor(model, palette, packed, columns, drawerOpen, drag, scroll, edgePx, stepPx) { drawerOpen = it }
         } else {
             SidePanelGrid(model, palette, packed, columns, drag, scroll, edgePx, stepPx)

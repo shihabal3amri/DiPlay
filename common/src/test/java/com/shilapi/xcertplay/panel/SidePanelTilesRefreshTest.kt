@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.BydPanelRepository
 import java.time.Duration
 import org.junit.After
@@ -23,7 +24,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
-/** The composed panel itself: what a driver sees after a refresh tick. */
+/** The composed panel itself: what a driver sees after a refresh tick and after removing every tile. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -57,6 +58,19 @@ class SidePanelTilesRefreshTest {
 
         assertTrue("the hero (first tile) must not keep its first value: ${texts()}", "80%" in texts())
         assertTrue(texts().toString(), "400 km" in texts())
+    }
+
+    @Test fun aPanelWithEveryTileRemovedStaysInTheEditorSoTilesCanBeAddedBack() {
+        val model = SidePanelModel(listOf(SidePanelWidget("soc", TileSize.WIDE)))
+        model.startEditing()
+        show(model)
+        model.remove("soc")
+        model.stopEditing() // "Done" with nothing left on the panel
+        idle()
+
+        val done = activity.getString(R.string.panel_done)
+        assertTrue("an empty panel has no tile to long-press; the editor's + must stay: ${texts()}", done in texts())
+        assertTrue(texts().toString(), "+" in texts())
     }
 
     private fun show(model: SidePanelModel) {
