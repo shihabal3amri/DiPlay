@@ -1459,7 +1459,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             presentation.setStreamActive(SCREEN_TYPE_ALT in activeScreenStreamTypes)
             applyClusterTurnOverlay()
             Log.i(ClusterMapPresentation.TAG, "cluster presentation shown display=${display.displayId} name=${display.name}")
-            appendLog("Cluster map: presentation shown display=${display.displayId} name=${display.name}")
+            // Not "name=": the report drops every line with such a field, so this one never reached it (#301).
+            appendLog("Cluster map: presentation shown display=${display.displayId} layer=${display.name}")
         } catch (error: RuntimeException) {
             Log.w(ClusterMapPresentation.TAG, "cluster presentation failed", error)
             appendLog("Cluster map: presentation failed ${error.javaClass.simpleName}: ${error.message}")

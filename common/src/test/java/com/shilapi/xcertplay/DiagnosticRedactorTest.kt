@@ -153,6 +153,17 @@ class DiagnosticRedactorTest {
             assertNull(line, DiagnosticRedactor.redact(line))
         }
     }
+    // #301: Android's class for a refused window contains "token"; only that class name is let through.
+    @Test fun aRefusedWindowReachesTheReportButTokensDoNot() {
+        for (line in listOf(
+            "Cluster map: presentation failed BadTokenException: Unable to add window android.view.ViewRootImpl\$W@9bfc106 -- permission denied for window type 2037",
+            "android.view.WindowManager\$BadTokenException: Unable to add window android.view.ViewRootImpl\$W@9bfc106 -- permission denied for window type 2037",
+        )) assertEquals(line, DiagnosticRedactor.redact(line))
+        for (line in listOf("BadTokenException: token=secret", "BadToken secret", "TokenException secret", "badtoken=secret",
+            "Unable to add window -- token null is not valid", "accessToken: secret", "TOKEN secret")) {
+            assertNull(line, DiagnosticRedactor.redact(line))
+        }
+    }
     @Test fun stateTransitionsSurviveWithoutAddressesOrIdentifiers() {
         val line = DiagnosticRedactor.redact("connected peer=C0:A6:00:29:58:0A ip=192.168.31.71 id=0123456789abcdef0123456789abcdef ipv6=fe80::1234:5678:abcd:9%p2p0")!!
         assertTrue(line.contains("connected"))

@@ -5,12 +5,14 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import android.view.Surface
+import android.view.WindowManager
 import com.shilapi.xcertplay.airplay.AirPlayDisplayConfig
 import com.shilapi.xcertplay.airplay.AirPlaySession
 import com.shilapi.xcertplay.airplay.AirPlaySessionListener
 import com.shilapi.xcertplay.media.AndroidMediaSink
 import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import com.shilapi.xcertplay.orchestration.CarPlayController
+import java.nio.file.Files
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import org.junit.After
@@ -84,6 +86,33 @@ class CarPlayHostClusterStartupTest {
             firstFrame()
             assertEquals(1, windows.constructed().size)
         }
+    }
+
+    // #301: "name=" and the "token" in BadTokenException made the report drop both lines, so it never said
+    // which cluster layer DiPlay drew on, or that the head unit refused the window.
+    @Test fun theSavedLogNamesTheLayerThatGotTheWindow() {
+        val id = display()
+        val saved = savedLog {
+            mockConstruction(ClusterMapPresentation::class.java).use { firstFrame() }
+        }
+        assertTrue(saved, saved.contains("  Cluster map: presentation shown display=$id layer=fission_magicsentry\n"))
+    }
+
+    @Test fun theSavedLogKeepsARefusedWindowOnBothClusterPaths() {
+        display()
+        val refusal = "Unable to add window android.view.ViewRootImpl\$W@9bfc106 -- permission denied for window type 2037"
+        fun saved() = savedLog {
+            mockConstruction(ClusterMapPresentation::class.java) { window, _ ->
+                doThrow(WindowManager.BadTokenException(refusal)).`when`(window).show()
+            }.use { firstFrame() }
+        }
+        val generic = saved()
+        assertTrue(generic, generic.contains("  Cluster map: presentation failed BadTokenException: $refusal\n"))
+
+        ShadowBuild.setFingerprint(DiLink51ClusterLayout.DENZA_N9_2609152_FINGERPRINT)
+        display(DiLink51ClusterLayout.SIDE, "w2560dp-h720dp-mdpi")
+        val n9 = saved()
+        assertTrue(n9, n9.contains("  Cluster map: presentation failed BadTokenException: $refusal\n"))
     }
 
     @Test fun aLateMagicSentryDisplayReconnectsToReplaceTheVirtualStream() {
@@ -302,6 +331,22 @@ class CarPlayHostClusterStartupTest {
         rendered(session)
         listener().onVideoFrameRendered(session)
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** What a report would hold of the host's lines written during [block], after redaction. */
+    private fun savedLog(block: () -> Unit): String {
+        val folder = Files.createTempDirectory("diplay-cluster-lines").toFile()
+        try {
+            val file = folder.resolve("diplay.log")
+            SessionLogFile(file).use { log ->
+                log.reset("header")
+                set("sessionLog", log)
+                block()
+                set("sessionLog", null)
+                assertTrue(log.awaitIdle(10_000))
+            }
+            return file.readText()
+        } finally { folder.deleteRecursively() }
     }
 
     private fun airPlaySession(): AirPlaySession = mock(AirPlaySession::class.java).also { s ->
