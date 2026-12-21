@@ -6935,7 +6935,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 if (install && installed && enable) BydOutputSettings.setAdasSceneBesideMap(this, true)
                 if (!install && outcome == BydClusterAdasPlacement.Outcome.REMOVED) BydOutputSettings.setAdasSceneBesideMap(this, false)
                 adasPlacement.settingChanged(applicationContext)
-                render()
+                // The driver may have left this screen meanwhile. Drawing it again would take the status line away from
+                // the screen that is open now, and keep this one in memory.
+                if (!isFinishing && !isDestroyed) render()
             }
         }
         if (install) adasPlacement.install(applicationContext, done) else adasPlacement.remove(applicationContext, done)

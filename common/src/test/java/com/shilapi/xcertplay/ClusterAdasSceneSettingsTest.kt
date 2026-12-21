@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,11 +50,15 @@ class ClusterAdasSceneSettingsTest {
         var outcome = Outcome.INSTALLED
         val calls = mutableListOf<String>()
 
+        /** Set to keep an install running: it ends when [pending] is called. */
+        var holds = false
+        var pending: (() -> Unit)? = null
+
         override fun refreshIfStale(app: Context) { calls += "refresh" }
 
         override fun install(app: Context, done: (Outcome) -> Unit) {
             calls += "install"
-            done(outcome)
+            if (holds) pending = { done(outcome) } else done(outcome)
         }
 
         override fun remove(app: Context, done: (Outcome) -> Unit) {
@@ -361,6 +366,26 @@ class ClusterAdasSceneSettingsTest {
         placement.onChange?.invoke()
         assertTrue(screen.getString(R.string.settings_adas_scene_busy) in texts(screen))
         assertFalse(toggle(screen).isEnabled)
+    }
+
+    @Test fun anInstallThatEndsAfterItsScreenWasClosedLeavesTheNewScreenListening() {
+        installDiLink3Adapter()
+        placement.holds = true
+        val closed = advancedSettings(State.NOT_INSTALLED)
+        toggle(closed).performClick()
+        press(dialog(), AlertDialog.BUTTON_POSITIVE)
+        closed.finish()
+
+        val screen = advancedSettings(State.NOT_INSTALLED)
+        val listening = placement.onChange
+        requireNotNull(placement.pending)()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertSame(listening, placement.onChange)
+        assertTrue(BydOutputSettings.adasSceneBesideMap(context))
+        assertTrue("changed" in placement.calls)
+        placement.status = BydClusterAdasPlacement.Status(State.CURRENT)
+        placement.onChange?.invoke()
+        assertTrue(screen.getString(R.string.settings_adas_scene_status_installed) in texts(screen))
     }
 
     @Test fun theScreenLetsGoOfThePlacementWhenItCloses() {
