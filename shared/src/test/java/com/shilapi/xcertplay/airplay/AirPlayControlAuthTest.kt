@@ -283,6 +283,23 @@ class AirPlayControlAuthTest {
         assertEquals(1, screenSetups.get())
     }
 
+    // The reader keeps an unfinished request between reads, also across the read that turns encryption on.
+    @Test fun aRequestWithHeadersBegunInClearIsNotFinishedByTheIphonesEncryptedBytes() {
+        pairVerify(behindM3 = "RECORD rtsp://127.0.0.1/1 RTSP/1.0\r\nX: ".toByteArray())
+
+        assertEquals("the iPhone's own request is read whole", 200, exchange(setup(listOf(screenStream))).status)
+        assertEquals("a request that began in clear was handled as verified", 0, activations.get())
+        assertEquals(1, screenSetups.get())
+    }
+
+    @Test fun aRequestWithABodyBegunInClearIsNotFinishedByTheIphonesEncryptedBytes() {
+        pairVerify(behindM3 = setup(listOf(screenStream)).dropLast(1).toByteArray())
+
+        assertEquals("the iPhone's own request is read whole", 200, exchange(request("RECORD", "rtsp://127.0.0.1/1")).status)
+        assertEquals("a request that began in clear was handled as verified", 0, screenSetups.get())
+        assertEquals(1, activations.get())
+    }
+
     @Test fun theReportNamesTheFirstRefusalOfAConnectionOnly() {
         repeat(5) { assertEquals(470, exchange(request("RECORD", "rtsp://127.0.0.1/1")).status) }
 

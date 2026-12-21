@@ -587,6 +587,8 @@ class AirPlaySession(
                             val keys = pairVerify.controlKeys!!
                             cipher = ControlCipher(keys.readKey, keys.writeKey)
                             debugLog("airplay control encryption enabled")
+                            // Drops a request that began in clear. The iPhone's encrypted bytes must not finish it.
+                            controlReader.close()
                         }
                     }
                 } finally { requests.forEach { it.close() } }
