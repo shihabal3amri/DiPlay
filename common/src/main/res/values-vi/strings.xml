@@ -1129,6 +1129,7 @@
     <string name="settings_wifi_direct_unavailable">Không khả dụng</string>
     <string name="settings_wifi_direct_unsupported_help">Trong «Thiết lập kết nối», chọn «Điểm phát sóng tích hợp của xe» hoặc «Wi-Fi có sẵn / Cùng mạng LAN», rồi thử lại.</string>
     <string name="wired_teardown_pending">Vẫn đang dọn dẹp kết nối USB. Hãy rút iPhone, chờ một lát rồi nhấn “%1$s”.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
     <string name="settings_cluster_song_artist">Hiện nghệ sĩ trên thẻ nhạc của cụm đồng hồ</string>
     <string name="settings_cluster_song_artist_hint">Chỉ thay đổi thẻ nhạc trên cụm đồng hồ. Thông tin đa phương tiện của Android vẫn giữ nghệ sĩ. Áp dụng ngay.</string>
     <string name="settings_cluster_song_worker">Tiến trình ghi thường trú cho cụm đồng hồ (thử nghiệm)</string>

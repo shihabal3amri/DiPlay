@@ -1116,8 +1116,9 @@
     <string name="settings_wifi_direct_unavailable">Non disponibile</string>
     <string name="settings_wifi_direct_unsupported_help">In Configurazione connessione scegli Hotspot integrato dell’auto o Wi-Fi esistente / Stessa LAN, poi riprova.</string>
     <string name="wired_teardown_pending">La pulizia USB è ancora in corso. Scollega l’iPhone, attendi e tocca «%1$s».</string>
-    <string name="settings_cluster_song_artist">Mostra l’artista nella scheda brano dell’auto</string>
-    <string name="settings_cluster_song_artist_hint">Modifica solo la scheda brano dell’auto. Le informazioni multimediali Android conservano l’artista. Si applica subito.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Mostra l’artista nella scheda musicale del cruscotto</string>
+    <string name="settings_cluster_song_artist_hint">Modifica solo la scheda musicale del cruscotto. Le informazioni multimediali Android conservano l’artista. Si applica subito.</string>
     <string name="settings_cluster_song_worker">Scrittura permanente sul cruscotto (sperimentale)</string>
     <string name="settings_cluster_song_worker_hint">Mantiene attivo un solo processo di scrittura via ADB invece di avviarne uno a ogni aggiornamento, e prende l’ID della sorgente musicale dal software dell’auto. Provalo se la scheda musicale non si aggiorna; lascialo disattivato se funziona già. Si applica subito.</string>
     <string name="settings_ambient_short_beats">Mantieni i battiti brevi</string>

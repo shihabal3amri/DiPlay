@@ -1030,9 +1030,9 @@
     <string name="settings_wifi_direct_unavailable">No disponible</string>
     <string name="settings_wifi_direct_unsupported_help">En «Configuración de conexión», elige «Punto de acceso integrado del coche» o «Wi-Fi existente / Misma LAN» y reintenta.</string>
     <string name="wired_teardown_pending">La limpieza USB sigue en curso. Desconecta el iPhone, espera y pulsa «%1$s».</string>
-    <!-- 原车歌曲栏歌手显示开关 -->
-    <string name="settings_cluster_song_artist">Mostrar artista en la tarjeta del coche</string>
-    <string name="settings_cluster_song_artist_hint">Solo cambia la tarjeta del coche. Android conserva la información del artista. Se aplica al instante.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Mostrar el artista en la tarjeta de música del cuadro</string>
+    <string name="settings_cluster_song_artist_hint">Solo cambia la tarjeta de música del cuadro. La información multimedia de Android conserva el artista. Se aplica al instante.</string>
     <string name="settings_cluster_song_worker">Escritor permanente del cuadro (experimental)</string>
     <string name="settings_cluster_song_worker_hint">Mantiene un solo escritor activo por ADB en lugar de iniciar uno en cada actualización, y toma el ID de la fuente de música del propio software del coche. Pruébalo si la tarjeta de música no se actualiza; déjalo desactivado si ya funciona. Se aplica al instante.</string>
     <string name="settings_ambient_short_beats">Conservar los pulsos cortos</string>

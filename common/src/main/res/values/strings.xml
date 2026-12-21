@@ -1129,9 +1129,9 @@
     <string name="settings_wifi_direct_unavailable">Not available</string>
     <string name="settings_wifi_direct_unsupported_help">Choose Built-in car hotspot or Existing Wi-Fi / Same LAN in Connection setup, then retry.</string>
     <string name="wired_teardown_pending">USB cleanup is still running. Unplug the iPhone, wait, then tap %1$s.</string>
-    <!-- 原车歌曲栏歌手显示开关 -->
-    <string name="settings_cluster_song_artist">Show artist in the car song card</string>
-    <string name="settings_cluster_song_artist_hint">Only changes the car song card. Android media information keeps the artist. Applies immediately.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Show artist on the dashboard music card</string>
+    <string name="settings_cluster_song_artist_hint">Changes only the dashboard music card. Android media information keeps the artist. Applies at once.</string>
     <string name="settings_cluster_song_worker">Persistent dashboard writer (experimental)</string>
     <string name="settings_cluster_song_worker_hint">Keeps one writer running over ADB instead of starting one for each update, and takes the music source ID from the car’s own software. Try it if the music card does not update; leave it off if it already works. Applies at once.</string>
     <string name="settings_ambient_short_beats">Keep short beats</string>

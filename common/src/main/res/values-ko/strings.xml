@@ -1122,6 +1122,7 @@
     <string name="settings_wifi_direct_unavailable">사용할 수 없음</string>
     <string name="settings_wifi_direct_unsupported_help">연결 설정에서 차량 내장 핫스팟 또는 기존 Wi-Fi / 동일 LAN을 선택한 뒤 다시 시도하세요.</string>
     <string name="wired_teardown_pending">USB 정리가 아직 진행 중입니다. iPhone을 분리하고 기다린 후 ‘%1$s’ 버튼을 누르세요.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
     <string name="settings_cluster_song_artist">계기판 음악 카드에 아티스트 표시</string>
     <string name="settings_cluster_song_artist_hint">계기판 음악 카드만 바뀝니다. Android 미디어 정보에는 아티스트가 그대로 남습니다. 즉시 적용됩니다.</string>
     <string name="settings_cluster_song_worker">계기판 상시 기록 프로세스 (실험 기능)</string>

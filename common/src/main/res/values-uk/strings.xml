@@ -1042,9 +1042,9 @@
     <string name="settings_wifi_direct_unavailable">Недоступно</string>
     <string name="settings_wifi_direct_unsupported_help">У розділі «Налаштування підключення» виберіть «Вбудована точка доступу автомобіля» або «Наявна Wi-Fi / Одна LAN» і повторіть спробу.</string>
     <string name="wired_teardown_pending">Завершення роботи USB ще триває. Від’єднайте iPhone, зачекайте та натисніть «%1$s».</string>
-    <!-- 原车歌曲栏歌手显示开关 -->
-    <string name="settings_cluster_song_artist">Показувати виконавця в картці автомобіля</string>
-    <string name="settings_cluster_song_artist_hint">Змінює лише картку автомобіля. Android зберігає інформацію про виконавця. Діє одразу.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Показувати виконавця в музичній картці на панелі приладів</string>
+    <string name="settings_cluster_song_artist_hint">Змінює лише музичну картку на панелі приладів. Android зберігає інформацію про виконавця. Застосовується одразу.</string>
     <string name="settings_cluster_song_worker">Постійний процес запису на панель приладів (експериментально)</string>
     <string name="settings_cluster_song_worker_hint">Тримає один процес запису через ADB замість запуску нового під час кожного оновлення і бере ID джерела музики з власного ПЗ автомобіля. Спробуйте, якщо музична картка не оновлюється; залиште вимкненим, якщо вона вже працює. Застосовується одразу.</string>
     <string name="settings_ambient_short_beats">Зберігати короткі удари</string>

@@ -1126,6 +1126,7 @@
     <string name="settings_wifi_direct_unavailable">Não disponível</string>
     <string name="settings_wifi_direct_unsupported_help">Escolha Hotspot interno do carro ou Wi-Fi existente / Mesma LAN em Configuração de conexão e tente de novo.</string>
     <string name="wired_teardown_pending">A limpeza do USB ainda está em andamento. Desconecte o iPhone, aguarde e toque em %1$s.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
     <string name="settings_cluster_song_artist">Mostrar o artista no cartão de música do painel</string>
     <string name="settings_cluster_song_artist_hint">Muda só o cartão de música do painel. As informações de mídia do Android mantêm o artista. Vale na hora.</string>
     <string name="settings_cluster_song_worker">Gravador permanente do painel (experimental)</string>
