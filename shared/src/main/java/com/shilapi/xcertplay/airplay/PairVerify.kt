@@ -18,7 +18,8 @@ class PairVerify(
     private var encryptionKey: ByteArray? = null
     private var keys: ControlKeys? = null
     private var verified = false
-    private var controllerId: String? = null
+    // Written by the control thread in M4; the connection limits and the pre-pair watchdog read it from other threads.
+    @Volatile private var controllerId: String? = null
 
     val isVerified: Boolean get() = verified
     val verifiedControllerId: String? get() = controllerId
