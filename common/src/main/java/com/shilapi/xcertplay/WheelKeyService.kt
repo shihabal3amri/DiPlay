@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import com.shilapi.xcertplay.adb.AdbKeys
 import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.telecom.PhoneAudioRoute
@@ -44,11 +45,16 @@ import com.shilapi.xcertplay.hud.BydOutputSettings
 class WheelKeyService : AccessibilityService() {
     private val keys = WheelZoomKeys()
     private val navigationKeys = NavigationWheelKeyPolicy()
-    // 本次新增过滤健康状态；其余滚轮/通话处理沿用上游。
+    // The key filter's state, looked at only while the navigation volume setting is on (see refreshKeyFilter).
     private val filterHealth = WheelFilterHealthPolicy()
     @Volatile private var filteringHealthy: Boolean? = null
     @Volatile private var filterRecoveryRequired = false
     private var filterRestoreRequested = false
+    /** Android's copy of this service's settings; null when it cannot be read. */
+    internal var readServiceInfo: () -> AccessibilityServiceInfo? = { serviceInfo }
+    internal var writeServiceInfo: (AccessibilityServiceInfo) -> Unit = { serviceInfo = it }
+    /** The rebind over the car's adb, already allowed. Tests replace it: the real one opens that connection. */
+    internal var restoreKeyFilter: () -> Unit = { restoreIfNeeded(this) }
     private val joystick = WheelJoystick()
     private val siriKey = WheelSiriKey()
     private val unusedKeyTiming = KeyHoldTiming<PhysicalWheelKey>()
@@ -357,7 +363,7 @@ class WheelKeyService : AccessibilityService() {
     private fun adjustNavigation(delta: Int): Boolean {
         val stream = navigationStream() ?: return false
         val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
-        // 本次补充写后失败不回落到原车重复调音的处理。
+        // Which presses DiPlay keeps once the write was tried: see NavigationWheelAudioAdjustment.
         return NavigationWheelAudioAdjustment.adjust(
             delta = delta,
             eligible = { navigationStream() == stream },
@@ -375,38 +381,56 @@ class WheelKeyService : AccessibilityService() {
         )
     }
 
-    /** 已绑定不代表仍有按键过滤权限；先原地修复，连续确认失败后才走原有授权恢复。 */
-    // 本次新增低频过滤检查和已有授权内的有限恢复。
+    /**
+     * A bound service can be without its key filter. While the navigation volume setting is on, the filter is
+     * looked at every few seconds and asked for again in place when it is off. Only a filter that is off on two
+     * checks in a row asks for the rebind over the car's adb: outside a call, and at most [FILTER_REBIND_LIMIT]
+     * times while DiPlay runs. A state that cannot be read is never a reason to rebind.
+     */
     private fun refreshKeyFilter() {
         if (!NavigationWheelSettings.enabled(this)) {
-            filteringHealthy = null
-            filterRecoveryRequired = false
-            filterRestoreRequested = false
-            filterHealth.observed(null)
+            keyFilterObserved(null)
             return
         }
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (!filterHealth.shouldInspect(now)) return
-        val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        val info = runCatching { serviceInfo }.getOrNull()
-        // Unknown framework state is diagnostic evidence, never proof that a rebind is needed.
-        if (info == null) { filteringHealthy = null; filterRecoveryRequired = false; filterRestoreRequested = false; filterHealth.observed(null); return }
-        val before = info.flags and flag != 0
-        if (!before) runCatching {
-            info.flags = info.flags or flag
-            serviceInfo = info
+        if (!filterHealth.shouldInspect(android.os.SystemClock.elapsedRealtime())) return
+        if (keyFilterObserved(inspectKeyFilter())) {
+            if (filterRebinds.get() < FILTER_REBIND_LIMIT) {
+                filterRecoveryRequired = true
+                note("wheel key filter still disabled after local repair; checking authorized restore")
+            } else {
+                note("wheel key filter still disabled after $FILTER_REBIND_LIMIT rebinds; not rebinding again")
+            }
         }
-        val healthy = runCatching { serviceInfo?.flags?.let { it and flag != 0 } }.getOrNull()
-        filteringHealthy = healthy
-        if (healthy != false) { filterRecoveryRequired = false; filterRestoreRequested = false }
-        if (filterHealth.observed(healthy)) {
-            filterRecoveryRequired = true
-            note("wheel key filter still disabled after local repair; checking authorized restore")
-        }
-        if (filterRecoveryRequired && !filterRestoreRequested && !inCall(this)) {
+        if (!filterRecoveryRequired) return
+        // A call puts the rebind off, also one that began after it was asked for: it is asked for again afterwards.
+        if (inCall(this)) {
+            filterRestoreRequested = false
+        } else if (!filterRestoreRequested) {
             filterRestoreRequested = true
-            restoreIfNeeded(this)
+            restoreKeyFilter()
         }
+    }
+
+    /** True when the filter was off on two checks in a row. Any other state than off ends a fault. */
+    private fun keyFilterObserved(healthy: Boolean?): Boolean {
+        filteringHealthy = healthy
+        if (healthy != false) {
+            filterRecoveryRequired = false
+            filterRestoreRequested = false
+        }
+        return filterHealth.observed(healthy)
+    }
+
+    /** Whether Android has the filter on, after asking for it again when it was off; null when it cannot say. */
+    private fun inspectKeyFilter(): Boolean? {
+        val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        val info = runCatching { readServiceInfo() }.getOrNull() ?: return null
+        if (info.flags and flag != 0) return true
+        runCatching {
+            info.flags = info.flags or flag
+            writeServiceInfo(info)
+        }
+        return runCatching { readServiceInfo() }.getOrNull()?.let { it.flags and flag != 0 }
     }
 
     private fun eligibleRoute(): Any? = if (WheelZoomSettings.enabled(this)) mapRoute() else null
@@ -562,6 +586,20 @@ class WheelKeyService : AccessibilityService() {
         /** An allowed service that adb wrote back did not start; only its start in this process clears it. */
         @Volatile private var unboundAfterRestore = false
 
+        /**
+         * How often this process took a bound service down for a key filter that stayed off. A rebind makes a new
+         * service object, so the count is not the object's: a head unit that goes on reporting the filter as off
+         * must not have the service rebound again and again.
+         */
+        private val filterRebinds = AtomicInteger()
+        internal const val FILTER_REBIND_LIMIT = 2
+
+        /** A bound service whose key filter stayed off may be taken down now: with a rebind left, and not in a call. */
+        private fun filterRebindDue(context: Context): Boolean = running?.filterRecoveryRequired == true &&
+            filterRebinds.get() < FILTER_REBIND_LIMIT && !inCall(context)
+
+        internal fun resetFilterRebindsForTest() = filterRebinds.set(0)
+
         fun connected(): Boolean = running != null
 
         /** The allowed list did not start the service, so the driver may restart DiPlay instead. */
@@ -607,7 +645,7 @@ class WheelKeyService : AccessibilityService() {
             if (access != LocalAdb.Access.READY) return@use access
             if (!mayAsk && !needsRestore(context)) return@use if (connected()) access else LocalAdb.Access.UNREACHABLE
             val allowed = applyServiceSettings(context, adb::shell) {
-                mayAsk || (wanted(context) && (!connected() || !inCall(context)))
+                mayAsk || wanted(context)
             }
             if (!allowed) return@use LocalAdb.Access.UNREACHABLE
             if (mayAsk) NavigationWheelSettings.recordAuthorization(context)
@@ -675,7 +713,12 @@ class WheelKeyService : AccessibilityService() {
             // it for a moment first.
             lists.first?.let {
                 if (!shouldContinue()) return false
-                if ((!connected() || running?.filterRecoveryRequired == true) && checkedShell(
+                // A bound service leaves the list only for a key filter that stayed off, and not during a call.
+                // A call that starts after this check does not stop the write back.
+                val filterRebind = filterRebindDue(context)
+                // Counted before the command: an answer that was lost does not mean that the command was.
+                if (filterRebind) filterRebinds.incrementAndGet()
+                if ((!connected() || filterRebind) && checkedShell(
                         "settings put secure enabled_accessibility_services '$it' && sleep $CRASH_RESET_PAUSE_SECONDS",
                         shell,
                     ) == null
@@ -691,9 +734,8 @@ class WheelKeyService : AccessibilityService() {
                 Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
         }
 
-        // 本次仅追加已绑定但过滤失效的恢复条件，并避开通话。
         internal fun needsRestore(context: Context): Boolean =
-            (!connected() || (running?.filterRecoveryRequired == true && !inCall(context))) && wanted(context)
+            (!connected() || filterRebindDue(context)) && wanted(context)
 
         /**
          * The call controls need the service too: outside the CarPlay screen the call key reaches DiPlay
