@@ -49,7 +49,7 @@ DiPlay can ask the iPhone for CarPlay's second, instrument-cluster screen and sh
 
 Validated on DiLink5.0 / Android12, firmware `BYD-AUTO/DiLink5.0/DiLink5.0:12/SKQ1.230128.001/eng.build.20251111.182747:user/release-keys`, with Apple Maps on iOS 27:
 
-- Turn on "CarPlay map on dashboard" under BYD navigation. The switch appears only when a cluster projection display is visible to the app.
+- Turn on "CarPlay map on dashboard (experimental)" under Settings → Advanced. The switch is shown on every head unit, also when DiPlay finds no cluster projection display. In that case nothing shows on the cluster: the map stream is only for the optional centre-screen map card and [other launchers](LAUNCHER_INTEGRATION.md), and the diagnostic report says `Cluster map: no cluster projection display among …`.
 - In the cluster's own steering-wheel menu, choose "Full screen navi" or "Small screen navi". "Turn on by navi" shows arrows only, even during CarPlay navigation.
 - The cluster's speed readout stays visible. "Small screen navi" crops the same picture on the cluster side; Android does not report that crop.
 - The car marker is placed through CarPlay's safe area: the centre of the panel (x 35–64 %, y 16–75 %), measured with a calibration grid to be clear of BYD's own readouts in both Full and Small screen navi. "Car marker · horizontal" (Left 40 % … Right 40 %) and "Car marker · vertical" (Up 30 % … Down 30 %) move it from there in 10 % steps of the panel. Near a panel edge the safe area shrinks so the marker stays at its centre.
