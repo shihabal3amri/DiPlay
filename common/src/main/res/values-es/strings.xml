@@ -193,6 +193,8 @@
     <string name="diagnostics">Diagnóstico</string>
     <string name="discard_changes_and_exit_settings">Descartar cambios y salir de los ajustes</string>
     <string name="disconnect">Desconectar</string>
+    <string name="session_notification_channel">Conexión de CarPlay</string>
+    <string name="session_notification_running">Conexión de CarPlay en curso</string>
     <string name="discovering_iphone">Buscando iPhone</string>
     <string name="display_and_performance">Pantalla y rendimiento</string>
     <string name="done">Listo</string>
@@ -945,6 +947,8 @@
     <string name="connection_help_existing_wifi_needs_password">El iPhone solo inicia CarPlay inalámbrico en una red Wi-Fi con contraseña. Introduce la contraseña WPA2 del router en «Configuración de conexión». Si el router no tiene ninguna, ponle una y vuelve a conectar el coche y el iPhone. Después, reintenta.</string>
     <string name="hotspot_interface_not_found">La interfaz del punto de acceso guardada en DiPlay no existe en este coche</string>
     <string name="connection_help_hotspot_interface_not_found">En «Configuración de conexión», toca «Editar punto de acceso guardado», borra «Interfaz del punto de acceso (opcional)» y reintenta.</string>
+    <string name="settings_hotspot_interface_needed">El Android de este coche no tiene servicio Wi-Fi y DiPlay no encontró ninguna interfaz del punto de acceso</string>
+    <string name="settings_hotspot_interface_needed_help">En «Configuración de conexión», toca «Editar punto de acceso guardado», escribe la interfaz de red del punto de acceso del coche en «Interfaz del punto de acceso (opcional)» y reintenta.</string>
     <string name="connection_help_car_hotspot_off">Activa el punto de acceso del coche en la configuración del coche y reintenta.</string>
     <string name="last_connection_attempt">Último intento de conexión (%1$s): %2$s</string>
     <string name="last_carplay_connection_problem">Última conexión de CarPlay (%1$s): %2$s</string>
@@ -1006,7 +1010,7 @@
     <string name="settings_cluster_speedometer_album_color">Usar el color del álbum en el fondo del velocímetro</string>
     <string name="settings_cluster_speedometer_album_color_description">Iguala el color del borde del álbum con transiciones suaves. Conserva la opacidad elegida.</string>
     <string name="settings_fit_screen_shape">Ajustar a la muesca y las esquinas redondeadas</string>
-    <string name="settings_fit_screen_shape_description">Para un teléfono o una tableta usados como unidad principal. Aparta los botones y el dock de CarPlay de la muesca de la cámara y de las esquinas redondeadas; los mapas siguen llenando la pantalla. Una zona segura ajustada en el menú de la sesión tiene prioridad. Se aplica en la próxima conexión.</string>
+    <string name="settings_fit_screen_shape_description">Para un teléfono o una tableta usados como unidad principal. Aparta los botones y el dock de CarPlay de la muesca de la cámara y de las esquinas redondeadas; los mapas siguen llenando la pantalla. Una zona segura ajustada en el menú de la sesión tiene prioridad. Se aplica en la próxima conexión; activarlo durante una sesión puede reconectar CarPlay en cuanto vuelvas a él.</string>
     <string name="settings_safe_area_fitted_summary">Zona segura: ajustada a la muesca y las esquinas, %1$d x %2$d en (%3$d, %4$d) dentro de %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">No disponible</string>
     <string name="settings_wifi_direct_unsupported_help">En «Configuración de conexión», elige «Punto de acceso integrado del coche» o «Wi-Fi existente / Misma LAN» y reintenta.</string>

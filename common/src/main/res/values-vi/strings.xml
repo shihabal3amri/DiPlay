@@ -201,6 +201,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">Bỏ thay đổi và thoát cài đặt</string>
     <string name="disconnect">Ngắt kết nối</string>
+    <string name="session_notification_channel">Kết nối CarPlay</string>
+    <string name="session_notification_running">Kết nối CarPlay đang chạy</string>
     <string name="discovering_iphone">Đang tìm iPhone</string>
     <string name="display_and_performance">Hiển thị và hiệu năng</string>
     <string name="done">Xong</string>
@@ -1027,6 +1029,8 @@
     <string name="connection_help_car_hotspot_details_differ">Trong Thiết lập kết nối, nhấn Sửa điểm phát sóng đã lưu và sao chép tên cùng mật khẩu từ cài đặt điểm phát sóng của xe, rồi thử lại.</string>
     <string name="hotspot_interface_not_found">Giao diện mạng điểm phát sóng đã lưu trong DiPlay không tồn tại trên xe này</string>
     <string name="connection_help_hotspot_interface_not_found">Trong Thiết lập kết nối, nhấn Sửa điểm phát sóng đã lưu, xóa Giao diện mạng điểm phát sóng (tùy chọn), rồi thử lại.</string>
+    <string name="settings_hotspot_interface_needed">Android trên xe này không có dịch vụ Wi-Fi và DiPlay không tìm thấy giao diện mạng điểm phát sóng nào</string>
+    <string name="settings_hotspot_interface_needed_help">Trong Thiết lập kết nối, nhấn Sửa điểm phát sóng đã lưu, nhập giao diện mạng của điểm phát sóng trên xe vào Giao diện mạng điểm phát sóng (tùy chọn), rồi thử lại.</string>
     <string name="connection_help_car_hotspot_off">Bật điểm phát sóng của xe trong cài đặt xe, rồi thử lại.</string>
     <string name="last_connection_attempt">Lần thử kết nối gần nhất (%1$s): %2$s</string>
     <string name="connection_help_hotspot">Kiểm tra điểm phát sóng của xe đã bật và tên cùng mật khẩu khớp với cài đặt DiPlay. Nếu có, hãy dùng 5 GHz, rồi thử lại.</string>
@@ -1092,7 +1096,7 @@
     <string name="settings_cluster_music_border">Hiện viền ảnh bìa album</string>
     <string name="settings_cluster_music_border_description">Vẽ một viền mỏng quanh ảnh bìa album trên bản đồ cụm đồng hồ.</string>
     <string name="settings_fit_screen_shape">Tránh tai thỏ và góc bo tròn</string>
-    <string name="settings_fit_screen_shape_description">Dành cho điện thoại hoặc máy tính bảng dùng làm hệ thống giải trí. Giữ các nút và thanh dock của CarPlay tránh khỏi tai thỏ camera và các góc bo tròn; bản đồ vẫn lấp đầy màn hình. Vùng an toàn đặt trong menu của phiên được ưu tiên. Áp dụng ở lần kết nối tiếp theo.</string>
+    <string name="settings_fit_screen_shape_description">Dành cho điện thoại hoặc máy tính bảng dùng làm hệ thống giải trí. Giữ các nút và thanh dock của CarPlay tránh khỏi tai thỏ camera và các góc bo tròn; bản đồ vẫn lấp đầy màn hình. Vùng an toàn đặt trong menu của phiên được ưu tiên. Áp dụng ở lần kết nối tiếp theo; nếu bật trong khi phiên đang chạy, CarPlay có thể kết nối lại ngay khi bạn quay lại.</string>
     <string name="settings_safe_area_fitted_summary">Vùng an toàn: tránh tai thỏ và góc bo, %1$d x %2$d tại (%3$d, %4$d) trong %5$d x %6$d</string>
     <string name="video_off_gear_unreadable">Không thể phát video trên màn hình xe: DiPlay không đọc được số.</string>
     <string name="video_gear_no_reply">ADB của hệ thống giải trí không phản hồi khi đọc số.</string>

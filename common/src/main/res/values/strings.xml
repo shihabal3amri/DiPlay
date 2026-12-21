@@ -200,6 +200,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">Discard changes and exit settings</string>
     <string name="disconnect">Disconnect</string>
+    <string name="session_notification_channel">CarPlay connection</string>
+    <string name="session_notification_running">CarPlay connection running</string>
     <string name="discovering_iphone">Discovering iPhone</string>
     <string name="display_and_performance">Display and performance</string>
     <string name="done">Done</string>
@@ -1048,6 +1050,8 @@
     <string name="connection_help_existing_wifi_needs_password">The iPhone starts wireless CarPlay only on a Wi-Fi network with a password. Enter the router\'s WPA2 password in Connection setup. If the router has none, set one and join the car and the iPhone to it again. Then retry.</string>
     <string name="hotspot_interface_not_found">The hotspot interface saved in DiPlay does not exist on this car</string>
     <string name="connection_help_hotspot_interface_not_found">In Connection setup, tap Edit saved hotspot, clear Hotspot interface (optional), then retry.</string>
+    <string name="settings_hotspot_interface_needed">Android on this car has no Wi-Fi service, and DiPlay found no hotspot interface</string>
+    <string name="settings_hotspot_interface_needed_help">In Connection setup, tap Edit saved hotspot, enter the network interface of the car hotspot in Hotspot interface (optional), then retry.</string>
     <string name="connection_help_car_hotspot_off">Turn on the car hotspot in the car settings, then retry.</string>
     <string name="last_connection_attempt">Last connection attempt (%1$s): %2$s</string>
     <string name="last_carplay_connection_problem">Last CarPlay connection (%1$s): %2$s</string>
@@ -1109,7 +1113,7 @@
     <string name="settings_cluster_speedometer_album_color">Use album color for speedometer background</string>
     <string name="settings_cluster_speedometer_album_color_description">Match the album frame color with smooth transitions. Keeps the selected opacity.</string>
     <string name="settings_fit_screen_shape">Fit around notch and rounded corners</string>
-    <string name="settings_fit_screen_shape_description">For a phone or tablet used as a head unit. Keeps CarPlay\'s buttons and dock clear of the camera notch and the rounded corners; maps still fill the screen. A safe area set in the in-session menu takes priority. Applies at the next connection.</string>
+    <string name="settings_fit_screen_shape_description">For a phone or tablet used as a head unit. Keeps CarPlay\'s buttons and dock clear of the camera notch and the rounded corners; maps still fill the screen. A safe area set in the in-session menu takes priority. Applies at the next connection; turning it on during a session may reconnect CarPlay as soon as you go back to it.</string>
     <string name="settings_safe_area_fitted_summary">Safe area: fitted to the notch and corners, %1$d x %2$d at (%3$d, %4$d) in %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">Not available</string>
     <string name="settings_wifi_direct_unsupported_help">Choose Built-in car hotspot or Existing Wi-Fi / Same LAN in Connection setup, then retry.</string>

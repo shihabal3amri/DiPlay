@@ -198,6 +198,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">変更を破棄して設定を終了</string>
     <string name="disconnect">切断</string>
+    <string name="session_notification_channel">CarPlay接続</string>
+    <string name="session_notification_running">CarPlay接続中</string>
     <string name="discovering_iphone">iPhoneを検索しています</string>
     <string name="display_and_performance">表示とパフォーマンス</string>
     <string name="done">完了</string>
@@ -1047,6 +1049,8 @@
     <string name="connection_help_existing_wifi_needs_password">iPhoneはパスワード付きのWi-FiでしかワイヤレスCarPlayを開始しません。「接続設定」にルーターのWPA2パスワードを入力してください。ルーターにパスワードがない場合は設定し、車載端末とiPhoneを接続し直してください。その後、再試行してください。</string>
     <string name="hotspot_interface_not_found">DiPlayに保存されたホットスポットのインターフェースがこの車にありません</string>
     <string name="connection_help_hotspot_interface_not_found">「接続設定」で「保存済みのホットスポットを編集」をタップし、「ホットスポットのインターフェース（任意）」を空欄にしてから再試行してください。</string>
+    <string name="settings_hotspot_interface_needed">この車のAndroidにはWi-Fiサービスがなく、DiPlayはホットスポットのインターフェースを見つけられませんでした</string>
+    <string name="settings_hotspot_interface_needed_help">「接続設定」で「保存済みのホットスポットを編集」をタップし、「ホットスポットのインターフェース（任意）」に車載ホットスポットのネットワークインターフェースを入力してから再試行してください。</string>
     <string name="connection_help_car_hotspot_off">車の設定で車載ホットスポットをオンにしてから再試行してください。</string>
     <string name="last_connection_attempt">前回の接続試行（%1$s）：%2$s</string>
     <string name="last_carplay_connection_problem">前回のCarPlay接続（%1$s）：%2$s</string>
@@ -1108,7 +1112,7 @@
     <string name="settings_cluster_speedometer_album_color">速度計の背景にアルバムの色を使用</string>
     <string name="settings_cluster_speedometer_album_color_description">アルバムの枠の色に滑らかに切り替わります。選択した不透明度は維持されます。</string>
     <string name="settings_fit_screen_shape">ノッチと角丸を避ける</string>
-    <string name="settings_fit_screen_shape_description">車載端末として使うスマートフォンやタブレット向けです。CarPlayのボタンとDockをカメラのノッチと画面の角丸から離します。地図は画面全体に表示されたままです。接続中のメニューで設定したセーフエリアが優先されます。次回の接続から反映されます。</string>
+    <string name="settings_fit_screen_shape_description">車載端末として使うスマートフォンやタブレット向けです。CarPlayのボタンとDockをカメラのノッチと画面の角丸から離します。地図は画面全体に表示されたままです。接続中のメニューで設定したセーフエリアが優先されます。次回の接続から反映されます。セッション中にオンにすると、CarPlayに戻ったときに再接続する場合があります。</string>
     <string name="settings_safe_area_fitted_summary">セーフエリア：ノッチと角に合わせて調整、%5$d×%6$d内の(%3$d, %4$d)に%1$d×%2$d</string>
     <string name="settings_wifi_direct_unavailable">利用不可</string>
     <string name="settings_wifi_direct_unsupported_help">「接続設定」で「車載ホットスポット」または「既存のWi-Fi／同一LAN」を選んでから再試行してください。</string>
