@@ -1021,4 +1021,5 @@
     <string name="settings_generic_cluster_display_none">Sin elegir</string>
     <string name="settings_generic_cluster_no_display">No se ha encontrado en esta unidad principal una segunda pantalla que las apps puedan usar.</string>
     <string name="settings_generic_cluster_map_description">Muestra el mapa del iPhone en la segunda pantalla elegida arriba.</string>
+    <string name="adb_cluster_open">Reintentar el mapa del panel de instrumentos</string>
 </resources>

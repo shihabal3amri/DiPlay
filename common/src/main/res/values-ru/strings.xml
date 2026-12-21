@@ -1021,4 +1021,5 @@
     <string name="settings_generic_cluster_display_none">Не выбран</string>
     <string name="settings_generic_cluster_no_display">На этом головном устройстве не найден второй экран, доступный приложениям.</string>
     <string name="settings_generic_cluster_map_description">Показывает карту с iPhone на втором экране, выбранном выше.</string>
+    <string name="adb_cluster_open">Повторить показ карты на приборной панели</string>
 </resources>
