@@ -1120,4 +1120,5 @@
     <string name="settings_generic_cluster_display">Tela para o mapa do cluster</string>
     <string name="settings_generic_cluster_display_none">Não escolhida</string>
     <string name="settings_generic_cluster_no_display">Nenhuma segunda tela que os apps possam usar foi encontrada nesta central.</string>
+    <string name="settings_generic_cluster_map_description">Mostra o mapa do iPhone na segunda tela escolhida acima.</string>
 </resources>

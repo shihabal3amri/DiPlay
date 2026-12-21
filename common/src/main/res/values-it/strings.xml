@@ -1110,4 +1110,5 @@
     <string name="settings_generic_cluster_display">Schermo per la mappa del quadro strumenti</string>
     <string name="settings_generic_cluster_display_none">Non scelto</string>
     <string name="settings_generic_cluster_no_display">Su questa head unit non è stato trovato un secondo schermo utilizzabile dalle app.</string>
+    <string name="settings_generic_cluster_map_description">Mostra la mappa dell’iPhone sul secondo schermo scelto sopra.</string>
 </resources>

@@ -1117,4 +1117,5 @@
     <string name="settings_generic_cluster_display">Écran pour la carte du combiné</string>
     <string name="settings_generic_cluster_display_none">Non choisi</string>
     <string name="settings_generic_cluster_no_display">Aucun second écran utilisable par les apps n’a été trouvé sur cet autoradio.</string>
+    <string name="settings_generic_cluster_map_description">Affiche la carte de l’iPhone sur le second écran choisi ci-dessus.</string>
 </resources>

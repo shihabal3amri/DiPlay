@@ -1122,4 +1122,5 @@
     <string name="settings_generic_cluster_display">メーター地図を表示するディスプレイ</string>
     <string name="settings_generic_cluster_display_none">未選択</string>
     <string name="settings_generic_cluster_no_display">この車載端末には、アプリが使える2つ目のディスプレイが見つかりません。</string>
+    <string name="settings_generic_cluster_map_description">上で選んだ2つ目のディスプレイにiPhoneの地図を表示します。</string>
 </resources>

@@ -1020,4 +1020,5 @@
     <string name="settings_generic_cluster_display">Экран для карты приборной панели</string>
     <string name="settings_generic_cluster_display_none">Не выбран</string>
     <string name="settings_generic_cluster_no_display">На этом головном устройстве не найден второй экран, доступный приложениям.</string>
+    <string name="settings_generic_cluster_map_description">Показывает карту с iPhone на втором экране, выбранном выше.</string>
 </resources>

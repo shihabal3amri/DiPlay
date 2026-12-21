@@ -664,6 +664,7 @@
     <string name="settings_generic_cluster_display">Display for the cluster map</string>
     <string name="settings_generic_cluster_display_none">Not chosen</string>
     <string name="settings_generic_cluster_no_display">No second display that apps can use was found on this head unit.</string>
+    <string name="settings_generic_cluster_map_description">Shows the iPhone\'s map on the second display chosen above.</string>
     <string name="adb_cluster_authorize">Authorize ADB / retry cluster routing</string>
     <string name="adb_cluster_open">Retry cluster map</string>
     <string name="adb_cluster_routing">Launching cluster map through ADB…</string>

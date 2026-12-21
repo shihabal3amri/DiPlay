@@ -233,6 +233,31 @@ class GenericClusterDisplayTest {
         }
     }
 
+    private fun smallWindowActive(host: CarPlayHostActivity) = CarPlayHostActivity::class.java
+        .getDeclaredMethod("smallWindowActive").apply { isAccessible = true }.invoke(host) as Boolean
+
+    @Test fun aSmallWindowModeFromABydUnitDoesNothingOnThisRoute() {
+        // A settings backup from a BYD unit carries the mode; following it (2) reads BYD's menu over ADB.
+        AirPlayPersistence.saveClusterSmallWindowMode(app, 1)
+        val host = Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
+        try {
+            assertEquals(1, GenericClusterDisplay.smallWindowMode(app))
+            assertTrue("with the route off the saved mode counts as before", smallWindowActive(host))
+
+            routeOnFor(null)
+            assertEquals(0, GenericClusterDisplay.smallWindowMode(app))
+            assertFalse(smallWindowActive(host))
+            assertEquals("the saved mode itself is kept", 1, AirPlayPersistence.loadClusterSmallWindowMode(app))
+
+            installBydCarSettings(app)
+            assertTrue("a BYD unit keeps its mode, whatever switch a backup brought", smallWindowActive(host))
+        } finally {
+            for (name in listOf("teardownExecutor", "airPlayCommandExecutor")) {
+                (host.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(host) as ExecutorService).shutdownNow()
+            }
+        }
+    }
+
     @Test fun theLaunchStartsANewWindowOnTheChosenDisplay() {
         val cluster = secondDisplay()
         routeOnFor(cluster)

@@ -1069,4 +1069,5 @@
     <string name="settings_generic_cluster_display">الشاشة المخصصة لخريطة شاشة العدادات</string>
     <string name="settings_generic_cluster_display_none">لم تُحدَّد</string>
     <string name="settings_generic_cluster_no_display">لم يُعثر في وحدة القيادة هذه على شاشة ثانية يمكن للتطبيقات استخدامها.</string>
+    <string name="settings_generic_cluster_map_description">يعرض خريطة iPhone على الشاشة الثانية المختارة أعلاه.</string>
 </resources>

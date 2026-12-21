@@ -1080,4 +1080,5 @@
     <string name="settings_generic_cluster_display">显示仪表地图的屏幕</string>
     <string name="settings_generic_cluster_display_none">未选择</string>
     <string name="settings_generic_cluster_no_display">在这台车机上没有找到应用可以使用的第二块屏幕。</string>
+    <string name="settings_generic_cluster_map_description">在上方所选的第二块屏幕上显示 iPhone 的地图。</string>
 </resources>

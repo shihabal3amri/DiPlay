@@ -1108,4 +1108,5 @@
     <string name="settings_generic_cluster_display">Gösterge haritası için ekran</string>
     <string name="settings_generic_cluster_display_none">Seçilmedi</string>
     <string name="settings_generic_cluster_no_display">Bu ana ünitede uygulamaların kullanabileceği ikinci bir ekran bulunamadı.</string>
+    <string name="settings_generic_cluster_map_description">iPhone\'un haritasını yukarıda seçilen ikinci ekranda gösterir.</string>
 </resources>

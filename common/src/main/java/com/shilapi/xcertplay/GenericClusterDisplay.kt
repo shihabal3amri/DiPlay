@@ -50,6 +50,14 @@ internal object GenericClusterDisplay {
         AirPlayPersistence.loadGenericClusterEnabled(context) && available(context)
 
     /**
+     * The mode of BYD's small navigation window ([AirPlayPersistence.loadClusterSmallWindowMode]). Another make's
+     * second display has no such window, and following it reads BYD's cluster menu over ADB, so on this route a
+     * mode saved before or imported from a BYD unit counts as off.
+     */
+    fun smallWindowMode(context: Context): Int =
+        if (isEnabled(context)) 0 else AirPlayPersistence.loadClusterSmallWindowMode(context)
+
+    /**
      * Displays an ordinary app may start a window on: not the centre screen, not another app's private
      * (virtual) display, and still attached.
      */

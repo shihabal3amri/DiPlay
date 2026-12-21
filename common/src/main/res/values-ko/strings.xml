@@ -1116,4 +1116,5 @@
     <string name="settings_generic_cluster_display">계기판 지도를 표시할 디스플레이</string>
     <string name="settings_generic_cluster_display_none">선택 안 함</string>
     <string name="settings_generic_cluster_no_display">이 헤드 유닛에서 앱이 사용할 수 있는 두 번째 디스플레이를 찾지 못했습니다.</string>
+    <string name="settings_generic_cluster_map_description">위에서 선택한 두 번째 화면에 iPhone의 지도를 표시합니다.</string>
 </resources>

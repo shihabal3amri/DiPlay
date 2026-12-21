@@ -1032,4 +1032,5 @@
     <string name="settings_generic_cluster_display">Екран для карти панелі приладів</string>
     <string name="settings_generic_cluster_display_none">Не вибрано</string>
     <string name="settings_generic_cluster_no_display">На цьому головному пристрої не знайдено другого екрана, доступного програмам.</string>
+    <string name="settings_generic_cluster_map_description">Показує карту з iPhone на другому екрані, вибраному вище.</string>
 </resources>

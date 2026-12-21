@@ -99,6 +99,37 @@ class GenericClusterSettingsTest {
         assertTrue(display.label(), display.label().endsWith("1280×480 (ID $id)"))
     }
 
+    @Test fun onceOnTheCardShowsNoneOfBydsNavigationWindowTextOrControls() {
+        secondDisplay()
+        AirPlayPersistence.saveClusterSmallWindowMode(activity, 2)
+        AirPlayPersistence.saveGenericClusterEnabled(activity, true)
+        renderAdvanced()
+
+        assertTrue(hasText(R.string.settings_generic_cluster_map_description))
+        assertFalse("there is no BYD steering-wheel menu here",
+            hasText(R.string.shows_the_iphone_s_cluster_map_on_the_instrument_cluster_c))
+        assertFalse(hasSmallWindowControls())
+        assertTrue("the marker position still applies", hasText(R.string.car_marker_horizontal))
+        assertTrue(hasText(R.string.reset_car_marker_to_centre))
+    }
+
+    @Test fun theBydRouteKeepsThatTextAndThoseControls() {
+        installBydCarSettings(activity)
+        AirPlayPersistence.saveAdbClusterEnabled(activity, true)
+        AirPlayPersistence.saveClusterSmallWindowMode(activity, 2)
+        renderAdvanced()
+
+        assertFalse(hasText(R.string.settings_generic_cluster_map_description))
+        assertTrue(hasText(R.string.shows_the_iphone_s_cluster_map_on_the_instrument_cluster_c))
+        assertTrue(hasSmallWindowControls())
+    }
+
+    private fun hasSmallWindowControls(): Boolean {
+        val title = activity.getString(R.string.cluster_small_window_marker)
+        return texts().any { it.startsWith(title) } || hasText(R.string.cluster_small_window_marker_description) ||
+            hasText(R.string.cluster_small_window_horizontal) || hasText(R.string.cluster_small_window_hint)
+    }
+
     @Test fun whenTheRouteIsOnAndTheDisplaysAreGoneTheCardSaysSo() {
         AirPlayPersistence.saveGenericClusterEnabled(activity, true)
         renderAdvanced()

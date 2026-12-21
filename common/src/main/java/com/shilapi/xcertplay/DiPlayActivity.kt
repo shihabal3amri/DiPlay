@@ -2345,7 +2345,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 GeelyClusterDisplay.supported() && GeelyClusterDisplay.matches(clusterDisplay, clusterSize.x, clusterSize.y))
             val clusterMapEnabled = AirPlayPersistence.loadClusterMapEnabled(this)
             reconnectingToggle(card, getString(R.string.carplay_map_on_instrument_cluster_experimental),
-                if (clusterDisplay != null || adbCluster) getString(R.string.shows_the_iphone_s_cluster_map_on_the_instrument_cluster_c)
+                // BYD's steering-wheel menu is not there on another make's second display.
+                if (genericCluster && adbCluster) getString(R.string.settings_generic_cluster_map_description)
+                else if (clusterDisplay != null || adbCluster) getString(R.string.shows_the_iphone_s_cluster_map_on_the_instrument_cluster_c)
                 else getString(R.string.shows_the_iphone_s_cluster_map_virtual_stream_description),
                 clusterMapEnabled) {
                 AirPlayPersistence.saveClusterMapEnabled(this, it)
@@ -2544,19 +2546,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                                 render()
                                 markReconnectNeeded()
                             }, settingsButtonLayout())
-                            choice(card, getString(R.string.cluster_small_window_marker), listOf(
-                                getString(R.string.cluster_small_window_off),
-                                getString(R.string.cluster_small_window_on),
-                                getString(R.string.cluster_small_window_auto),
-                            ), AirPlayPersistence.loadClusterSmallWindowMode(this)) {
-                                AirPlayPersistence.saveClusterSmallWindowMode(this, it)
-                                render()
-                                markReconnectNeeded()
+                            // The small navigation window is BYD's; the second-display route has none.
+                            val smallWindowMode = GenericClusterDisplay.smallWindowMode(this)
+                            if (!genericCluster) {
+                                choice(card, getString(R.string.cluster_small_window_marker), listOf(
+                                    getString(R.string.cluster_small_window_off),
+                                    getString(R.string.cluster_small_window_on),
+                                    getString(R.string.cluster_small_window_auto),
+                                ), smallWindowMode) {
+                                    AirPlayPersistence.saveClusterSmallWindowMode(this, it)
+                                    render()
+                                    markReconnectNeeded()
+                                }
+                                card.addView(label(getString(R.string.cluster_small_window_marker_description), 14, MUTED).apply {
+                                    setPadding(0, dp(8), 0, dp(6))
+                                })
                             }
-                            card.addView(label(getString(R.string.cluster_small_window_marker_description), 14, MUTED).apply {
-                                setPadding(0, dp(8), 0, dp(6))
-                            })
-                            if (AirPlayPersistence.loadClusterSmallWindowMode(this) == 2) {
+                            if (smallWindowMode == 2) {
                                 val adbMode = BydNavigationOutputs.clusterNaviMode()
                                 if (adbMode != null) {
                                     card.addView(label(getString(R.string.cluster_small_window_adb_ok, adbMode.localizedLabel(this)), 14, MUTED)
@@ -2574,7 +2580,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                                         .apply { setPadding(0, dp(4), 0, dp(4)) })
                                 }
                             }
-                            if (AirPlayPersistence.loadClusterSmallWindowMode(this) != 0) {
+                            if (smallWindowMode != 0) {
                                 card.addView(overlaySliderRow(
                                     getString(R.string.cluster_small_window_horizontal),
                                     CarPlayClusterDisplay.markerXPercents,

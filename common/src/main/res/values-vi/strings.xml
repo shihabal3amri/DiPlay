@@ -1123,4 +1123,5 @@
     <string name="settings_generic_cluster_display">Màn hình cho bản đồ cụm đồng hồ</string>
     <string name="settings_generic_cluster_display_none">Chưa chọn</string>
     <string name="settings_generic_cluster_no_display">Không tìm thấy màn hình thứ hai nào mà ứng dụng có thể dùng trên hệ thống giải trí này.</string>
+    <string name="settings_generic_cluster_map_description">Hiển thị bản đồ của iPhone trên màn hình thứ hai đã chọn ở trên.</string>
 </resources>
