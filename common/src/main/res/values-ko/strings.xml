@@ -934,7 +934,7 @@
     <string name="settings_background_update_checks">백그라운드에서 업데이트 확인</string>
     <string name="settings_background_update_checks_description">DiPlay가 하루에 한 번 GitHub에서 새 버전을 확인해 홈 화면에 표시합니다. 탭하지 않으면 다운로드하지 않습니다.</string>
     <string name="settings_update_offer_dialog">업데이트를 찾으면 대화상자 표시</string>
-    <string name="settings_update_offer_dialog_description">하루 한 번의 확인에서 새 버전을 찾으면 DiPlay가 홈 화면에서 다운로드할지 한 번 묻습니다. CarPlay가 실행 중이거나 시작 중일 때는 묻지 않습니다.</string>
+    <string name="settings_update_offer_dialog_description">하루 한 번의 확인에서 새 버전을 찾으면 DiPlay가 홈 화면에서 다운로드할지 한 번 묻습니다. CarPlay가 실행 중이거나 시작 중일 때는 묻지 않습니다. 차량이 움직이고 있는지는 확인하지 않습니다.</string>
     <string name="setup_guide">설정 안내</string>
     <string name="setup_guide_description">DiLink 버전을 확인하고 연결 방식을 선택한 뒤 차량에 맞는 기능을 켜세요.</string>
     <string name="setup_step_of">%1$d/%2$d단계</string>

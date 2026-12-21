@@ -2932,9 +2932,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             homeDialog?.isShowing == true || startupPickerDialog?.isShowing == true) return
         // The driver turned the check off; a release cached before that stays on the home notice.
         if (!UpdateAvailability.backgroundChecksEnabled(this)) return
-        // About already carries this release: the driver is downloading it or it is ready to install.
-        if (updateStage != UpdateStage.IDLE) return
+        // About is checking, downloading or has an update ready to install.
+        if (updateStage == UpdateStage.CHECKING || updateStage == UpdateStage.DOWNLOADING ||
+            updateStage == UpdateStage.VERIFYING || updateStage == UpdateStage.READY) return
         val release = UpdateAvailability.available(this, version()) ?: return
+        // About already showed this one. A release found after that visit is still news.
+        if (updateRelease?.tagName == release.tagName) return
         if (!UpdateAvailability.shouldPrompt(this, release)) return
         // The check may have found the release after this page was drawn. Home must show the same
         // notice the offer names, also after **Later** dismisses it.

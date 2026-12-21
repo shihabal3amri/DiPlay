@@ -370,6 +370,37 @@ class UpdatePromptDialogTest {
         assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
     }
 
+    /** A visit to About answers for the release it shows, not for one found later in the same run of DiPlay. */
+    @Test fun aReleaseFoundAfterAVisitToAboutIsStillOffered() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        val state = Bundle().apply { putString("settings_category", "ABOUT") }
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java,
+            Intent(context, DiPlayActivity::class.java).putExtra("page", "settings"))
+            .create(state).start().resume().also { home = it }
+        backToHome(controller.get())
+        assertTrue(offers().isEmpty())
+
+        UpdateAvailability.save(context, release("v0.3.0"))
+        controller.pause().resume()
+        idle()
+
+        assertEquals(
+            context.getString(R.string.update_available_dialog_message, "v0.3.0"),
+            messageOf(offers().single()),
+        )
+    }
+
+    /** A manual check that failed in About says nothing about the release the background check finds later. */
+    @Test fun aFailedCheckInAboutDoesNotSilenceTheOffer() {
+        val controller = openSettings()
+        setUpdateStage(controller.get(), "FAILED")
+        UpdateAvailability.save(context, release("v0.2.99"))
+
+        backToHome(controller.get())
+
+        assertEquals(1, offers().size)
+    }
+
     /** The offer follows the Home page: leaving Home closes it instead of covering the next page. */
     @Test fun leavingHomeClosesTheOffer() {
         UpdateAvailability.save(context, release("v0.2.99"))
@@ -476,6 +507,15 @@ class UpdatePromptDialogTest {
         if (view is ViewGroup) for (index in 0 until view.childCount) {
             yieldAll(descendants(view.getChildAt(index)))
         }
+    }
+
+    /** Back until Home shows: a compact Settings screen goes through its overview first. */
+    private fun backToHome(activity: DiPlayActivity) {
+        repeat(3) {
+            if (ReflectionHelpers.getField<String>(activity, "page") != "home") activity.onBackPressedDispatcher.onBackPressed()
+        }
+        idle()
+        assertEquals("home", ReflectionHelpers.getField<String>(activity, "page"))
     }
 
     private fun setUpdateStage(activity: DiPlayActivity, name: String) {
