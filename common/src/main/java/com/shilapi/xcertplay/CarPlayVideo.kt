@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.security.MessageDigest
+import java.security.SecureRandom
 
 /**
  * iOS 27 video in car (see [VideoInCar]). The iPhone hands the car a media URL (insertPlayQueueItem)
@@ -41,8 +42,11 @@ internal object CarPlayVideo : CarPlayVideoListener {
     private const val CARPLAY_TAP_REOPEN_MILLIS = 10_000L
     private const val PLAYER_OPEN_TIMEOUT_MILLIS = 5_000L
     private const val PHONE_STOP_HANDOFF_MILLIS = 300L
+    /** An iPhone that moves an item to another stream queues it again within about a second. */
+    private const val REQUEUE_MILLIS = 2_000L
+    /** Live apps needed up to 6.4 s to queue a channel (logs of #1322), so a channel change may take longer. */
+    private const val LIVE_REPLACEMENT_MILLIS = 30_000L
     private const val EXTRA_PLAYER_LAUNCH = "video_player_launch"
-    private const val EXTRA_PLAYER_GENERATION = "video_player_generation"
 
     private val main = Handler(Looper.getMainLooper())
     private val sender = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue<Runnable>()) {
@@ -53,10 +57,11 @@ internal object CarPlayVideo : CarPlayVideoListener {
     @Volatile private var diagnostic: (String) -> Unit = {}
     private val iphoneLoads = VideoDiagnostics.IphoneLoads()
 
-    // Main-thread state; CarPlayVideoActivity applies it. The stream and item are also read by loader threads.
+    // Main-thread state; CarPlayVideoActivity applies it. The stream, item and URL are also read by loader and
+    // reply threads.
     @Volatile private var streamId: Long? = null
     @Volatile private var itemUuid: Any? = null
-    var url: String? = null
+    @Volatile var url: String? = null
         private set
     /** The iPhone called the item streaming (HLS) rather than a file. */
     var streaming = false
@@ -70,15 +75,21 @@ internal object CarPlayVideo : CarPlayVideoListener {
         private set
     // Separate user intent from iPhone playback messages and an Activity start not yet delivered.
     private var dismissedByUser = false
-    private var waitingForLiveItem = false
-    private var liveUiRequestUntil = 0L
-    private var livePlayRequestUntil = 0L
     private var deferredPlayStream: Long? = null
     private var deferredPlayUntil = 0L
     private var deferredUiUntil = 0L
     private val retiredItems = LinkedHashSet<String>()
     private var closedLiveSource: String? = null
-    private val supersededStreams = LinkedHashSet<Long>()
+    private var closedLiveByBack = false // else the iPhone ended it
+    /**
+     * The item that Back on a live stream or the end of a video took off the screen. The iPhone keeps it in the
+     * queue and can go on with a play command alone, without queuing it again.
+     */
+    private data class ClosedItem(val stream: Long, val uuid: Any?, val url: String, val streaming: Boolean,
+        val app: String?, val live: Boolean, val startMillis: Int = 0, val videoButtonUntil: Long = 0L)
+    private var closedItem: ClosedItem? = null
+    /** Streams that another one took the player from, with the source of the live channel that was playing, if any. */
+    private val supersededStreams = LinkedHashMap<Long, String?>()
     private val inactiveItems = LinkedHashMap<Long, Any?>()
     private val remoteQueueItems = LinkedHashMap<Long, Any>()
     private var playbackOwnerStream: Long? = null
@@ -88,6 +99,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
     private var awaitingLiveReplacement = false
     private var pendingPhoneStop: Runnable? = null
     private var pendingPhoneStopStream: Long? = null
+    private var pendingClose: Runnable? = null
     private data class RejectedLiveHandoff(val stream: Long, val generation: Long, val until: Long)
     private var rejectedLiveHandoff: RejectedLiveHandoff? = null
     internal var playbackGeneration = 0L
@@ -103,8 +115,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
     private var tapRequestAt = 0L
     private var tapRequestUntil = 0L
     private var tapRequestGeneration = -1L
-    private data class TappedItem(val stream: Long, val message: Map<String, Any?>, val receivedAt: Long)
-    private var pendingTappedItem: TappedItem? = null
     @Volatile private var resumeBlockedUntil = 0L
     private var nextLaunch = 0L
     private var openingLaunch: Long? = null
@@ -133,7 +143,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         controller = next
         diagnostic = log
         next.videoListener = this
-        if (changed) note("video session reset reason=new_controller")
     }
 
     /** Logcat and the diagnostic report. Callers pass no URL: they carry tokens. */
@@ -144,8 +153,15 @@ internal object CarPlayVideo : CarPlayVideoListener {
         runCatching { diagnostic("Video: $message") }
     }
 
-    /** Only a short, single-finger tap actually forwarded to CarPlay can authorize one closed-source handoff. */
+    /**
+     * Only a short, single-finger tap actually forwarded to CarPlay can authorize one closed-source handoff.
+     * Does nothing unless video may play now: "Video while parked" is on and the car is in P.
+     */
     fun onCarPlayTouch(event: MotionEvent, queued: Boolean = false) {
+        if (!VideoInCar.allowed) {
+            tapTracking = false
+            return
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 clearTapRequest()
@@ -160,12 +176,11 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 if (event.pointerCount != 1 || dx * dx + dy * dy > slop.toFloat() * slop) tapTracking = false
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
                     val shortTap = event.eventTime - event.downTime <= ViewConfiguration.getLongPressTimeout()
-                    if (tapTracking && shortTap && queued && VideoInCar.allowed && !playing &&
-                        activity?.isFinishing != false && (url == null || dismissedByUser || waitingForLiveItem)) {
+                    if (tapTracking && shortTap && queued && !playing &&
+                        activity?.isFinishing != false && (url == null || dismissedByUser)) {
                         tapRequestAt = SystemClock.uptimeMillis()
                         tapRequestUntil = tapRequestAt + CARPLAY_TAP_REOPEN_MILLIS
                         tapRequestGeneration = commandGeneration
-                        note("CarPlay tap armed one source handoff windowMs=$CARPLAY_TAP_REOPEN_MILLIS")
                     }
                     tapTracking = false
                 }
@@ -184,7 +199,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         tapRequestAt = 0L
         tapRequestUntil = 0L
         tapRequestGeneration = -1L
-        pendingTappedItem = null
     }
 
     /** A per-load line of an item loaded through the iPhone: the first few reach the report, then a count. */
@@ -208,9 +222,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
 
     /** A queued Activity start may arrive after Back, stop, or a session/gear change. */
     fun attachPlayer(next: CarPlayVideoActivity): Boolean {
+        // Another item, Back and a stop all cancel the launch, so its number is enough. The number also stays valid
+        // for a player that is recreated after it went on to a second item.
         val launch = next.intent?.getLongExtra(EXTRA_PLAYER_LAUNCH, -1L)
-        val generation = next.intent?.getLongExtra(EXTRA_PLAYER_GENERATION, -1L)
-        if (launch == null || launch != openingLaunch || generation != playbackGeneration) {
+        if (launch == null || launch != openingLaunch) {
             note("player start refused reason=stale_launch")
             return false
         }
@@ -288,21 +303,24 @@ internal object CarPlayVideo : CarPlayVideoListener {
     }
 
     override fun onVideoSessionEnded() {
-        val generation = ++commandGeneration
+        val ended = controller
+        commandGeneration++
         main.post {
-            if (generation != commandGeneration) return@post
-            resetSession()
+            // A Back in between must not keep the ended session's item. A new controller has reset it already.
+            if (controller === ended) resetSession()
         }
     }
 
     override fun onVideoStreamEnded(streamId: Long) {
-        val generation = commandGeneration
+        val owner = controller
         main.post {
-            if (generation != commandGeneration) return@post
+            if (controller !== owner) return@post
             val item = remoteQueueItems.remove(streamId)
             rememberInactiveItem(streamId, item ?: if (this.streamId == streamId) itemUuid else inactiveItems[streamId])
             if (playbackOwnerStream == streamId) playbackOwnerStream = null
+            if (closedItem?.stream == streamId) closedItem = null
             note("remote queue ended reason=teardown stream=$streamId")
+            if (this.streamId == streamId) closeUnlessQueuedAgain()
         }
     }
 
@@ -312,6 +330,8 @@ internal object CarPlayVideo : CarPlayVideoListener {
         tapTracking = false
         retiredItems.clear()
         closedLiveSource = null
+        closedLiveByBack = false
+        closedItem = null
         supersededStreams.clear()
         inactiveItems.clear()
         remoteQueueItems.clear()
@@ -347,13 +367,12 @@ internal object CarPlayVideo : CarPlayVideoListener {
             }
             if (VideoInCar.allowed) deferredUiUntil = SystemClock.uptimeMillis() + LIVE_OPEN_REQUEST_MILLIS
             if (url == null || !VideoInCar.allowed) {
-                if (waitingForLiveItem) note("live UI request waiting for a fresh item fallback=false")
+                // Opening the closed item at once would flash the last channel when the driver picked another one.
+                closedItem?.let {
+                    note("video UI request waiting for the iPhone to play or queue an item")
+                    if (hasTapRequest(SystemClock.uptimeMillis())) closedItem = it.copy(videoButtonUntil = deferredUiUntil)
+                }
                 show()
-                return@post
-            }
-            if (waitingForLiveItem) {
-                liveUiRequestUntil = SystemClock.uptimeMillis() + LIVE_OPEN_REQUEST_MILLIS
-                note("live UI request waiting for a fresh item fallback=false")
                 return@post
             }
             if (dismissedByUser) setPlaying(true)
@@ -477,16 +496,14 @@ internal object CarPlayVideo : CarPlayVideoListener {
         clearTapRequest()
         note("player returned live=$isLive generation=$playbackGeneration")
         dismissedByUser = true
-        liveUiRequestUntil = 0L
-        livePlayRequestUntil = 0L
         resumeBlockedUntil = SystemClock.uptimeMillis() + BACK_PLAY_GUARD_MILLIS
         cancelOpening()
         clearDeferredOpen()
         openAfterClose = false
         if (isLive) finishLivePlayback("back") else onPlayerClosed(positionMillis)
-        waitingForLiveItem = isLive && url != null
         if (isLive) {
             dismissedLiveApp = itemApp
+            closedItem = currentItem(live = true)
             streamId?.let { rememberInactiveItem(it, itemUuid) }
             playbackGeneration++
             // Back on live does not go through onPlayerClosed, which cancels the iPhone loads in flight when the
@@ -505,13 +522,62 @@ internal object CarPlayVideo : CarPlayVideoListener {
         }
         note("playback completed action=return_to_carplay")
         if (playing) setPlaying(false)
+        val completed = currentItem(live = false)
         stop()
+        closedItem = completed
+        resumeBlockedUntil = SystemClock.uptimeMillis() + BACK_PLAY_GUARD_MILLIS
+    }
+
+    private fun currentItem(live: Boolean): ClosedItem? {
+        val stream = streamId ?: return null
+        return url?.let { ClosedItem(stream, itemUuid, it, streaming, itemApp, live) }
+    }
+
+    /**
+     * The iPhone plays the item it still has in the queue. A closed live channel needs a tap on CarPlay's video
+     * button first: live apps repeat their play command every few seconds, also after Back. A finished video starts
+     * again from the beginning, or from where the iPhone moved it, once the commands sent before its end have passed.
+     */
+    private fun reopenClosedItem(stream: Long, receivedAt: Long): Boolean {
+        val item = closedItem?.takeIf { it.stream == stream } ?: return false
+        if (url != null || !VideoInCar.allowed ||
+            (if (item.live) receivedAt >= item.videoButtonUntil else receivedAt < resumeBlockedUntil)) return false
+        note("closed item reopened live=${item.live} stream=$stream")
+        claimPlaybackStream(stream)
+        playbackStateRevision++
+        playbackGeneration++
+        inactiveItems.remove(stream)
+        inactivePlayRequests.remove(stream)
+        supersededStreams.remove(stream)
+        itemKey(stream, item.uuid)?.let(retiredItems::remove)
+        if (item.live) closedLiveSource = null
+        closedItem = null
+        dismissedLiveApp = null
+        dismissedByUser = false
+        clearTapRequest()
+        clearDeferredOpen()
+        cancelOpening()
+        itemApp = item.app
+        synchronized(urlRequestLock) {
+            invalidateIphoneItem()
+            streamId = stream
+            url = item.url
+            itemUuid = item.uuid
+            streaming = item.streaming
+        }
+        startMillis = item.startMillis
+        pendingSeekMillis = null
+        playing = true
+        show()
+        return true
     }
 
     private fun finishLivePlayback(reason: String) {
         clearPhoneStop()
+        cancelClose()
         note("live playback ended reason=$reason stream=$streamId source=${identityFingerprint(url)}")
-        rememberClosedLiveSource()
+        closedLiveSource = itemKey(0, url)
+        closedLiveByBack = reason == "back"
         if (reason == "back") setPlaying(false) else {
             playbackStateRevision++
             playing = false
@@ -520,7 +586,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         cancelLiveRemoval()
         clearTapRequest()
         cancelOpening()
-        clearLiveWait()
         clearDeferredOpen()
         openAfterClose = false
         pendingSeekMillis = null
@@ -548,17 +613,31 @@ internal object CarPlayVideo : CarPlayVideoListener {
             acknowledgeQueueRemoval(streamId, target)
         }
         if (inactiveItems.containsKey(streamId) && type in setOf("setRate", "seek", "setProperty", "stop", "removePlayQueueItem")) {
-            if (type == "setRate") {
-                if (((message["rate"] as? Number)?.toDouble() ?: 0.0) > 0.0) inactivePlayRequests[streamId] = receivedAt
-                else inactivePlayRequests.remove(streamId)
+            when (type) {
+                "setRate" -> if (((message["rate"] as? Number)?.toDouble() ?: 0.0) > 0.0) {
+                    if (reopenClosedItem(streamId, receivedAt)) return
+                    inactivePlayRequests[streamId] = receivedAt
+                } else inactivePlayRequests.remove(streamId)
+                "seek" -> closedItem?.takeIf { it.stream == streamId && !it.live }?.let {
+                    closedItem = it.copy(startMillis = VideoInCar.seekMillis(message) ?: 0)
+                }
+                "stop", "removePlayQueueItem" -> {
+                    val target = (message["item"] as? Map<*, *>)?.get("uuid") ?: message["uuid"]
+                    if (closedItem?.let { it.stream == streamId && (target == null || sameItemId(target, it.uuid)) } == true) {
+                        closedItem = null
+                    }
+                }
             }
             note("video command ignored reason=inactive_stream stream=$streamId command=${VideoDiagnostics.word(type)}")
             if (request && type == "seek") reply(streamId, VideoInCar.seekResponse(message["messageID"]))
             return
         }
         if (streamId in supersededStreams && type in setOf("insertPlayQueueItem", "setRate", "seek", "setProperty")) {
-            if (type == "insertPlayQueueItem" && (receivedAt < deferredUiUntil || hasTapRequest(receivedAt))) supersededStreams.remove(streamId)
-            else {
+            // A live app sends its channel again by itself; any other item is a new choice on the iPhone.
+            val source = itemKey(0, (message["item"] as? Map<*, *>)?.get("Content-Location"))
+            val chosen = type == "insertPlayQueueItem" && (source == null || source != supersededStreams[streamId] ||
+                receivedAt < deferredUiUntil || hasTapRequest(receivedAt))
+            if (!chosen) {
                 note("video command ignored reason=superseded_stream stream=$streamId command=${VideoDiagnostics.word(type)}")
                 return
             }
@@ -573,15 +652,15 @@ internal object CarPlayVideo : CarPlayVideoListener {
                         warn = true)
                     return
                 }
-                val openLiveItem = waitingForLiveItem && receivedAt < liveUiRequestUntil
-                val playLiveItem = waitingForLiveItem && receivedAt < livePlayRequestUntil
                 val openDeferredItem = receivedAt < deferredUiUntil
                 val playDeferredItem = streamId == deferredPlayStream && receivedAt < deferredPlayUntil ||
                     inactivePlayRequests[streamId]?.let { receivedAt - it in 0..LIVE_OPEN_REQUEST_MILLIS } == true
                 val sourceKey = itemKey(0, item.url)
                 val nextApp = (queued?.get("clientBundleID") as? String)?.takeIf { it.isNotBlank() }
                 val tappedReopen = hasTapRequest(receivedAt)
-                if (sourceKey != null && sourceKey == closedLiveSource && !tappedReopen) {
+                // After Back the closed channel needs a tap. One that the iPhone ended itself is only kept from taking
+                // over another item: with nothing else queued, the driver started it again on the iPhone.
+                if (sourceKey != null && sourceKey == closedLiveSource && !tappedReopen && (closedLiveByBack || url != null)) {
                     val currentStream = this.streamId
                     if (currentStream != null && currentStream != streamId && url != null && playing &&
                         activity?.takeUnless { it.isFinishing }?.let { it.ownsCurrentItem() && !it.isLiveItem() } == true) {
@@ -607,15 +686,19 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 val currentPlayer = activity?.takeUnless { it.isFinishing }
                 val retainsSource = !dismissedByUser && item.url == url && nextApp == itemApp &&
                     currentPlayer?.ownsCurrentItem() == true
-                if (dismissedByUser && !openLiveItem && !playLiveItem && repeatedItem) {
+                if (dismissedByUser && repeatedItem) {
                     note("queue item ignored reason=repeated_after_back")
                     return
                 }
-                val resumePosition = if (repeatedItem || retainsSource) startMillis else item.startMillis
+                // The iPhone can queue the source again under a new id right after Back; that is not a new selection.
+                val staysDismissed = dismissedByUser && item.url == url && receivedAt < resumeBlockedUntil &&
+                    !tappedReopen && !openDeferredItem
+                val resumePosition = if (repeatedItem || retainsSource || staysDismissed) startMillis else item.startMillis
                 acknowledgeQueueSelection(streamId, item.uuid)
                 claimPlaybackStream(streamId)
                 playbackStateRevision++
                 clearPhoneStop()
+                cancelClose()
                 val liveHandoff = awaitingLiveReplacement && playing
                 cancelLiveRemoval()
                 if (nextApp != null && itemApp != null && nextApp != itemApp &&
@@ -623,8 +706,8 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 if (!repeatedItem) {
                     this.streamId?.takeIf { it != streamId }?.let {
                         rememberInactiveItem(it, itemUuid)
-                        supersededStreams.add(it)
-                        while (supersededStreams.size > 32) supersededStreams.remove(supersededStreams.first())
+                        supersededStreams[it] = if (currentPlayer?.isLiveItem() == true) itemKey(0, url) else null
+                        while (supersededStreams.size > 32) supersededStreams.remove(supersededStreams.keys.first())
                     }
                     if (!retainsSource) {
                         cancelOpening()
@@ -634,16 +717,18 @@ internal object CarPlayVideo : CarPlayVideoListener {
                     }
                 }
                 note("queue item accepted stream=$streamId generation=$playbackGeneration sameItem=$repeatedItem " +
-                    "liveUi=$openLiveItem livePlay=$playLiveItem tap=$tappedReopen deferredUi=$openDeferredItem " +
+                    "tap=$tappedReopen deferredUi=$openDeferredItem dismissed=$staysDismissed " +
                     "deferredPlay=$playDeferredItem handoff=$liveHandoff retainsSource=$retainsSource " +
                     "source=${sourceKey?.takeLast(12) ?: "unknown"}")
                 inactiveItems.remove(streamId)
                 inactivePlayRequests.remove(streamId)
+                supersededStreams.remove(streamId)
+                if (sourceKey == closedLiveSource) closedLiveSource = null
+                closedItem = null
                 dismissedLiveApp = null
                 itemApp = nextApp
                 clearTapRequest()
-                dismissedByUser = false
-                clearLiveWait()
+                dismissedByUser = staysDismissed
                 clearDeferredOpen()
                 finishIphoneLoads() // a new item replaces one the iPhone did not stop first
                 synchronized(urlRequestLock) {
@@ -662,13 +747,13 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 note(VideoDiagnostics.queueItem(item.url, queued?.get("mediaType")))
                 note("queue item fields=${VideoDiagnostics.keys(message.keys)} itemFields=${VideoDiagnostics.keys(queued?.keys ?: emptySet<Any>())}")
                 startMillis = resumePosition
-                if (openLiveItem || playLiveItem || openDeferredItem || playDeferredItem || liveHandoff) playing = true
+                if (openDeferredItem || playDeferredItem && !staysDismissed || liveHandoff) playing = true
                 if (liveHandoff) note("live item handoff accepted stream=$streamId")
                 if (retainsSource) {
                     note("remote item updated action=retain_player_source stream=$streamId")
                     currentPlayer?.applyRate()
                 } else currentPlayer?.load()
-                if (openLiveItem || playLiveItem || openDeferredItem || playDeferredItem) show()
+                if (openDeferredItem || playDeferredItem) show()
             }
             "setRate" -> {
                 val nextPlaying = ((message["rate"] as? Number)?.toDouble() ?: 0.0) > 0.0
@@ -678,19 +763,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 }
                 note("rate received stream=$streamId playing=$nextPlaying currentStream=${this.streamId} " +
                     "dismissed=$dismissedByUser awaitingReplacement=$awaitingLiveReplacement")
-                val tappedItem = pendingTappedItem
-                if (tappedItem?.stream == streamId) {
-                    if (!nextPlaying || !hasTapRequest(receivedAt) || !VideoInCar.allowed) {
-                        clearTapRequest()
-                        note("staged CarPlay tap handoff cancelled stream=$streamId")
-                        return
-                    }
-                    deferredPlayStream = streamId
-                    deferredPlayUntil = tapRequestUntil
-                    pendingTappedItem = null
-                    handle(streamId, tappedItem.message, tappedItem.receivedAt)
-                    return
-                }
                 if (nextPlaying && dismissedByUser && this.streamId == streamId && receivedAt < resumeBlockedUntil) {
                     // Keep reporting pause even if an in-flight/repeated phone command asks to play.
                     note("play ignored reason=back_guard")
@@ -706,7 +778,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
                     deferredPlayUntil = if (nextPlaying) receivedAt + LIVE_OPEN_REQUEST_MILLIS else 0L
                     if (!nextPlaying) {
                         deferredUiUntil = 0L
-                        liveUiRequestUntil = 0L
                         cancelOpening()
                         openAfterClose = false
                     }
@@ -714,15 +785,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
                     if (url == null) show()
                     return
                 }
-                if (waitingForLiveItem) {
-                    livePlayRequestUntil = if (nextPlaying) receivedAt + LIVE_OPEN_REQUEST_MILLIS else 0L
-                    if (!nextPlaying) {
-                        liveUiRequestUntil = 0L
-                    }
-                    note("live play request waiting for an item playing=$nextPlaying")
-                    return
+                if (nextPlaying) {
+                    dismissedByUser = false
+                    if (ownsRemoteItem(streamId)) cancelClose() // the iPhone goes on with the item it stopped
                 }
-                if (nextPlaying) dismissedByUser = false
                 val wasPlaying = playing
                 playing = nextPlaying
                 if (wasPlaying && !playing) cancelPendingUrls()
@@ -740,23 +806,20 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 if (request) reply(streamId, VideoInCar.seekResponse(message["messageID"]))
             }
             "playbackInfo" -> if (request) {
-                if (this.streamId == streamId && !ownsRemoteItem(streamId)) {
-                    note("playback info ignored reason=no_remote_item stream=$streamId")
-                    return
-                }
-                val ownsItem = this.streamId == streamId && url != null && !inactiveItems.containsKey(streamId)
+                val ownsItem = this.streamId == streamId && url != null && ownsRemoteItem(streamId)
+                // Apple's receiver answers while the item is in the queue, also after it failed, and is silent after
+                // the iPhone removed it.
+                if (this.streamId == streamId && !ownsItem && !remoteQueueItems.containsKey(streamId)) return
                 val response = VideoInCar.playbackInfoResponse(message["messageID"],
                     if (ownsItem) itemUuid else inactiveItems[streamId], if (ownsItem) playerState() else null)
                 if (ownsItem) reply(streamId, response)
                 else {
                     val info = (response["info"] as Map<*, *>).toMutableMap().apply { put("playbackState", "paused") }
-                    note("inactive playback state replied stream=$streamId currentStream=${this.streamId}")
                     reply(streamId, response + ("info" to info))
                 }
             }
             "property" -> if (request) {
-                val ownsItem = this.streamId == streamId && url != null && !inactiveItems.containsKey(streamId) &&
-                    ownsRemoteItem(streamId)
+                val ownsItem = this.streamId == streamId && url != null && ownsRemoteItem(streamId)
                 val response = VideoInCar.propertyResponse(message["messageID"], message["property"],
                     if (ownsItem) playerState() else null)
                 reply(streamId, if (!ownsItem && message["property"] == "hasEnabledAudio") response + ("value" to false) else response)
@@ -780,6 +843,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 if (type == "removePlayQueueItem" && !dismissedByUser &&
                     url != null && liveSession && (target != null || awaitingLiveReplacement)) {
                     awaitLiveReplacement()
+                    closeUnlessQueuedAgain()
                     return
                 }
                 if (type == "removePlayQueueItem" && target == null) {
@@ -797,6 +861,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
                         } else if (playing) awaitPhoneStop(streamId, visiblePlayer)
                         else pauseOnDemandPlayer(streamId, visiblePlayer)
                     } else note("on-demand item removed action=retain_player stream=$streamId playing=$playing")
+                    closeUnlessQueuedAgain()
                     return
                 }
                 if (url != null && liveSession) finishLivePlayback("remote_stop")
@@ -810,8 +875,9 @@ internal object CarPlayVideo : CarPlayVideoListener {
     private fun sameItemId(left: Any?, right: Any?): Boolean =
         if (left is ByteArray && right is ByteArray) left.contentEquals(right) else left == right
 
-    private fun ownsRemoteItem(stream: Long): Boolean =
-        remoteQueueItems[stream]?.let { sameItemId(it, itemUuid) } == true
+    /** Whether the iPhone still has the current item in this stream's queue. An item without an id cannot be tracked. */
+    private fun ownsRemoteItem(stream: Long): Boolean = !inactiveItems.containsKey(stream) &&
+        (itemUuid == null && streamId == stream || remoteQueueItems[stream]?.let { sameItemId(it, itemUuid) } == true)
 
     private fun acknowledgeQueueSelection(stream: Long, uuid: Any?) {
         if (uuid == null) return
@@ -837,6 +903,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
         playbackOwnerStream = stream
     }
 
+    // Reports are posted publicly. Salted for each app start, a fingerprint compares items within one report, and a
+    // known URL cannot be looked up in it.
+    private val fingerprintSalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+
     private fun identityFingerprint(value: Any?): String = itemKey(0, value)?.takeLast(16)
         ?: if (value == null) "none" else "unsupported"
 
@@ -847,8 +917,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
             is Number -> "number" to uuid.toString().toByteArray(Charsets.US_ASCII)
             else -> return null
         }
-        val digest = MessageDigest.getInstance("SHA-256").apply { update(type.toByteArray(Charsets.US_ASCII)) }
-            .digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+        val digest = MessageDigest.getInstance("SHA-256").apply {
+            update(fingerprintSalt)
+            update(type.toByteArray(Charsets.US_ASCII))
+        }.digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
         return "$stream:$digest"
     }
 
@@ -1071,9 +1143,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         val stateMessage = message["type"] == "playbackState"
         val queueMessage = message["type"] == "notification" &&
             message["name"] in setOf("currentItemChanged", "itemRemoved")
-        if (queueMessage) note("queue notification queued stream=$streamId event=${VideoDiagnostics.word(message["name"])}")
-        if (stateMessage) note("playback state notification queued stream=$streamId state=${VideoDiagnostics.word(message["name"])} " +
-            "item=${identityFingerprint(expectedItem)}")
         val work = Runnable {
             if (controller !== target || commandGeneration != expectedSession) {
                 note("video reply skipped reason=old_session stream=$streamId")
@@ -1086,8 +1155,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
             }
             if (!shouldSend()) return@Runnable
             try { onSending() } catch (_: Exception) { }
-            if (stateMessage) note("playback state notification write_begin stream=$streamId " +
-                "state=${VideoDiagnostics.word(message["name"])} item=${identityFingerprint(expectedItem)}")
             // A reply that cannot be sent must never take CarPlay down with it.
             val sent = runCatching { target.sendVideoMessage(streamId, message) }
                 .onFailure { note("reply ${VideoDiagnostics.word(message["type"])} failed: ${it.javaClass.simpleName}", warn = true) }
@@ -1095,7 +1162,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
             try { onSent(sent) } catch (_: Exception) { }
             if (!sent) note("reply ${VideoDiagnostics.word(message["type"])} not sent", warn = true)
             if (queueMessage) note("queue notification sent=$sent stream=$streamId event=${VideoDiagnostics.word(message["name"])}")
-            if (message["type"] == "playbackState") note("playback state notification sent=$sent stream=$streamId " +
+            if (stateMessage) note("playback state notification sent=$sent stream=$streamId " +
                 "state=${VideoDiagnostics.word(message["name"])} item=${identityFingerprint(expectedItem)}")
         }
         sender.execute(work)
@@ -1107,7 +1174,7 @@ internal object CarPlayVideo : CarPlayVideoListener {
         when {
             url == null -> note("video player requested without a playable item", warn = true)
             !VideoInCar.allowed -> note("video player requested while not parked", warn = true)
-            dismissedByUser || waitingForLiveItem || openingLaunch != null -> Unit
+            dismissedByUser || openingLaunch != null -> Unit
             activity != null -> openAfterClose = activity?.isFinishing == true
             else -> {
                 val launch = ++nextLaunch
@@ -1116,7 +1183,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
                 playerOnScreen = true
                 val intent = Intent(context, CarPlayVideoActivity::class.java)
                     .putExtra(EXTRA_PLAYER_LAUNCH, launch)
-                    .putExtra(EXTRA_PLAYER_GENERATION, playbackGeneration)
                 // Starting from the live host keeps the player over the correct CarPlay task/display.
                 val host = CarPlayScreen.current()
                 val started = if (host != null) OwnScreenStart.start(host, intent) else try {
@@ -1156,7 +1222,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         playbackStateRevision++
         clearPhoneStop()
         cancelOpening()
-        clearLiveWait()
         clearDeferredOpen()
         openAfterClose = false
         val player = activity ?: return
@@ -1168,20 +1233,10 @@ internal object CarPlayVideo : CarPlayVideoListener {
         iphoneLoads.finish()?.let(::note)
     }
 
-    private fun clearLiveWait() {
-        waitingForLiveItem = false
-        liveUiRequestUntil = 0L
-        livePlayRequestUntil = 0L
-    }
-
     private fun clearDeferredOpen() {
         deferredPlayStream = null
         deferredPlayUntil = 0L
         deferredUiUntil = 0L
-    }
-
-    private fun rememberClosedLiveSource() {
-        closedLiveSource = itemKey(0, url)
     }
 
     private fun rememberInactiveItem(stream: Long, uuid: Any?) {
@@ -1201,6 +1256,28 @@ internal object CarPlayVideo : CarPlayVideoListener {
         if (awaitingLiveReplacement) return
         awaitingLiveReplacement = true
         note("live item removal retained player awaiting=replacement_or_stop")
+    }
+
+    /**
+     * The iPhone ended the item of the player on screen. It often queues the same source again on a new stream, so the
+     * player waits for that, but the car must not go on with a video the iPhone has closed and no longer controls.
+     */
+    private fun closeUnlessQueuedAgain() {
+        if (pendingClose != null || url == null || dismissedByUser) return
+        val generation = playbackGeneration
+        val live = activity?.isLiveItem() == true
+        pendingClose = Runnable {
+            pendingClose = null
+            if (playbackGeneration != generation || url == null) return@Runnable
+            note("closing the video player: the iPhone ended the item and queued no other")
+            if (live) finishLivePlayback("remote_stop")
+            stop()
+        }.also { main.postDelayed(it, if (live) LIVE_REPLACEMENT_MILLIS else REQUEUE_MILLIS) }
+    }
+
+    private fun cancelClose() {
+        pendingClose?.let(main::removeCallbacks)
+        pendingClose = null
     }
 
     private fun cancelPhoneStop() {
@@ -1232,7 +1309,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         clearPhoneStop()
         playing = false
         clearTapRequest()
-        clearLiveWait()
         clearDeferredOpen()
         cancelOpening()
         openAfterClose = false
@@ -1248,7 +1324,8 @@ internal object CarPlayVideo : CarPlayVideoListener {
         clearPhoneStop()
         streamId?.let { rememberInactiveItem(it, itemUuid) }
         cancelLiveRemoval()
-        pendingTappedItem = null
+        cancelClose()
+        closedItem = null
         playbackGeneration++
         activity?.releasePlaybackResources()
         synchronized(urlRequestLock) {
@@ -1258,7 +1335,6 @@ internal object CarPlayVideo : CarPlayVideoListener {
         }
         finishIphoneLoads()
         dismissedByUser = false
-        clearLiveWait()
         clearDeferredOpen()
         cancelOpening()
         openAfterClose = false

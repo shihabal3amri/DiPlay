@@ -155,7 +155,7 @@ class CarPlayVideoNavigationTest {
         assertNull(shadowOf(host).nextStartedActivity)
         assertFalse(CarPlayVideo.playing)
         assertNull(CarPlayVideo.url)
-        assertTrue(report.any { it.contains("fallback=false") })
+        assertTrue(report.any { it.contains("waiting for the iPhone to play or queue an item") })
     }
 
     @Test fun closedLiveChannelsCanBeRevisitedRepeatedlyWithATapAndFreshItems() {
@@ -240,6 +240,100 @@ class CarPlayVideoNavigationTest {
         assertEquals(90_000, CarPlayVideo.startMillis)
         assertTrue(CarPlayVideo.playing)
         assertNotNull(shadowOf(host).nextStartedActivity)
+    }
+
+    @Test fun theSameSourceQueuedAgainUnderANewIdRightAfterBackStaysPaused() {
+        play()
+        shadowOf(host).nextStartedActivity
+        CarPlayVideo.dismissPlayer(12_345)
+        val again = mapOf("type" to "insertPlayQueueItem", "item" to mapOf(
+            "uuid" to "again", "Content-Location" to "https://example.com/first.mp4"))
+        send(8, again)
+        send(8, mapOf("type" to "setRate", "rate" to 1.0))
+        assertFalse(CarPlayVideo.playing)
+        assertEquals(12_345, CarPlayVideo.startMillis)
+        assertNull(shadowOf(host).nextStartedActivity)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        send(8, mapOf("type" to "setRate", "rate" to 1.0))
+        assertTrue(CarPlayVideo.playing)
+        assertEquals(12_345, CarPlayVideo.startMillis)
+        assertNotNull(shadowOf(host).nextStartedActivity)
+    }
+
+    // The logs of #1322: after Back the iPhone repeats setRate 1 on the closed stream every 3 s, and after the video
+    // button it can do so for 15 s without queuing an item.
+    @Test fun theVideoButtonLetsTheIphonePlayTheClosedChannelWithoutANewItem() {
+        message(liveItem("first", "one"))
+        rate()
+        shadowOf(host).nextStartedActivity
+        CarPlayVideo.dismissPlayer(null, isLive = true)
+        repeat(3) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+            tapCarPlay() // a tap somewhere else in CarPlay is no request for the video
+            rate()
+            assertNull(CarPlayVideo.url)
+        }
+        tapCarPlay()
+        CarPlayVideo.onVideoUiRequested()
+        idle()
+        assertNull("the last channel must not flash when another one was picked", shadowOf(host).nextStartedActivity)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_600))
+        rate()
+        assertEquals("https://example.com/one.m3u8", CarPlayVideo.url)
+        assertTrue(CarPlayVideo.streaming)
+        assertTrue(CarPlayVideo.playing)
+        assertNotNull(shadowOf(host).nextStartedActivity)
+        val target = ReflectionHelpers.getField<CarPlayController>(CarPlayVideo, "controller")
+        message(mapOf("type" to "playbackInfo", "kind" to "request", "messageID" to 7L))
+        val info = videoMessages(target, 3).last()["info"] as Map<*, *>
+        assertEquals(mapOf("uuid" to "first"), info["item"])
+        assertEquals("the iPhone was told of one selection only", 1,
+            videoMessages(target, 3).count { it["name"] == "currentItemChanged" })
+    }
+
+    @Test fun aClosedChannelThatTheIphoneRemovedCannotBePlayedAgain() {
+        for (ending in listOf<() -> Unit>({ message(mapOf("type" to "removePlayQueueItem", "uuid" to "first")) },
+            { message(mapOf("type" to "stop")) }, { CarPlayVideo.onVideoStreamEnded(3); idle() })) {
+            CarPlayVideo.onVideoSessionEnded()
+            idle()
+            message(liveItem("first", "one"))
+            rate()
+            shadowOf(host).nextStartedActivity
+            CarPlayVideo.dismissPlayer(null, isLive = true)
+            tapCarPlay()
+            CarPlayVideo.onVideoUiRequested()
+            idle()
+            ending()
+            rate()
+            assertNull(CarPlayVideo.url)
+            assertNull(shadowOf(host).nextStartedActivity)
+        }
+    }
+
+    // Only the driver's Back closes a channel for the iPhone too. One that the iPhone stopped can start there again.
+    @Test fun aChannelThatTheIphoneStoppedCanBeStartedOnTheIphoneAgain() {
+        openMockLivePlayer()
+        message(mapOf("type" to "stop"))
+        assertNull(CarPlayVideo.url)
+        CarPlayVideo.activity = null
+        send(8, mapOf("type" to "insertPlayQueueItem", "item" to mapOf(
+            "uuid" to "again", "Content-Location" to "https://example.com/first.mp4")))
+        send(8, mapOf("type" to "setRate", "rate" to 1.0))
+        assertEquals("https://example.com/first.mp4", CarPlayVideo.url)
+        assertTrue(CarPlayVideo.playing)
+        assertNotNull(shadowOf(host).nextStartedActivity)
+    }
+
+    @Test fun aTapWhileVideoMayNotPlayIsNotRemembered() {
+        message(liveItem("first", "one"))
+        rate()
+        shadowOf(host).nextStartedActivity
+        CarPlayVideo.dismissPlayer(null, isLive = true)
+        VideoInCar.allowed = false
+        tapCarPlay()
+        VideoInCar.allowed = true
+        message(liveItem("second", "one"))
+        assertNull(CarPlayVideo.url)
     }
 
     @Test fun backFromPreparedOnDemandHlsPreservesItsPositionAndResume() {
@@ -376,6 +470,22 @@ class CarPlayVideoNavigationTest {
         assertTrue(CarPlayVideo.attachPlayer(Robolectric.buildActivity(CarPlayVideoActivity::class.java, intent).get()))
     }
 
+    @Test fun aPlayerRecreatedOnItsSecondItemIsAcceptedAtOnce() {
+        play()
+        val intent = shadowOf(host).nextStartedActivity
+        val oldPlayer = Robolectric.buildActivity(CarPlayVideoActivity::class.java, intent).get()
+        assertTrue(CarPlayVideo.attachPlayer(oldPlayer))
+        val first = CarPlayVideo.playbackGeneration
+        ReflectionHelpers.setField(oldPlayer, "playbackReleased", true) // This player loads nothing here.
+        queue("second")
+        rate()
+        assertTrue(CarPlayVideo.playbackGeneration > first)
+        CarPlayVideo.detachPlayer(oldPlayer, 24_680, changingConfigurations = true)
+        assertTrue(CarPlayVideo.attachPlayer(Robolectric.buildActivity(CarPlayVideoActivity::class.java, intent).get()))
+        assertEquals(24_680, CarPlayVideo.startMillis)
+        assertEquals("https://example.com/second.mp4", CarPlayVideo.url)
+    }
+
     @Test fun refusedRequestsAndBackDecisionsReachTheReportWithoutUrls() {
         CarPlayVideo.onVideoUiRequested()
         idle()
@@ -457,6 +567,42 @@ class CarPlayVideoNavigationTest {
         queue()
         assertTrue(CarPlayVideo.playing)
         assertNotNull(shadowOf(host).nextStartedActivity)
+    }
+
+    @Test fun aFinishedVideoCanBePlayedAgainFromTheIphone() {
+        for (moved in listOf(null, 30.0)) {
+            CarPlayVideo.onVideoSessionEnded()
+            idle()
+            play()
+            shadowOf(host).nextStartedActivity
+            CarPlayVideo.onPlaybackCompleted()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            moved?.let { message(mapOf("kind" to "request", "type" to "seek", "messageID" to 1L, "time" to VideoInCar.cmTime(it))) }
+            rate()
+            assertEquals("https://example.com/first.mp4", CarPlayVideo.url)
+            assertEquals(if (moved == null) 0 else 30_000, CarPlayVideo.startMillis)
+            assertTrue(CarPlayVideo.playing)
+            assertNotNull(shadowOf(host).nextStartedActivity)
+        }
+    }
+
+    @Test fun backBetweenTheEndOfTheSessionAndItsDeliveryStillClearsTheItem() {
+        play()
+        shadowOf(host).nextStartedActivity
+        CarPlayVideo.onVideoSessionEnded()
+        CarPlayVideo.dismissPlayer(12_345)
+        idle()
+        assertNull(CarPlayVideo.url)
+        assertEquals(0, CarPlayVideo.startMillis)
+    }
+
+    @Test fun aLateEndOfTheOldSessionLeavesTheItemOfANewControllerAlone() {
+        CarPlayVideo.onVideoSessionEnded()
+        CarPlayVideo.attach(RuntimeEnvironment.getApplication(), mock(CarPlayController::class.java), report::add)
+        CarPlayVideo.onVideoMessage(3, mapOf("type" to "insertPlayQueueItem", "item" to mapOf(
+            "uuid" to "first", "Content-Location" to "https://example.com/first.mp4")))
+        idle()
+        assertEquals("https://example.com/first.mp4", CarPlayVideo.url)
     }
 
     @Test fun endingTheSessionClearsDeferredPlay() {
@@ -643,7 +789,6 @@ class CarPlayVideoNavigationTest {
         }
         verify(player, org.mockito.Mockito.times(3)).load()
         verify(player, never()).finish()
-        assertFalse(report.any { it.contains("CarPlay tap armed") })
     }
 
     @Test fun itemIdentityDiagnosticsAreStableAcrossStreamsWithoutExposingRawValues() {
@@ -655,6 +800,7 @@ class CarPlayVideoNavigationTest {
             CarPlayVideo.onVideoMessage(stream, mapOf("type" to "insertPlayQueueItem", "item" to item))
             idle()
         }
+        send(8, mapOf("type" to "setRate", "rate" to 1.0))
         val identities = report.filter { it.contains("queue item identity ") }
         assertEquals(3, identities.size)
         for (field in listOf("source", "uuid", "player", "playerItem")) {
@@ -662,11 +808,45 @@ class CarPlayVideoNavigationTest {
             assertEquals(1, values.toSet().size)
             assertTrue(values.first().matches(Regex("[0-9a-f]{16}")))
         }
+        // Reports are public, and an unsalted hash of a known URL would be the same in each of them.
+        val unsalted = java.security.MessageDigest.getInstance("SHA-256").digest(("string" + source).toByteArray())
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        assertFalse(report.any { it.contains(unsalted.takeLast(12)) })
         val text = report.joinToString("\n")
         for (secret in listOf(source, "private-token", "private-uuid", "private-player-id")) {
             assertFalse(text.contains(secret))
         }
         assertTrue(report.any { it.contains("reason=inactive_stream") || it.contains("reason=superseded_stream") })
+    }
+
+    // Two apps on the iPhone each keep their own stream. Going back to the first one there needs no tap in CarPlay.
+    @Test fun aVideoChosenOnTheIphoneOnAnEarlierStreamPlays() {
+        play()
+        shadowOf(host).nextStartedActivity
+        send(8, mapOf("type" to "insertPlayQueueItem", "item" to mapOf(
+            "uuid" to "other-app", "Content-Location" to "https://example.com/other-app.mp4")))
+        send(8, mapOf("type" to "setRate", "rate" to 1.0))
+        shadowOf(host).nextStartedActivity
+        for (video in listOf("third", "first")) {
+            queue(video)
+            rate()
+            assertEquals("https://example.com/$video.mp4", CarPlayVideo.url)
+            assertTrue(CarPlayVideo.playing)
+        }
+    }
+
+    @Test fun aLiveChannelCannotTakeThePlayerBackOnItsEarlierStreamByItself() {
+        val player = openMockLivePlayer()
+        send(8, mapOf("type" to "insertPlayQueueItem", "item" to mapOf(
+            "uuid" to "browser", "Content-Location" to "https://example.com/browser.mp4")))
+        `when`(player.isLiveItem()).thenReturn(false)
+        send(8, mapOf("type" to "setRate", "rate" to 1.0))
+        message(mapOf("type" to "insertPlayQueueItem", "item" to mapOf(
+            "uuid" to "sent-again", "Content-Location" to "https://example.com/first.mp4")))
+        rate()
+        assertEquals("https://example.com/browser.mp4", CarPlayVideo.url)
+        queue("another-channel")
+        assertEquals("https://example.com/another-channel.mp4", CarPlayVideo.url)
     }
 
     @Test fun leavingLiveForAnotherAppInterruptsOnlyTheOldStreamAndKeepsDirectSwitching() {
@@ -892,6 +1072,102 @@ class CarPlayVideoNavigationTest {
         assertNull(shadowOf(host).nextStartedActivity)
     }
 
+    // The car must not go on with a video that the iPhone has closed and no longer controls.
+    @Test fun anItemTheIphoneEndedClosesThePlayerUnlessItIsQueuedAgain() {
+        val remove = { send(8, mapOf("type" to "removePlayQueueItem", "item" to mapOf("uuid" to "browser"))) }
+        val stop = { send(8, mapOf("type" to "stop")) }
+        val teardown = { CarPlayVideo.onVideoStreamEnded(8); idle() }
+        for (ending in listOf(listOf(remove), listOf(stop), listOf(teardown), listOf(remove, stop, teardown))) {
+            for (queuedAgain in listOf(false, true)) {
+                CarPlayVideo.activity = null
+                CarPlayVideo.onVideoSessionEnded()
+                idle()
+                val player = browserAfterLiveExit()
+                ending.forEach { it() }
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_900))
+                assertEquals("https://example.com/browser.mp4", CarPlayVideo.url)
+                verify(player, never()).finish()
+                if (queuedAgain) send(10, mapOf("type" to "insertPlayQueueItem", "item" to mapOf("uuid" to "browser-2",
+                    "clientBundleID" to "example.browser", "Content-Location" to "https://example.com/browser.mp4")))
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+                if (queuedAgain) {
+                    assertEquals("https://example.com/browser.mp4", CarPlayVideo.url)
+                    verify(player, never()).finish()
+                } else {
+                    assertNull(CarPlayVideo.url)
+                    assertFalse(CarPlayVideo.playing)
+                    verify(player).finish()
+                }
+            }
+        }
+    }
+
+    @Test fun aBlockedLiveTakeoverStillClosesABrowserThatIsNotQueuedAgain() {
+        val player = browserAfterLiveExit()
+        rejectedLiveItem()
+        send(8, mapOf("type" to "stop"))
+        assertTrue(CarPlayVideo.playing)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertNull(CarPlayVideo.url)
+        verify(player).finish()
+    }
+
+    @Test fun aPlayFromTheIphoneKeepsAnItemThatIsStillInItsQueue() {
+        val player = browserAfterLiveExit()
+        send(8, mapOf("type" to "stop"))
+        send(8, mapOf("type" to "setRate", "rate" to 1.0))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+        assertTrue(CarPlayVideo.playing)
+        verify(player, never()).finish()
+    }
+
+    @Test fun aRemovedLiveChannelWithoutAReplacementClosesInTheEnd() {
+        val player = openMockLivePlayer()
+        message(mapOf("type" to "removePlayQueueItem", "uuid" to "first"))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(29))
+        verify(player, never()).finish()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        assertNull(CarPlayVideo.url)
+        verify(player).finish()
+    }
+
+    // As Apple's receiver: an answer while the item is in the queue, also after it failed, and none once it is gone.
+    @Test fun playbackInfoIsAnsweredWhileTheIphoneHasTheItemInItsQueue() {
+        val target = ReflectionHelpers.getField<CarPlayController>(CarPlayVideo, "controller")
+        fun answer(id: Long): Map<*, *>? {
+            message(mapOf("type" to "playbackInfo", "kind" to "request", "messageID" to id))
+            return videoMessages(target, 3).singleOrNull { it["messageID"] == id }?.get("info") as Map<*, *>?
+        }
+        play()
+        assertEquals("loading", answer(1)!!["playbackState"])
+        CarPlayVideo.onPlayerFailed(2001)
+        assertNull(CarPlayVideo.url)
+        assertEquals("paused", answer(2)!!["playbackState"])
+        assertEquals(mapOf("uuid" to "first"), answer(3)!!["item"])
+        message(mapOf("type" to "removePlayQueueItem", "item" to mapOf("uuid" to "first")))
+        assertNull(answer(4))
+        // An item without an id cannot be tracked in the queue, and is answered while it is the current one.
+        message(mapOf("type" to "insertPlayQueueItem", "item" to mapOf("Content-Location" to "https://example.com/no-id.mp4")))
+        assertEquals("loading", answer(5)!!["playbackState"])
+    }
+
+    // The iPhone polls about once a second. Lines for that would push the connection evidence out of the report.
+    @Test fun pollingAndPausesAfterBackLeaveTheReportAlone() {
+        play()
+        shadowOf(host).nextStartedActivity
+        CarPlayVideo.dismissPlayer(null, isLive = true)
+        drainVideoReplies()
+        val lines = report.size
+        repeat(20) {
+            message(mapOf("type" to "playbackInfo", "kind" to "request", "messageID" to it.toLong()))
+            message(mapOf("type" to "property", "kind" to "request", "property" to "muted", "messageID" to it + 100L))
+            tapCarPlay()
+        }
+        drainVideoReplies()
+        // The mocked controller sends nothing, which is the only thing worth a line here.
+        assertTrue(report.drop(lines).toString(), report.drop(lines).all { it.contains(" not sent") })
+    }
+
     @Test fun aBlockedLiveArrivingAfterBrowserRemovalCannotReplaceTheRetainedScreen() {
         val player = browserAfterLiveExit()
         org.mockito.Mockito.clearInvocations(player)
@@ -1029,6 +1305,7 @@ class CarPlayVideoNavigationTest {
         val target = ReflectionHelpers.getField<CarPlayController>(CarPlayVideo, "controller")
         `when`(target.sendVideoMessage(8, VideoInCar.playbackStateNotification(false, "browser"))).thenReturn(true)
         `when`(target.sendVideoMessage(8, VideoInCar.playbackStateNotification(true, "browser", player.state()))).thenReturn(true)
+        val before = report.size
         CarPlayVideo.setPlaying(false)
         CarPlayVideo.setPlaying(true)
         val notifications = stateNotifications(target, 8)
@@ -1041,10 +1318,8 @@ class CarPlayVideoNavigationTest {
         report.filter { it.contains("playback state notification") }.forEach {
             assertEquals(it, DiagnosticRedactor.redact(it))
         }
-        for (line in listOf("video event write_begin cseq=3 stream=8 op=playbackState state=paused",
-            "video event write_complete cseq=3 stream=8", "video event response cseq=3 stream=8 op=playbackState state=paused status=200")) {
-            assertEquals(line, DiagnosticRedactor.redact(line))
-        }
+        assertEquals("one line for each notification", 2,
+            report.drop(before).count { it.contains("playback state notification") })
     }
 
     @Test fun failedStateSyncIsLoggedWithoutStoppingLocalPlayback() {
@@ -1328,6 +1603,9 @@ class CarPlayVideoNavigationTest {
         }
     }
 
+    private fun liveItem(id: String, channel: String) = mapOf("type" to "insertPlayQueueItem", "item" to mapOf(
+        "uuid" to id, "clientBundleID" to "example.live", "mediaType" to "streaming",
+        "Content-Location" to "https://example.com/$channel.m3u8"))
     private fun play() { queue(); rate() }
     private fun tapCarPlay() {
         val down = SystemClock.uptimeMillis()
