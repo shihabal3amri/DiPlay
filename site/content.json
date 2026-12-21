@@ -602,7 +602,7 @@
       "En filaire, branchez un câble USB de données et choisissez Se connecter en USB. Approuvez toute invite USB, « Se fier » ou VPN local."
     ],
     "adb": "Aide à l’installation et à la connexion",
-    "bssid": "ADB n’est pas nécessaire pour un usage courant. Les options d’installation de l’APK dépendent de la voiture. Aucune saisie manuelle d’adresse MAC.",
+    "bssid": "ADB n’est pas nécessaire pour un usage courant. Les options d’installation de l’APK dépendent de la voiture. Aucune saisie manuelle d’adresse MAC. La version 0.2.22 s’affiche encore en anglais : le français a été ajouté après sa sortie. Les menus cités sur cette page y portent leur nom anglais : Settings → Connection → Open connection setup, Built-in car hotspot, Connect phone, Connect with USB et Settings → Diagnostics → Save diagnostic report.",
     "whats": "Nouveautés de la 0.2.22",
     "features": [
       "Le CarPlay sans fil via le point d’accès de la voiture se connecte de nouveau sur les autoradios BYD DiLink 3.0 et 4.0 où la 0.2.21 restait sur « Ouverture de CarPlay ».",

@@ -2,6 +2,8 @@
 
 [Accueil en français](../README.fr.md) · [Version anglaise](INSTALL.md)
 
+> **La version 0.2.22 s’affiche encore en anglais :** le français a été ajouté après sa sortie. Ce guide cite les noms français des menus ; la [version anglaise](INSTALL.md) donne leurs noms en anglais.
+
 1. Garez la voiture. Téléchargez `DiPlay-0.2.22.apk` depuis la [version officielle](https://github.com/shihabal3amri/DiPlay/releases/tag/v0.2.22), également indiquée sur le [site web](https://shihabal3amri.github.io/DiPlay/fr/). L’application officielle nécessite Android 7.0 ou plus récent (API 24+) ; sous Android 7.0–8.1, CarPlay filaire est confirmé sur une voiture et le sans fil doit encore être testé sur un véhicule.
 2. Installez l’application sur l’autoradio Android avec la méthode d’installation d’APK qu’il prend en charge. Ne l’installez pas sur l’iPhone. Utilisez le même paquet/la même variante et un certificat de signature identique pour une mise à jour sur place qui conserve les paramètres et les données d’appairage. Les contrôles de compilation et de signature propres à chaque version sont consignés dans la [validation](VALIDATION.md) (en anglais) ; ne déduisez pas la compatibilité d’une mise à jour du nom du fichier.
 3. Ouvrez DiPlay. Accordez les autorisations demandées pour les fonctions que vous utilisez : Bluetooth/Appareils à proximité, Wi-Fi/Localisation sur les anciennes versions d’Android, et microphone pour Siri et les appels. Autorisez les notifications pour les commandes de connexion.
