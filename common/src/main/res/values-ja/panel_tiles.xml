@@ -4,7 +4,7 @@
     <string name="panel_tile_clock">時計</string>
     <string name="panel_tile_battery">バッテリー</string>
     <string name="panel_tile_tyres">タイヤ</string>
-    <string name="panel_tile_system">車機状態</string>
+    <string name="panel_tile_system">ヘッドユニット</string>
     <string name="panel_tile_energy">充電</string>
     <string name="panel_tile_range">航続距離</string>
     <string name="panel_tile_soc">充電率</string>
