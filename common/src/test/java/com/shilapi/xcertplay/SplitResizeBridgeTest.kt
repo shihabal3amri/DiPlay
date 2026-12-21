@@ -162,8 +162,10 @@ class SplitResizeBridgeTest {
         val context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("diplay_split_screen", 0).edit().clear().commit()
         for (width in listOf(.5f, .33f, .67f, .4f, .401f)) SplitScreenSettings.saveWindow(context, false, width, .84f)
-        assertEquals(3, SplitScreenSettings.history(context, false).size)
-        assertEquals(.4f, SplitScreenSettings.window(context, false).first, .0001f)
+        // .401 replaces the remembered .4 instead of taking a fourth place.
+        assertEquals(listOf(.401f, .67f, .33f), SplitScreenSettings.history(context, false).map { it.first })
+        // The single-size keys keep the last window exactly, as on main.
+        assertEquals(.401f, SplitScreenSettings.window(context, false).first, .00001f)
         assertTrue(SplitScreenSettings.history(context, true).isEmpty())
         SplitScreenSettings.saveWindow(context, false, Float.NaN, .8f)
         assertEquals(3, SplitScreenSettings.history(context, false).size)

@@ -264,12 +264,12 @@ object SplitScreenSettings {
     fun saveWindow(context: Context, portrait: Boolean, width: Float, height: Float) {
         if (width !in 0.1f..1f || height !in 0.1f..1f) return
         val key = if (portrait) "portrait" else "landscape"
-        // 合并轻微抖动并保留有限历史，不影响原单比例键。
-        val previous = history(context, portrait)
-        val size = previous.firstOrNull { kotlin.math.abs(it.first - width) <= .002f &&
-            kotlin.math.abs(it.second - height) <= .002f } ?: (width to height)
-        val history = (listOf(size) + previous.filterNot { it == size }).take(3)
-        prefs(context).edit().putFloat("${key}_screen_width", size.first).putFloat("${key}_screen_height", size.second)
+        // The single-size keys keep the last window exactly, as before. The history (read only with the opt-in
+        // display transitions) keeps three different sizes: a size within 0.002 of a remembered one replaces it.
+        val history = (listOf(width to height) + history(context, portrait).filterNot {
+            kotlin.math.abs(it.first - width) <= .002f && kotlin.math.abs(it.second - height) <= .002f
+        }).take(3)
+        prefs(context).edit().putFloat("${key}_screen_width", width).putFloat("${key}_screen_height", height)
             .putString("${key}_history", history.joinToString(";") { "${it.first},${it.second}" }).apply()
     }
 
