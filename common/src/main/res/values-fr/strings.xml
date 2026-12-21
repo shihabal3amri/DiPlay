@@ -1094,7 +1094,7 @@
     <string name="settings_cluster_speedometer_album_color">Utiliser la couleur de l’album pour le fond du compteur de vitesse</string>
     <string name="settings_cluster_speedometer_album_color_description">Reprend la couleur du cadre de l’album, avec des transitions douces. Conserve l’opacité choisie.</string>
     <string name="settings_fit_screen_shape">Contourner l’encoche et les coins arrondis</string>
-    <string name="settings_fit_screen_shape_description">Pour un téléphone ou une tablette utilisé comme autoradio. Garde les boutons et le dock de CarPlay à l’écart de l’encoche de la caméra et des coins arrondis ; les cartes remplissent toujours l’écran. Une zone de sécurité définie dans le menu de la session est prioritaire. S’applique à la prochaine connexion.</string>
+    <string name="settings_fit_screen_shape_description">Pour un téléphone ou une tablette utilisé comme autoradio. Garde les boutons et le dock de CarPlay à l’écart de l’encoche de la caméra et des coins arrondis ; les cartes remplissent toujours l’écran. Une zone de sécurité définie dans le menu de la session est prioritaire. S’applique à la prochaine connexion ; l’activer pendant une session peut reconnecter CarPlay dès que vous y revenez.</string>
     <string name="settings_safe_area_fitted_summary">Zone de sécurité : ajustée à l’encoche et aux coins, %1$d x %2$d à (%3$d, %4$d) dans %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">Non disponible</string>
     <string name="settings_wifi_direct_unsupported_help">Choisissez Point d’accès intégré de la voiture ou Wi-Fi existant / même réseau local dans Configuration de la connexion, puis réessayez.</string>

@@ -1092,7 +1092,7 @@
     <string name="settings_cluster_music_border">Hiện viền ảnh bìa album</string>
     <string name="settings_cluster_music_border_description">Vẽ một viền mỏng quanh ảnh bìa album trên bản đồ cụm đồng hồ.</string>
     <string name="settings_fit_screen_shape">Tránh tai thỏ và góc bo tròn</string>
-    <string name="settings_fit_screen_shape_description">Dành cho điện thoại hoặc máy tính bảng dùng làm hệ thống giải trí. Giữ các nút và thanh dock của CarPlay tránh khỏi tai thỏ camera và các góc bo tròn; bản đồ vẫn lấp đầy màn hình. Vùng an toàn đặt trong menu của phiên được ưu tiên. Áp dụng ở lần kết nối tiếp theo.</string>
+    <string name="settings_fit_screen_shape_description">Dành cho điện thoại hoặc máy tính bảng dùng làm hệ thống giải trí. Giữ các nút và thanh dock của CarPlay tránh khỏi tai thỏ camera và các góc bo tròn; bản đồ vẫn lấp đầy màn hình. Vùng an toàn đặt trong menu của phiên được ưu tiên. Áp dụng ở lần kết nối tiếp theo; nếu bật trong khi phiên đang chạy, CarPlay có thể kết nối lại ngay khi bạn quay lại.</string>
     <string name="settings_safe_area_fitted_summary">Vùng an toàn: tránh tai thỏ và góc bo, %1$d x %2$d tại (%3$d, %4$d) trong %5$d x %6$d</string>
     <string name="video_off_gear_unreadable">Không thể phát video trên màn hình xe: DiPlay không đọc được số.</string>
     <string name="video_gear_no_reply">ADB của hệ thống giải trí không phản hồi khi đọc số.</string>

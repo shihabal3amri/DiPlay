@@ -1096,7 +1096,7 @@
     <string name="settings_cluster_speedometer_album_color">Usa il colore dell’album per lo sfondo del tachimetro</string>
     <string name="settings_cluster_speedometer_album_color_description">Abbina il colore della cornice dell’album con transizioni fluide. Mantiene l’opacità selezionata.</string>
     <string name="settings_fit_screen_shape">Evita notch e angoli arrotondati</string>
-    <string name="settings_fit_screen_shape_description">Per un telefono o un tablet usato come head unit. Tiene i pulsanti e il dock di CarPlay lontani dal notch della fotocamera e dagli angoli arrotondati; le mappe riempiono comunque lo schermo. Un’area sicura impostata nel menu della sessione ha la precedenza. Si applica alla prossima connessione.</string>
+    <string name="settings_fit_screen_shape_description">Per un telefono o un tablet usato come head unit. Tiene i pulsanti e il dock di CarPlay lontani dal notch della fotocamera e dagli angoli arrotondati; le mappe riempiono comunque lo schermo. Un’area sicura impostata nel menu della sessione ha la precedenza. Si applica alla prossima connessione; attivarla durante una sessione può riconnettere CarPlay appena torni alla sua schermata.</string>
     <string name="settings_safe_area_fitted_summary">Area sicura: adattata a notch e angoli, %1$d x %2$d a (%3$d, %4$d) in %5$d x %6$d</string>
     <string name="settings_wifi_direct_unavailable">Non disponibile</string>
     <string name="settings_wifi_direct_unsupported_help">In Configurazione connessione scegli Hotspot integrato dell’auto o Wi-Fi esistente / Stessa LAN, poi riprova.</string>
