@@ -66,6 +66,19 @@ class NcmUsbBridgeStatusReadTest {
         assertFalse("the connection closed under a pending status read", NcmStatusReplay.closedDuringRead)
     }
 
+    /** The controller interrupts its worker while that closes a start the driver cancelled. */
+    @Test fun anInterruptedCloseStillWaitsForALongStatusRead() {
+        withBridge {
+            nextRead()
+            NcmStatusReplay.results.add(NcmStatusReplay.TIMES_OUT)
+            NcmStatusReplay.awaitWaiting()
+            Thread.currentThread().interrupt()
+        }
+        assertTrue("the interrupt was lost", Thread.interrupted())
+        assertTrue(NcmStatusReplay.closed)
+        assertFalse("the connection closed under a pending status read", NcmStatusReplay.closedDuringRead)
+    }
+
     @Test fun theReportSaysWhenNotificationsCameAndWhenTheLinkOpened() {
         val diagnostics = withBridge { ncm ->
             nextRead()

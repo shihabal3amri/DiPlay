@@ -207,15 +207,7 @@ class NcmUsbBridge internal constructor(
             }
             // Wakes a reader blocked in requestWait(); it then observes the closed state.
             runCatching { requestToClose?.cancel() }
-            statusThread?.let { thread ->
-                thread.interrupt()
-                try {
-                    // A pending bulkTransfer() cannot be interrupted; wait out the longest read.
-                    thread.join(STATUS_START_READ_TIMEOUT_MILLIS + 250L)
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                }
-            }
+            statusThread?.let(::endStatusThread)
             if (!bulkOutAccepted) reportLinkOpening(opened = false)
             for (usbInterface in claimedInterfaces.asReversed()) {
                 try {
@@ -231,6 +223,27 @@ class NcmUsbBridge internal constructor(
             if (answered > 0) runCatching { onDiagnostic("NCM directly answered USB neighbor solicitations=$answered") }
             runCatching { onDiagnostic(resyncTotals(resyncCount, resyncSkippedTotal, bulkInBytes)) }
         }
+    }
+
+    /**
+     * A pending bulkTransfer() cannot be interrupted, so this waits out the longest status read. The controller
+     * interrupts its worker (executor.shutdownNow) while that closes a cancelled start. An interrupt must not end the
+     * wait, or the connection would close with the read in flight; it is passed on afterwards.
+     */
+    private fun endStatusThread(thread: Thread) {
+        thread.interrupt()
+        val deadline = System.nanoTime() + (STATUS_START_READ_TIMEOUT_MILLIS + 250L) * NANOS_PER_MILLISECOND
+        var interrupted = false
+        while (thread.isAlive) {
+            val remainingNanos = deadline - System.nanoTime()
+            if (remainingNanos <= 0) break
+            try {
+                thread.join((remainingNanos + NANOS_PER_MILLISECOND - 1) / NANOS_PER_MILLISECOND)
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
     }
 
     /**
