@@ -108,6 +108,17 @@ class DefaultConnectionModeTest {
         }
     }
 
+    @Test fun selectingPhoneEnablesBluetoothWakeByDefaultAndExplicitOffStillWins() {
+        assertFalse(DiPlayPreferences.connectOnPhoneBluetooth(app))
+        DiPlayPreferences.savePhone(app, "00:11:22:33:44:55", "Test iPhone")
+        assertTrue(DiPlayPreferences.connectOnPhoneBluetooth(app))
+
+        DiPlayPreferences.saveConnectOnPhoneBluetooth(app, false)
+        assertFalse(DiPlayPreferences.connectOnPhoneBluetooth(app))
+        DiPlayPreferences.saveConnectOnPhoneBluetooth(app, true)
+        assertTrue(DiPlayPreferences.connectOnPhoneBluetooth(app))
+    }
+
     @Test fun settingsSavePersistsChoiceAndCancelKeepsSavedDefault() {
         val activity = Robolectric.buildActivity(DiPlayActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)

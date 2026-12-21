@@ -92,10 +92,19 @@ internal object CarPlayMediaKeys {
         // Read once per connection, as the session's audio setup reads it.
         carBluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(context.applicationContext)
         GeelyWheelKeys.start(context)
+        com.shilapi.xcertplay.media.MicrophoneDebugDump.directory = context.applicationContext.filesDir
+        com.shilapi.xcertplay.media.EcarxCarPlayCall.microphoneSource = context.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE)
+            .getInt("monjaro_call_mic_source", com.shilapi.xcertplay.media.EcarxCarPlayCall.FACTORY_MICROPHONE)
+        EcarxWheelKeys.start(context, next)
+        EcarxMediaCenter.start(context, next)
+        CallMusicCards.attach(context)
+        MonjaroHudGuidancePreview.attach(context, next)
+        PassengerMusicLauncher.sessionStarted(context, next)
         com.shilapi.xcertplay.media.AmbientMusicController.claimPlaybackOwner(next)
         next.playbackListener = { playing ->
             com.shilapi.xcertplay.media.AmbientMusicController.phonePlaybackChanged(next, playing)
             onIphonePlaying(next, playing)
+            appContext?.let { PassengerMusicLauncher.playbackChanged(it, next, playing) }
         }
         next.nowPlayingListener = { _ -> onNowPlayingChanged(next) }
         next.artworkListener = { id, bytes -> onArtworkChanged(next, id, bytes) }
@@ -114,6 +123,10 @@ internal object CarPlayMediaKeys {
         expected.artworkListener = null
         controller = null
         GeelyWheelKeys.stop()
+        EcarxWheelKeys.stop(expected)
+        EcarxMediaCenter.stop(expected)
+        CallMusicCards.detach()
+        MonjaroHudGuidancePreview.detach(expected)
         releaseLocked()
     }
 
@@ -410,6 +423,14 @@ internal object CarPlayMediaKeys {
         if (!current) return
         Log.i(TAG, "audio focus change=$change")
         WheelKeyLog.note("media keys audio focus change=$change")
+        val playing = synchronized(this) { nowPlaying.playing || mediaAudioActive }
+        if (pauseIphoneOnFocusLoss(change, com.shilapi.xcertplay.network.MonjaroHeadUnit.detected, playing)) {
+            // The car took its sound for the radio or its own player and keeps it: pause the iPhone as factory
+            // CarPlay does, so CarPlay shows paused and its play button starts the iPhone again, which takes
+            // the sound back (onIphonePlaying). Left playing, the iPhone streamed on muted and never came back.
+            val sent = expectedController.sendMediaButton(CarPlayMediaButton.PAUSE)
+            noteMediaKey("media key car-took-audio -> CarPlay ${CarPlayMediaButton.PAUSE} sent=$sent")
+        }
         // Resolve the matching sink and invoke it outside the media-key monitor. An abandoned
         // request must never mute a newer controller, and these owners must not nest locks.
         val background = CarPlayBackgroundSession.snapshot()
@@ -683,3 +704,7 @@ internal class CarPlayMediaCallback(
     override fun onSkipToNext() = send(CarPlayMediaButton.NEXT, "next")
     override fun onSkipToPrevious() = send(CarPlayMediaButton.PREVIOUS, "previous")
 }
+
+/** Monjaro KX11: a permanent media focus loss while the iPhone plays pauses the iPhone, as factory CarPlay does. */
+internal fun pauseIphoneOnFocusLoss(change: Int, monjaro: Boolean, playing: Boolean): Boolean =
+    monjaro && playing && change == AudioManager.AUDIOFOCUS_LOSS

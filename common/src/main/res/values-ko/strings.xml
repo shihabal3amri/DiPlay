@@ -839,6 +839,7 @@
     <string name="settings_car_brand_title">차량 브랜드 뱃지</string>
     <string name="settings_car_brand_summary">CarPlay 앱 목록에 표시되는 BYD 계열 뱃지를 선택합니다. 이름이 기본값 또는 뱃지 이름일 때만 함께 업데이트됩니다. 뱃지를 선택하면 사용자 지정 이미지가 교체됩니다.</string>
     <string name="settings_car_brand_default">기본 (BYD)</string>
+    <string name="settings_car_brand_geely">Geely</string>
     <string name="settings_car_brand_wangchao">Dynasty</string>
     <string name="settings_car_brand_haiyang">Ocean</string>
     <string name="settings_car_brand_fangchengbao">Fang Cheng Bao</string>
@@ -1111,4 +1112,7 @@
     <string name="settings_wifi_direct_unavailable">사용할 수 없음</string>
     <string name="settings_wifi_direct_unsupported_help">연결 설정에서 차량 내장 핫스팟 또는 기존 Wi-Fi / 동일 LAN을 선택한 뒤 다시 시도하세요.</string>
     <string name="wired_teardown_pending">USB 정리가 아직 진행 중입니다. iPhone을 분리하고 기다린 후 ‘%1$s’ 버튼을 누르세요.</string>
+    <string name="settings_car_hotspot_config_read_button">차량에서 핫스팟 설정 읽기</string>
+    <string name="settings_car_hotspot_config_reading_hint">DiPlay가 차량 핫스팟 프로필을 자동으로 읽습니다. 자격 증명을 입력할 필요가 없습니다.</string>
+    <string name="existing_wifi_device_managed_hint">DiPlay는 Android 설정에서 이미 연결된 Wi-Fi를 사용합니다. 해당 네트워크의 비밀번호를 묻거나 저장하지 않습니다.</string>
 </resources>

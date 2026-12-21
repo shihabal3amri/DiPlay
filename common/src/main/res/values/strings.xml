@@ -2,8 +2,9 @@
     <string name="existing_wifi_title">Existing Wi-Fi / Same LAN</string>
     <string name="existing_wifi_description">Use an existing router or portable Wi-Fi. Keep the iPhone and car on the same network with Internet access.</string>
     <string name="existing_wifi_hint">Existing Wi-Fi · Keep both devices on the same Wi-Fi and Bluetooth on. No car hotspot is needed.</string>
-    <string name="existing_wifi_instructions">Connect the car and iPhone to the same external Wi-Fi in system settings. Enter its exact name and WPA2 password below; an open network without a password does not work, because the iPhone starts wireless CarPlay only on a network with a password. Use WPA2 or WPA2/WPA3 mixed mode and disable client isolation on the router. DiPlay keeps this Wi-Fi connection and creates no hotspot.</string>
+    <string name="existing_wifi_instructions">Connect the car and iPhone to the same external Wi-Fi in system settings. DiPlay uses that active device connection by default and does not join, roam, or store its password. The iPhone needs a secured WPA2 or WPA2/WPA3 mixed network with client isolation disabled. External Wi-Fi details remain available as a manual fallback.</string>
     <string name="existing_wifi_details">External Wi-Fi details</string>
+    <string name="existing_wifi_device_managed_hint">DiPlay uses the Wi-Fi already connected in Android settings. It does not ask for or store that network password.</string>
     <string name="existing_wifi_ssid">External Wi-Fi name (SSID)</string>
     <string name="existing_wifi_password">External Wi-Fi password</string>
     <string name="existing_wifi_attaching">Attaching to existing Wi-Fi</string>
@@ -677,6 +678,8 @@
     <string name="settings_car_hotspot_config_unsupported">Importing the car hotspot details is not supported on this Android version.</string>
     <string name="settings_car_hotspot_config_written">The car hotspot now uses the DiPlay password.</string>
     <string name="settings_car_hotspot_config_imported">Imported the car hotspot settings.</string>
+    <string name="settings_car_hotspot_config_read_button">Read hotspot settings from the car</string>
+    <string name="settings_car_hotspot_config_reading_hint">DiPlay will read the car hotspot profile automatically; no credentials need to be entered.</string>
     <string name="settings_car_hotspot_config_dialog_title">Overwrite the car hotspot settings?</string>
     <string name="settings_car_hotspot_config_dialog_message">The car\'s saved hotspot configuration could not be read. Continuing overwrites it with the DiPlay hotspot details: the hotspot name may change, the password is replaced, and other connected devices have to re-enter the password.</string>
     <string name="settings_car_hotspot_config_dialog_generate_message">Nothing could be read from the car and DiPlay has no hotspot details yet. Continuing creates a new hotspot name and password in the car; other devices have to enter the new password.</string>
@@ -849,6 +852,7 @@
     <string name="settings_car_brand_title">Car brand badge</string>
     <string name="settings_car_brand_summary">Picks the BYD-series badge CarPlay shows in its app list. The name is only updated when it is still the default or a badge name. Choosing a badge replaces a custom image.</string>
     <string name="settings_car_brand_default">Default (BYD)</string>
+    <string name="settings_car_brand_geely">Geely</string>
     <string name="settings_car_brand_wangchao">Dynasty</string>
     <string name="settings_car_brand_haiyang">Ocean</string>
     <string name="settings_car_brand_fangchengbao">Fang Cheng Bao</string>

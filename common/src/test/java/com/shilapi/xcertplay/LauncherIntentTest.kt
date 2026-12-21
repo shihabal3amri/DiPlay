@@ -33,6 +33,7 @@ class LauncherIntentTest {
         app.getSharedPreferences("diplay", 0).edit().clear().commit()
         app.getSharedPreferences("xcertplay_airplay", 0).edit().clear().commit()
         CarPlayBackgroundSession.clear()
+        BootReceiver.resetForTest()
         val stop: ((() -> Unit) -> Unit) = { done -> stops++; done() }
         ReflectionHelpers.setField(CarPlayBackgroundSession, "stopAction", stop)
     }
@@ -46,6 +47,8 @@ class LauncherIntentTest {
     private fun bootLaunch(): Intent {
         val app = RuntimeEnvironment.getApplication()
         AirPlayPersistence.saveAutoStartOnBoot(app, true)
+        // Each call is a fresh boot; BootReceiver starts DiPlay once per process.
+        BootReceiver.resetForTest()
         var launch: Intent? = null
         val context = object : ContextWrapper(app) {
             override fun startActivity(intent: Intent) { launch = intent }

@@ -80,6 +80,7 @@ import com.shilapi.xcertplay.media.AmbientMusicController
 import com.shilapi.xcertplay.media.AmbientColorSource
 import com.shilapi.xcertplay.media.AmbientMusicSettings
 import com.shilapi.xcertplay.media.MtkDecoderTuning
+import com.shilapi.xcertplay.network.MonjaroHeadUnit
 import com.shilapi.xcertplay.network.CarHotspotConfigRead
 import com.shilapi.xcertplay.network.CarHotspotConfigWrite
 import com.shilapi.xcertplay.network.CarHotspotSavedCredentials
@@ -138,6 +139,7 @@ internal enum class SettingsSection {
     CLUSTER_MAP,
     LAUNCHER_BUBBLE,
     BYD_NAVIGATION,
+    MONJARO_HUD,
     PERMISSIONS_AND_HELP,
     LANGUAGE,
 }
@@ -156,7 +158,11 @@ internal object SettingsInformationArchitecture {
         ),
         SettingsCategory.DISPLAY to setOf(SettingsSection.DISPLAY_AND_PERFORMANCE),
         SettingsCategory.AUDIO to setOf(SettingsSection.AUDIO_ROUTING),
-        SettingsCategory.NAVIGATION to setOf(SettingsSection.LOCATION, SettingsSection.BYD_NAVIGATION),
+        SettingsCategory.NAVIGATION to setOf(
+            SettingsSection.LOCATION,
+            SettingsSection.BYD_NAVIGATION,
+            SettingsSection.MONJARO_HUD,
+        ),
         SettingsCategory.VEHICLE to setOf(
             SettingsSection.CARPLAY_CONTROLS,
             SettingsSection.WHEEL_KEYS,
@@ -359,6 +365,21 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             permissionHelp(getString(R.string.location), getString(R.string.allow_precise_location_for_diplay_in_the_head_unit_s_app_p))
         }
     }
+    // Android 9 redacts the active SSID without location permission. This request is only made
+    // when the user chooses Existing Wi-Fi; it does not enable location reporting in CarPlay.
+    private var reconnectAfterWifiPermissionAutomatic = false
+    /**
+     * The Geely Monjaro KX11 keeps the hotspot and Wi-Fi credentials itself: DiPlay reads them
+     * instead of asking the driver. Every other head unit keeps the manual details dialogs.
+     */
+    private val carManagedWifi get() = MonjaroHeadUnit.detected
+    private val wifiLocationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (hasPreciseLocation()) {
+            connect(true, reconnectAfterWifiPermissionAutomatic)
+        } else {
+            permissionHelp(getString(R.string.location), getString(R.string.allow_precise_location_for_diplay_in_the_head_unit_s_app_p))
+        }
+    }
     private val iconPicker = registerForActivityResult(ActivityResultContracts.GetContent(), ::cropIcon)
     private val iconDocumentPicker = registerForActivityResult(ActivityResultContracts.OpenDocument(), ::cropIcon)
     private fun cropIcon(uri: Uri?) {
@@ -543,6 +564,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // Results from the image picker and crop screens arrive before onResume.
         enforceInterfaceSize()
         CenterMapOverlay.onDiPlayScreenShown()
+        CallMusicCards.onDiPlayScreenShown()
         LauncherBubble.attach(this)
         LauncherBubble.onAppScreenShown()
     }
@@ -555,6 +577,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         super.onStop()
         if (!isFinishing && !isChangingConfigurations) {
             CenterMapOverlay.scheduleShow()
+            CallMusicCards.onDiPlayScreenHidden()
             LauncherBubble.scheduleShow()
         }
     }
@@ -1451,6 +1474,30 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 setPadding(dp(4), 0, dp(4), dp(SETTINGS_BLOCK_GAP_DP))
             })
         }
+    }
+
+    private fun hudWidgetTitle(widget: HudWidget): String = MonjaroHudLayout.title(this, widget)
+
+    /** The windshield HUD: an mHUD-style canvas editor, and the car's own limit sign. */
+    private fun monjaroHudSettings(card: LinearLayout) {
+        card.addView(label(getString(R.string.settings_hud_description), 16, MUTED).apply {
+            setPadding(0, 0, 0, dp(16))
+        })
+        hudEditorButton(card)
+        card.addView(space(12))
+        toggle(card, getString(R.string.settings_hud_hide_factory_limit),
+            getString(R.string.settings_hud_hide_factory_limit_description), MonjaroHudLayout.hideFactoryLimit(this)) {
+            MonjaroHudLayout.saveHideFactoryLimit(this, it)
+        }
+    }
+
+    /** Opens the windshield HUD editor; the value lists the widgets shown. */
+    private fun hudEditorButton(card: LinearLayout) {
+        MonjaroHudGuidancePreview.install(this)
+        val shown = HudWidget.entries.filter { MonjaroHudLayout.style(this, it).shown }.joinToString(", ") { hudWidgetTitle(it) }
+        card.addView(button("${getString(R.string.settings_hud_open_editor)}$VALUE_SEPARATOR$shown", true) {
+            MonjaroHudEditor(this, ::hudWidgetTitle) { render() }.show()
+        }, settingsButtonLayout())
     }
 
     private fun vehicleSettings(content: LinearLayout) {
@@ -2638,6 +2685,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 }
             }
         }
+        // The KX11 windshield HUD: DiPlay's own widgets, placed and styled like mHUD's editor.
+        if (MonjaroHudLayout.available(this)) filteredSection(content, SettingsSection.MONJARO_HUD,
+            getString(R.string.settings_hud_title), R.drawable.ic_dp_navigation) { card -> monjaroHudSettings(card) }
         // FCE head units show this card for their cluster's navigation view, which has its own opt-in.
         val bydNavigation = BydOutputSettings.available(this)
         if (bydNavigation || BydOutputSettings.fceClusterAvailable()) filteredSection(content, SettingsSection.BYD_NAVIGATION,
@@ -3187,7 +3237,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     // Copies the car's saved hotspot details into our settings without touching the car. When the
     // car's configuration cannot be read the write path runs instead, after a warning: it keeps the
     // car's name and password, or creates new details when nothing is saved on either side.
-    private fun importCarHotspotConfig() {
+    private fun importCarHotspotConfig(promptToWrite: Boolean = true, afterImport: (() -> Unit)? = null) {
         // The driver just turned the switch on, so the read may ask the car to approve DiPlay's ADB key,
         // as the other ADB switches do. Without asking it could only fail on a car that never saw the key.
         if (Build.VERSION.SDK_INT > Build.VERSION_CODES.N_MR1) {
@@ -3207,10 +3257,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     importedCarHotspot = saved
                     toast(getString(R.string.settings_car_hotspot_config_imported))
                     render()
+                    afterImport?.invoke()
                 }
                 return@Thread
             }
             runOnUiThread {
+                if (!promptToWrite) {
+                    carHotspotConfigStatus = when (read.reason) {
+                        CarHotspotConfigRead.Reason.ADB_UNAVAILABLE -> when (read.access) {
+                            LocalAdb.Access.NOT_APPROVED -> R.string.adb_not_approved
+                            LocalAdb.Access.UNSUPPORTED -> R.string.adb_pairing_only
+                            else -> adbOffText()
+                        }
+                        else -> R.string.settings_car_hotspot_config_failed
+                    }
+                    render()
+                    return@runOnUiThread
+                }
                 when {
                     read.reason == CarHotspotConfigRead.Reason.ADB_UNAVAILABLE -> {
                         carHotspotConfigStatus = when (read.access) {
@@ -3711,13 +3774,36 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 if (candidate == WirelessHotspotMode.MANUAL) {
                     pendingCarHotspotSetup = true
                     render()
-                } else if (candidate == WirelessHotspotMode.EXISTING_WIFI) {
+                    if (!carManagedWifi) {
+                        // Other cars: the driver saves the hotspot details below.
+                    } else if (CarHotspotConfigWrite.supported()) {
+                        // The normal path reads the car profile; it never opens a credential dialog
+                        // and never writes a replacement profile.
+                        importCarHotspotConfig(promptToWrite = false) {
+                            pendingCarHotspotSetup = false
+                            applyWirelessLink(WirelessHotspotMode.MANUAL)
+                        }
+                    } else if (hasSavedHotspotDetails()) {
+                        pendingCarHotspotSetup = false
+                        applyWirelessLink(WirelessHotspotMode.MANUAL)
+                    } else {
+                        carHotspotConfigStatus = R.string.settings_car_hotspot_config_unsupported
+                        render()
+                    }
+                } else if (candidate == WirelessHotspotMode.EXISTING_WIFI && !carManagedWifi) {
                     askHotspotCredentials(existingWifi = true) { ssid, password, _, interfaceName ->
                         AirPlayPersistence.saveExistingWifiCredentials(this, ssid, password)
                         AirPlayPersistence.saveExistingWifiInterface(this, interfaceName)
                         pendingCarHotspotSetup = false
                         applyWirelessLink(candidate)
                     }
+                } else if (candidate == WirelessHotspotMode.EXISTING_WIFI) {
+                    // Device-managed mode uses the Wi-Fi that Android is already attached to;
+                    // no SSID/password re-entry and no join/roaming operation is performed.
+                    AirPlayPersistence.saveExistingWifiCredentials(this, "", "")
+                    AirPlayPersistence.saveExistingWifiInterface(this, "")
+                    pendingCarHotspotSetup = false
+                    applyWirelessLink(candidate)
                 } else {
                     pendingCarHotspotSetup = false
                     applyWirelessLink(candidate)
@@ -3729,42 +3815,65 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             parent.addView(label(getString(R.string.hotspot_setup), 22, TEXT, true))
             parent.addView(label(getString(R.string.s_1_open_car_hotspot_settings_turn_the_hotspot_on_and_sele), 16, MUTED).apply { setPadding(0, dp(8), 0, dp(12)) })
             parent.addView(button(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() }, matchButton(0, 60))
-            // Before anything is saved there is no hotspot to edit and no name to show after the dot.
-            val detailsMissing = carHotspotDetailsMissing()
-            parent.addView(button(if (detailsMissing) getString(R.string.save_hotspot_details_and_use_this_mode) else "${getString(R.string.edit_saved_hotspot_prefix)}${storedSsid()}", false) {
-                askHotspotCredentials { ssid, password, security, interfaceName ->
-                    saveHotspotCredentials(ssid, password, security, interfaceName)
-                    pendingCarHotspotSetup = false
-                    applyWirelessLink(WirelessHotspotMode.MANUAL)
+            if (carManagedWifi) {
+                // Hotspot credentials are read from the car profile. Do not ask the driver to copy
+                // the same SSID/password into DiPlay again.
+                val detailsMissing = carHotspotDetailsMissing()
+                val hotspotStatus = when {
+                    detailsMissing && !CarHotspotConfigWrite.supported() -> R.string.settings_car_hotspot_config_unsupported
+                    detailsMissing -> R.string.settings_car_hotspot_config_reading_hint
+                    carHotspotOff() -> R.string.hotspot_details_off
+                    else -> R.string.hotspot_details_saved
                 }
-            }, matchButton(12, 60))
-            parent.addView(label(if (detailsMissing) getString(R.string.finish_setup_save_your_hotspot_details_to_use_this_mode) else if (carHotspotOff()) getString(R.string.hotspot_details_off) else getString(R.string.hotspot_details_saved), 15, if (carHotspotOff()) WARNING else MUTED).apply { setPadding(0, dp(12), 0, 0) })
-            if (CarHotspotConfigWrite.supported()) {
-                searchIndexSink?.add(getString(R.string.settings_car_hotspot_config_title))
-                parent.addView(SettingsWidgets.createSwitchRow(
-                    context = this,
-                    label = getString(R.string.settings_car_hotspot_config_title),
-                    description = getString(R.string.settings_car_hotspot_config_description),
-                    labelSizeSp = 22f,
-                    checked = CarHotspotSettings.configWrite(this), theme = SettingsTheme.card(palette),
-                    contentDescription = getString(R.string.settings_car_hotspot_config_title),
-                    onChanged = { enabled ->
-                        if (!enabled) {
-                            CarHotspotSettings.setConfigWrite(this, false)
-                            carHotspotConfigStatus = null
-                            render()
-                            return@createSwitchRow
-                        }
-                        CarHotspotSettings.setConfigWrite(this@DiPlayActivity, true)
-                        importCarHotspotConfig()
-                    }).rowView)
+                parent.addView(label(getString(hotspotStatus), 15, if (carHotspotOff() || detailsMissing) WARNING else MUTED).apply {
+                    setPadding(0, dp(12), 0, 0)
+                })
+                if (CarHotspotConfigWrite.supported()) {
+                    parent.addView(button(getString(R.string.settings_car_hotspot_config_read_button), false) {
+                        importCarHotspotConfig(promptToWrite = false)
+                    }, matchButton(12, 60))
+                }
                 carHotspotConfigStatus?.let { status ->
                     parent.addView(label(getString(status), 15, MUTED).apply { setPadding(0, dp(10), 0, 0) })
                 }
             } else {
-                parent.addView(label(getString(R.string.settings_car_hotspot_config_unsupported), 15, MUTED).apply {
-                    setPadding(0, dp(12), 0, 0)
-                })
+                // Before anything is saved there is no hotspot to edit and no name to show after the dot.
+                val detailsMissing = carHotspotDetailsMissing()
+                parent.addView(button(if (detailsMissing) getString(R.string.save_hotspot_details_and_use_this_mode) else "${getString(R.string.edit_saved_hotspot_prefix)}${storedSsid()}", false) {
+                    askHotspotCredentials { ssid, password, security, interfaceName ->
+                        saveHotspotCredentials(ssid, password, security, interfaceName)
+                        pendingCarHotspotSetup = false
+                        applyWirelessLink(WirelessHotspotMode.MANUAL)
+                    }
+                }, matchButton(12, 60))
+                parent.addView(label(if (detailsMissing) getString(R.string.finish_setup_save_your_hotspot_details_to_use_this_mode) else if (carHotspotOff()) getString(R.string.hotspot_details_off) else getString(R.string.hotspot_details_saved), 15, if (carHotspotOff()) WARNING else MUTED).apply { setPadding(0, dp(12), 0, 0) })
+                if (CarHotspotConfigWrite.supported()) {
+                    searchIndexSink?.add(getString(R.string.settings_car_hotspot_config_title))
+                    parent.addView(SettingsWidgets.createSwitchRow(
+                        context = this,
+                        label = getString(R.string.settings_car_hotspot_config_title),
+                        description = getString(R.string.settings_car_hotspot_config_description),
+                        labelSizeSp = 22f,
+                        checked = CarHotspotSettings.configWrite(this), theme = SettingsTheme.card(palette),
+                        contentDescription = getString(R.string.settings_car_hotspot_config_title),
+                        onChanged = { enabled ->
+                            if (!enabled) {
+                                CarHotspotSettings.setConfigWrite(this, false)
+                                carHotspotConfigStatus = null
+                                render()
+                                return@createSwitchRow
+                            }
+                            CarHotspotSettings.setConfigWrite(this@DiPlayActivity, true)
+                            importCarHotspotConfig()
+                        }).rowView)
+                    carHotspotConfigStatus?.let { status ->
+                        parent.addView(label(getString(status), 15, MUTED).apply { setPadding(0, dp(10), 0, 0) })
+                    }
+                } else {
+                    parent.addView(label(getString(R.string.settings_car_hotspot_config_unsupported), 15, MUTED).apply {
+                        setPadding(0, dp(12), 0, 0)
+                    })
+                }
             }
             val join = hotspotJoinControls ?: HotspotJoinControls(this,
                 { CarPlayBackgroundSession.hasSession() }, beforeAction = { startupHotspotCancelled = true },
@@ -3781,13 +3890,19 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         } else if (mode == WirelessHotspotMode.EXISTING_WIFI) {
             parent.addView(label(getString(R.string.existing_wifi_instructions), 16, MUTED))
             parent.addView(button(getString(R.string.open_car_wi_fi_settings), false) { openCarClientWifiSettings() }, matchButton(12, 60))
-            parent.addView(button(getString(R.string.existing_wifi_details), false) {
-                askHotspotCredentials(existingWifi = true) { ssid, password, _, interfaceName ->
-                    AirPlayPersistence.saveExistingWifiCredentials(this, ssid, password)
-                    AirPlayPersistence.saveExistingWifiInterface(this, interfaceName)
-                    toast(getString(R.string.saved_for_your_next_connection))
-                }
-            }, matchButton(12, 60))
+            if (carManagedWifi) {
+                parent.addView(label(getString(R.string.existing_wifi_device_managed_hint), 15, MUTED).apply {
+                    setPadding(0, dp(8), 0, dp(0))
+                })
+            } else {
+                parent.addView(button(getString(R.string.existing_wifi_details), false) {
+                    askHotspotCredentials(existingWifi = true) { ssid, password, _, interfaceName ->
+                        AirPlayPersistence.saveExistingWifiCredentials(this, ssid, password)
+                        AirPlayPersistence.saveExistingWifiInterface(this, interfaceName)
+                        toast(getString(R.string.saved_for_your_next_connection))
+                    }
+                }, matchButton(12, 60))
+            }
         } else if (!wifiDirect) {
             parent.addView(label(getString(R.string.settings_wifi_direct_unsupported_help), 16, WARNING))
         } else {
@@ -6039,13 +6154,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 carButtonSaved()
             }
         }, settingsButtonLayout())
-        if (custom != null || badge != CarBrandBadge.DEFAULT ||
-            name != AirPlayPersistence.DEFAULT_OEM_LABEL
+        if (custom != null || badge.key != AirPlayPersistence.defaultCarBrand() ||
+            name != AirPlayPersistence.defaultOemLabel(this)
         ) parent.addView(
             button(getString(R.string.settings_car_brand_reset), false) {
                 AirPlayPersistence.clearCustomAirPlayIcon(this)
-                AirPlayPersistence.saveCarBrand(this, CarBrandBadge.DEFAULT.key)
-                AirPlayPersistence.saveOemLabel(this, AirPlayPersistence.DEFAULT_OEM_LABEL)
+                AirPlayPersistence.saveCarBrand(this, AirPlayPersistence.defaultCarBrand())
+                AirPlayPersistence.saveOemLabel(this, AirPlayPersistence.defaultOemLabel(this))
                 refreshCarButton()
                 carButtonSaved()
             }, settingsButtonLayout())
@@ -6221,10 +6336,32 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (setupError != null) { toast(setupError!!); return }
         if (wireless && AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL &&
             hotspotError(storedSsid(), storedPassword()) != null) {
+            if (!carManagedWifi) {
+                toast(getString(R.string.save_the_name_and_password_from_the_car_s_hotspot_settings))
+                return
+            }
+            if (CarHotspotConfigWrite.supported()) {
+                // Read the car's already-saved hotspot first. This path never generates or writes
+                // credentials; the manual dialog remains available if the factory config is hidden.
+                importCarHotspotConfig(promptToWrite = false) {
+                    pendingCarHotspotSetup = false
+                    connect(wireless, automatic)
+                }
+                return
+            }
             pendingCarHotspotSetup = true
             page = "connection"
             render()
-            toast(getString(R.string.save_the_name_and_password_from_the_car_s_hotspot_settings))
+            toast(getString(R.string.settings_car_hotspot_config_unsupported))
+            return
+        }
+        if (wireless && carManagedWifi && AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.EXISTING_WIFI &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !hasPreciseLocation()) {
+            reconnectAfterWifiPermissionAutomatic = automatic
+            wifiLocationPermission.launch(arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ))
             return
         }
         if (wireless && carHotspotOff()) { carHotspotOffDialog(); return }

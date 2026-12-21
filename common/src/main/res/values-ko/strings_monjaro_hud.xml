@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hud_title">앞유리 HUD (실험 기능)</string>
+    <string name="settings_hud_nav_card">회전 안내 카드</string>
+    <string name="settings_hud_speed_limit">제한 속도</string>
+    <string name="settings_hud_waze_alert">Waze 알림</string>
+    <string name="settings_hud_lanes">차선</string>
+    <string name="settings_hud_turn_signals">방향 지시등</string>
+    <string name="settings_hud_fuel">연료</string>
+    <string name="settings_hud_range">주행 가능 거리</string>
+    <string name="settings_hud_odometer">주행 거리계</string>
+    <string name="settings_hud_size">크기</string>
+    <string name="settings_hud_reset">기본값으로 재설정</string>
+    <string name="settings_hud_hide_factory_limit">차량의 제한 속도 표지 숨기기</string>
+    <string name="settings_hud_hide_factory_limit_description">DiPlay가 지도의 제한 속도를 표시하는 동안 차량 자체 표지를 가립니다.</string>
+    <string name="settings_hud_color_white">흰색</string>
+    <string name="settings_hud_color_green">녹색</string>
+    <string name="settings_hud_color_cyan">청록색</string>
+    <string name="settings_hud_color_yellow">노란색</string>
+    <string name="settings_hud_color_amber">호박색</string>
+    <string name="settings_hud_color_red">빨간색</string>
+    <string name="settings_hud_editor_hint">위젯을 드래그해 옮기고, 모서리를 드래그하거나 핀치해 크기를 바꾸고, 탭해 설정합니다. 변경 사항은 앞유리에 바로 표시됩니다.</string>
+    <string name="settings_hud_open_editor">HUD 편집기 열기</string>
+    <string name="settings_hud_add">추가:</string>
+    <string name="settings_hud_hide">숨기기</string>
+    <string name="settings_hud_done">완료</string>
+    <string name="settings_hud_select_hint">위젯을 탭해 설정하세요.</string>
+    <string name="settings_hud_gear">기어</string>
+    <string name="settings_hud_outside_temp">외부 온도</string>
+    <string name="settings_hud_rpm">엔진 회전수</string>
+    <string name="settings_hud_clock">시계</string>
+    <string name="settings_hud_description">DiPlay가 앞유리 HUD에 표시할 항목과 위치를 mHUD 같은 캔버스에서 선택합니다. 편집기가 열려 있는 동안 HUD에 모든 위젯이 샘플 값으로 표시되므로 주차 중에 배치할 수 있습니다.</string>
+    <string name="settings_hud_signal_arrow">화살표</string>
+    <string name="settings_hud_signal_chevrons">갈매기형</string>
+    <string name="settings_hud_signal_dots">점</string>
+    <string name="settings_hud_signal_sweep">스윕</string>
+</resources>

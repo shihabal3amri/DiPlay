@@ -1,0 +1,29 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lets the "DiPlay Music" companion (passenger/, same signing key) read Now Playing and send its buttons. -->
+    <permission
+        android:name="com.shihab.diplay.permission.PASSENGER_FEED"
+        android:protectionLevel="signature" />
+    <!-- Test builds only: CameraStillProbeReceiver, to find which car camera each Android camera id is. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <application>
+        <meta-data
+            android:name="com.shihab.diplay.KX11_LIVE_HUD"
+            android:value="true" />
+        <receiver
+            android:name="com.shilapi.xcertplay.MonjaroHudGuidancePreviewReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.shihab.diplay.PREVIEW_KX11_HUD" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.shilapi.xcertplay.CameraStillProbeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <service
+            android:name="com.shilapi.xcertplay.PassengerFeedService"
+            android:exported="true"
+            android:permission="com.shihab.diplay.permission.PASSENGER_FEED" />
+    </application>
+</manifest>

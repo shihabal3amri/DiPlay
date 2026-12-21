@@ -18,6 +18,20 @@ class StartupDiagnosticSnapshotTest {
     @Before fun reset() {
         app.getSharedPreferences("diplay_startup_diagnostics", Context.MODE_PRIVATE).edit().clear().commit()
         AirPlayPersistence.saveAutoStartOnBoot(app, false)
+        BootReceiver.resetForTest()
+    }
+
+    @Test fun lockedBootStartsOnceWhenBothBroadcastsArrive() {
+        AirPlayPersistence.saveAutoStartOnBoot(app, true)
+        var launches = 0
+        val context = object : ContextWrapper(app) {
+            override fun startActivity(intent: Intent) { launches++ }
+            override fun getApplicationContext(): Context = this
+        }
+        // The KX11 never sends BOOT_COMPLETED to DiPlay; LOCKED_BOOT_COMPLETED is the one that arrives.
+        BootReceiver().onReceive(context, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        BootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(1, launches)
     }
 
     @Test fun disabledBootIsRecordedWithoutLaunchingOrChangingTheSetting() {

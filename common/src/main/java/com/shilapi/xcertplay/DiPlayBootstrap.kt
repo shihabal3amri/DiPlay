@@ -80,7 +80,15 @@ internal object DiPlayPreferences {
     fun saveAutoConnect(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("auto_connect", value).apply()
     }
-    fun connectOnPhoneBluetooth(context: Context) = prefs(context).getBoolean("connect_on_phone_bluetooth", false)
+    /** Bluetooth wake is enabled by default once a phone has been selected; an explicit setting still wins. */
+    fun connectOnPhoneBluetooth(context: Context): Boolean {
+        val preferences = prefs(context)
+        return if (preferences.contains("connect_on_phone_bluetooth")) {
+            preferences.getBoolean("connect_on_phone_bluetooth", false)
+        } else {
+            phoneAddress(context) != null
+        }
+    }
     fun saveConnectOnPhoneBluetooth(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean("connect_on_phone_bluetooth", value).apply()
     }

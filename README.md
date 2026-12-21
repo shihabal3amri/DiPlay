@@ -10,6 +10,35 @@
 
 ![DiPlay home](site/assets/home.png)
 
+## Geely Monjaro (KX11) test build
+
+This fork adds an experimental `monjaroTest` build for the Geely Monjaro KX11 (ECARX, Android 9). It is tested on one car and is not part of the 0.2.22 release.
+
+![Windshield HUD editor](docs/screenshots/monjaro/hud-editor.png)
+
+- **Navigation on the HUD, from any CarPlay navigation app:**
+  - **Native:** apps that send CarPlay route guidance, such as Apple Maps and 2GIS, show their turns, distances and street names in the car's own HUD drawing, with no screen reading. This works for any app that sends that data.
+  - **Screen copy:** apps that send no turn data, such as Waze, get their CarPlay turn card, lanes and alerts copied from the CarPlay picture onto the HUD. Waze is supported today; another app can be added to the list in `MonjaroHudGuidancePolicy`.
+- **Windshield HUD widgets:** DiPlay also draws its own widgets on the HUD (display 2): a speed-limit badge, camera and speed-bump alerts, turn signals, clock, fuel, range, gear, outside temperature, RPM and odometer.
+  - **Speed limit:** the badge turns red and pulses like a heartbeat when you drive over the limit. It reads the limit from the Waze or 2GIS CarPlay screen, also while Waze's red speedometer touches the sign. No reading is better than a wrong one, so an unread limit shows nothing.
+  - **Alerts:** an alert shows its icon and distance. It disappears 5 s after the distance goes, because by then you have passed it.
+  - **Fuel:** in litres from the car's sensor, amber below a quarter tank and red below an eighth.
+  - **Clock:** follows the car's 12- or 24-hour setting, with AM/PM.
+  - **Editor:** drag, resize and restyle each widget; the windshield shows each change at once. Open it from **Settings → Navigation** or from the three-finger swipe-down menu → **Navigation** while CarPlay is open.
+- **Passenger screen:** the separate **DiPlay Music** app (`passenger/`) opens on the passenger screen when CarPlay connects, or when music starts.
+- **Start with the car:** the KX11 firmware never sends `BOOT_COMPLETED` to apps it did not ship, so DiPlay also starts from `LOCKED_BOOT_COMPLETED`. With **Start with the car** and auto-connect on, CarPlay connects after every boot.
+
+![Turn-signal styles](docs/screenshots/monjaro/turn-signal-styles.png)
+
+**Known limits:**
+
+- **The car's own speed-limit sign stays on.** The KX11 draws its speedometer and its own speed-limit sign on the HUD outside Android, above every Android window. DiPlay cannot cover, hide or turn it off, and it does not change the car's HUD or traffic-sign settings. DiPlay's badge therefore sits beside the car's sign, and the two can show different limits.
+- **The car's traffic-sign reading is unavailable to apps** on the test car (its signal reads -1), so DiPlay's limit comes only from the navigation app's screen.
+- **Waze sends no turns to the car;** the HUD copies its CarPlay turn card instead.
+- **No camera picture:** the Android cameras on the KX11 open but deliver no picture.
+
+Build it with `./gradlew :mobile:assembleMonjaroTest`. See [Build from source](docs/BUILD.md) for the identity assets a working build needs.
+
 ## 0.2.22 — public preview
 
 Install on the **car**, not the iPhone. No jailbreak, dongle, Mac, account or authentication server is required for use. Core CarPlay does not require ADB; optional dashboard, battery, wheel-speed and parked-video features do. Your head unit must permit APK installation. The APK supports Android 7.0+ (API 24); on Android 7.0–8.1, wired CarPlay is confirmed on one car and wireless is not yet confirmed on a vehicle. Wireless supports Wi-Fi Direct, the car’s existing hotspot or Existing Wi-Fi / Same LAN. Android 7.0–9 Wi-Fi Direct uses a firmware-dependent legacy path with generated group credentials and unverified requested frequency; see [Android 9 Wi-Fi Direct](docs/ANDROID9_WIFI_DIRECT.md). Android 10+ verifies its negotiated group frequency.
@@ -22,7 +51,7 @@ Install on the **car**, not the iPhone. No jailbreak, dongle, Mac, account or au
 - Local diagnostic export. Reports are sent only if you choose to share them.
 - Separate installation alongside DiAuto. Run one projection app at a time.
 
-This is **not an Apple-certified product**. The APK bundles an experimental accessory identity recovered from public firmware, not a newly provisioned MFi identity for DiPlay. A bundled private key is extractable. Acceptance after future iOS updates, reliability across head units and suitability of that identity for general distribution are unresolved. This release invites community testing; it is not a guarantee of universal compatibility.
+This is **not an Apple-certified product**. The APK bundles an experimental accessory identity recovered from public Carlinkit firmware, not a newly provisioned MFi identity for DiPlay. A bundled private key is extractable. Acceptance after future iOS updates, reliability across head units and suitability of that identity for general distribution are unresolved. This release invites community testing; it is not a guarantee of universal compatibility.
 
 Earlier releases were tested on the development DiLink5.1 car: live windshield guidance and street names work, Car hotspot now starts CarPlay, and Wi-Fi Direct performance is substantially improved. Audio underrun recovery is improved in 0.2.15; remaining cutouts need current diagnostic reports. The 0.2.16 software Opus microphone fallback was accepted on a BOS Mini A1 head unit (Android 9) with an iPhone 12 on iOS 27. The floating-map test build was installed on the development DiLink 5.1 car; feedback led to the pinch corrections in 0.2.9. Earlier wheel-speed and video contributions were tested on a BYD Tang with DiLink 5.0 and an iPhone 15 Pro on iOS 27; wheel-speed dead reckoning in tunnels remains unverified. Broader head-unit and iOS compatibility is not guaranteed. The HUD firmware scope and cleanup limits are documented in [BYD navigation](docs/BYD_NAVIGATION.md).
 
