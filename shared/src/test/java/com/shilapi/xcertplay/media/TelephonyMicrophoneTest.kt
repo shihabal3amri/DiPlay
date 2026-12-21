@@ -323,6 +323,17 @@ class TelephonyMicrophoneTest {
         verifyRestoreFailure(failGetter = true)
     }
 
+    @Test fun aMicrophoneWhoseStreamAlreadyEndedNeverRecords() {
+        val diagnostics = CopyOnWriteArrayList<String>()
+        val uplink = MicrophoneUplink(config("speechrecognition"), onDiagnostic = diagnostics::add)
+        uplink.close()
+        try {
+            assertFalse(uplink.start())
+            assertFalse(uplink.start())
+            assertTrue(diagnostics.joinToString("\n"), diagnostics.isEmpty())
+        } finally { uplink.close() }
+    }
+
     private fun verifyRestoreFailure(failGetter: Boolean) {
         sink.close()
         val diagnostics = CopyOnWriteArrayList<String>()

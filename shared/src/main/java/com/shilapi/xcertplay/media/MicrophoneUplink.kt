@@ -60,6 +60,8 @@ internal class MicrophoneUplink(
     private val captureCheckClock: () -> Long = System::nanoTime,
 ) : Closeable {
     private val running = AtomicBoolean(false)
+    /** The stream ended, so a start that comes late must not record: nothing would stop it again (#1442). */
+    @Volatile private var closed = false
     private val stats = MicrophoneCaptureStats(config, report = { message ->
         Log.i(TAG, message)
         onDiagnostic(message)
@@ -90,8 +92,14 @@ internal class MicrophoneUplink(
     /** The call left VOICE_COMMUNICATION because it recorded too slowly or silently; see [leaveRejectedRecognitionSource]. */
     private var communicationCaptureFailed = false
 
+    /** False when capture could not start, and always after [close]. */
     fun start(): Boolean {
         if (!running.compareAndSet(false, true)) return true
+        // After the line above: a close() that this misses finds capture running and stops it.
+        if (closed) {
+            running.set(false)
+            return false
+        }
 
         val channelMask = if (config.channels >= 2) {
             AndroidAudioFormat.CHANNEL_IN_STEREO
@@ -782,6 +790,7 @@ internal class MicrophoneUplink(
     }
 
     override fun close() {
+        closed = true
         if (!running.compareAndSet(true, false)) {
             release()
             return
