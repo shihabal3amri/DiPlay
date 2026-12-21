@@ -789,7 +789,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         override fun run() {
             if (sidePanelShown != sidePanelAreaForShow || sidePanelAreaAttempts >= SIDE_PANEL_AREA_RETRIES) return@run
             sidePanelAreaAttempts++
-            if (sendSidePanelArea(sidePanelAreaForShow)) return@run
+            if (sendSidePanelArea(sidePanelAreaForShow)) {
+                // The area in use changed after the last layout: place the video and the panel for it now.
+                videoView?.let { updateVideoLayout(it.width, it.height) }
+                return@run
+            }
             mainHandler.postDelayed(this, sidePanelRetryDelay(sidePanelAreaAttempts))
         }
     }
@@ -2897,6 +2901,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun resetSidePanel() {
+        mainHandler.removeCallbacks(sidePanelAreaRetry)
         sidePanelShown = false
         sidePanel?.visibility = View.GONE
         mainHandler.removeCallbacks(sidePanelTick)
