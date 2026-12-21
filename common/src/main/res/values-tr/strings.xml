@@ -658,6 +658,7 @@
     <string name="hotspot_control_timeout">Araç erişim noktası beklenirken zaman aşımı oluştu. Erişim noktasını araç ayarlarından açın.</string>
     <string name="hotspot_control_failed">Araç erişim noktasını başlatamadı. Erişim noktasını araç ayarlarından açın.</string>
     <string name="byd_adb_features">BYD özellikleri · ADB gerektirir</string>
+    <string name="settings_car_hotspot_adb">ADB üzerinden araç erişim noktası</string>
     <string name="location_reporting_reconnects">Bu ayarın değiştirilmesi etkin bir CarPlay oturumunu yeniden bağlar.</string>
     <string name="diagnostic_report_saved_in_app">Genel bir kaydetme konumu bulunamadığından raporunuz DiPlay içine özel olarak kaydedildi. Buradan paylaşın veya görüntüleyin. Hiçbir şey otomatik gönderilmez.</string>
     <string name="diagnostic_report_saved_to_path">Raporunuz şuraya kaydedildi:\n%1$s\n\nAyrıca buradan paylaşabilir veya görüntüleyebilirsiniz. Hiçbir şey otomatik gönderilmez.</string>

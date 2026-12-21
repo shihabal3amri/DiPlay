@@ -692,6 +692,7 @@
     <string name="hotspot_control_timeout">Délai dépassé en attendant le point d’accès de la voiture. Ouvrez le point d’accès dans les paramètres de la voiture.</string>
     <string name="hotspot_control_failed">La voiture n’a pas pu démarrer son point d’accès. Ouvrez le point d’accès dans les paramètres de la voiture.</string>
     <string name="byd_adb_features">Fonctions BYD · nécessite ADB</string>
+    <string name="settings_car_hotspot_adb">Point d’accès de la voiture via ADB</string>
     <string name="location_reporting_reconnects">Modifier ce paramètre reconnecte une session CarPlay active.</string>
     <string name="diagnostic_report_saved_in_app">Votre rapport a été enregistré de façon privée dans DiPlay, car aucun emplacement d’enregistrement public n’était disponible. Partagez-le ou affichez-le ici. Rien n’est envoyé automatiquement.</string>
     <string name="diagnostic_report_saved_to_path">Votre rapport a été enregistré dans :\n%1$s\n\nVous pouvez aussi le partager ou l’afficher ici. Rien n’est envoyé automatiquement.</string>

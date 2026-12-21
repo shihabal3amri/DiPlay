@@ -689,6 +689,7 @@
     <string name="hotspot_control_timeout">차량 핫스팟을 기다리는 동안 시간이 초과되었습니다. 차량 설정에서 핫스팟을 여세요.</string>
     <string name="hotspot_control_failed">차량이 핫스팟을 시작하지 못했습니다. 차량 설정에서 핫스팟을 여세요.</string>
     <string name="byd_adb_features">BYD 기능 · ADB 필요</string>
+    <string name="settings_car_hotspot_adb">ADB를 통한 차량 핫스팟</string>
     <string name="location_reporting_reconnects">이 설정을 변경하면 연결 중인 CarPlay 세션이 다시 연결됩니다.</string>
     <string name="diagnostic_report_saved_in_app">공개 저장 위치를 사용할 수 없어 보고서를 DiPlay 내에 비공개로 저장했습니다. 여기서 공유하거나 확인할 수 있습니다. 자동으로 전송되지 않습니다.</string>
     <string name="diagnostic_report_saved_to_path">보고서를 다음 위치에 저장했습니다:\n%1$s\n\n여기서 공유하거나 확인할 수도 있습니다. 자동으로 전송되지 않습니다.</string>

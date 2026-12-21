@@ -692,6 +692,7 @@
     <string name="hotspot_control_timeout">ホットスポットの開始待ちがタイムアウトしました。車の設定から開いてください。</string>
     <string name="hotspot_control_failed">ホットスポットを起動できませんでした。車の設定から開いてください。</string>
     <string name="byd_adb_features">BYD機能 · ADBが必要</string>
+    <string name="settings_car_hotspot_adb">ADB経由の車載ホットスポット</string>
     <string name="location_reporting_reconnects">この設定を変更すると接続中のCarPlayが再接続します。</string>
     <string name="diagnostic_report_saved_in_app">公開の保存先を使用できなかったため、レポートをDiPlay内に非公開で保存しました。ここから表示または共有できます。自動送信はされません。</string>
     <string name="diagnostic_report_saved_to_path">レポートを保存しました。\n%1$s\n\nここから表示や共有もできます。自動送信はされません。</string>
