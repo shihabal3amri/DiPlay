@@ -180,10 +180,10 @@ class ManualUpdateUiTest {
         // The Settings search builds the About page detached; that must not start the update flow.
         ReflectionHelpers.setField(activity, "page", "settings")
         ReflectionHelpers.callInstanceMethod<Any>(activity, "buildSettingsSearchIndex")
-        openAboutCategory(activity)
-
         assertEquals("IDLE", stage(activity))
         assertNull(ReflectionHelpers.getField<UpdateRelease>(activity, "updateRelease"))
+
+        openAboutCategory(activity)
         assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.0")))
         assertTrue(shows(activity, "Fixes wireless CarPlay over the car hotspot."))
         assertTrue(shows(activity, activity.getString(R.string.update_download)))
