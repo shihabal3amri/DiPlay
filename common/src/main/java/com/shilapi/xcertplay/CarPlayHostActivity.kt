@@ -519,13 +519,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     private val releaseIdleCluster = Runnable {
         if (SCREEN_TYPE_ALT in activeScreenStreamTypes || isDestroyed || clusterReleasedWhileIdle ||
             (playerMode() && SCREEN_TYPE_MAIN in activeScreenStreamTypes)) return@Runnable
-        // Preserve the existing no-release behavior on builds previously supported by this profile.
-        // Tang L is layout-enabled for testing, but retains the prior 15 s release behavior until accepted in-car.
-        val previouslySupported = Build.FINGERPRINT in setOf(
-            DiLink51ClusterLayout.FINGERPRINT,
-            DiLink51ClusterLayout.LEOPARD5_FINGERPRINT,
-        ) + DiLink51ClusterLayout.DENZA_N9_FINGERPRINTS
-        if (previouslySupported || !AirPlayPersistence.loadClusterMapEnabled(this)) return@Runnable
+        // Most DiLink 5.1 builds keep their own cluster layers; nothing there has shown this problem.
+        if (DiLink51Firmware.keepsClusterWhenIdle() || !AirPlayPersistence.loadClusterMapEnabled(this)) return@Runnable
         clusterReleasedWhileIdle = true
         appendLog("Cluster map: no CarPlay map for ${CLUSTER_IDLE_RELEASE_MILLIS / 1000} s; handing the cluster back to the car")
         dismissClusterPresentation()

@@ -7,7 +7,7 @@ import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
 
 /** Geometry measured against the stock full-map and right-hand side-card layers on this firmware. */
 internal object DiLink51ClusterLayout {
-    // Firmware identity lives in shared so the standalone HUD output gates on the same set of builds.
+    // The builds live in shared, next to the separate and smaller set the standalone HUD output uses.
     const val FINGERPRINT = DiLink51Firmware.FINGERPRINT
     const val LEOPARD5_FINGERPRINT = DiLink51Firmware.LEOPARD5_FINGERPRINT
     const val DENZA_N9_FINGERPRINT = DiLink51Firmware.DENZA_N9_FINGERPRINT
