@@ -2,6 +2,7 @@ package com.shilapi.xcertplay.hud
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.os.PowerManager
 import android.os.SystemClock
 import java.time.Duration
 import org.junit.After
@@ -127,6 +128,23 @@ class BluetoothTurnOnTest {
         turnOn()
         assertEquals(BluetoothAdapter.STATE_OFF, adapter.state)
         assertTrue(commands.isEmpty())
+    }
+
+    // A lost connection is retried for as long as the CarPlay screen exists, also when the car is parked.
+    @Test fun aHeadUnitThatWakesWithItsScreenOffLeavesTheRadioOff() {
+        val power = shadowOf(app.getSystemService(PowerManager::class.java))
+        radio(BluetoothAdapter.STATE_ON)
+        turnOn()
+        radio(BluetoothAdapter.STATE_OFF)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofHours(1))
+        power.turnScreenOn(false)
+        turnOn()
+        assertEquals(BluetoothAdapter.STATE_OFF, adapter.state)
+        assertEquals(listOf("Android Bluetooth was off: left off, the screen is off"), lines)
+
+        power.turnScreenOn(true) // the driver is back
+        turnOn()
+        assertEquals(BluetoothAdapter.STATE_ON, adapter.state)
     }
 
     // Issue 918's unit: on during the drive, switched off by the firmware for the night, process kept.

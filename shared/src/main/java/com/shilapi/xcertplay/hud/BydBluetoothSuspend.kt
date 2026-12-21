@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.Executors
@@ -168,6 +169,8 @@ object BydBluetoothSuspend {
      *
      * Two radios stay off: the one [suspend] paused, and one that went off since DiPlay last saw it on although
      * the head unit did not sleep in between. The driver turned that one off, and a reconnect must not undo it.
+     * With the screen off nothing is turned on: a lost connection is also retried in a parked car, whenever the
+     * head unit wakes for a moment.
      *
      * The app API goes first here, unlike in [requestRadio]: on the head units this is for it needs no ADB.
      */
@@ -186,6 +189,8 @@ object BydBluetoothSuspend {
         if (radio != false || isSuspendedByUs(app)) return
         val outcome = if (sleptBefore != null && slept - sleptBefore < MIN_SLEEP_MILLIS) {
             "left off, it was turned off while the head unit was awake"
+        } else if (app.getSystemService(PowerManager::class.java)?.isInteractive == false) {
+            "left off, the screen is off"
         } else {
             val allowed = adapterAllowed(app)
             val way = when {

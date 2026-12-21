@@ -101,6 +101,7 @@ class DiagnosticReportEvidenceTest {
             "Android Bluetooth was off: turned on (ADB)",
             "Android Bluetooth was off: still off when the wait ended (ADB)",
             "Android Bluetooth was off: left off, it was turned off while the head unit was awake",
+            "Android Bluetooth was off: left off, the screen is off",
             "Android Bluetooth was off: could not be turned on, app API not available, ADB access NOT_APPROVED",
         ).forEach(::assertKept)
     }
