@@ -273,6 +273,21 @@ class WheelKeyFilterRecoveryTest {
         assertReported("false")
     }
 
+    /** Android did not take the service down, or the command was lost: the same object stays, and so does the limit. */
+    @Test fun theLimitAlsoHoldsWhileTheSameServiceStaysBound() {
+        bind()
+        nextCheck()
+        repeat(WheelKeyService.FILTER_REBIND_LIMIT) {
+            assertTrue(WheelKeyService.needsRestore(context))
+            assertTrue(applySettings())
+        }
+        assertEquals(List(WheelKeyService.FILTER_REBIND_LIMIT) { listOf(other, "$other:$ours") }.flatten(), lists())
+        assertFalse(WheelKeyService.needsRestore(context))
+        commands.clear()
+        assertTrue(applySettings())
+        assertEquals("the bound service stays", listOf("$other:$ours"), lists())
+    }
+
     private companion object {
         const val FILTER_FLAG = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
         const val OTHER_FLAG = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
