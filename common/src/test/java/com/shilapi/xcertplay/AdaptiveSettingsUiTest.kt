@@ -933,6 +933,12 @@ class AdaptiveSettingsUiTest {
         assertFalse(text(R.string.settings_ambient_title) in vehicle)
         assertFalse(text(R.string.settings_ambient_title) in display)
         assertTrue(text(R.string.side_panel) in advanced)
+        // Opt-in and not confirmed on a car (#1418): with the other experimental connection switches.
+        listOf(R.string.settings_wireless_performance).forEach {
+            assertTrue(text(it), text(it) in advanced)
+            assertFalse(text(it), text(it) in display)
+            assertFalse(text(it), text(it) in connection)
+        }
         // An experimental /info switch for some cars, not the everyday day/night mode in Display (#1159).
         assertTrue(text(R.string.settings_declare_automatic_appearance) in advanced)
         assertTrue(display.any { it.startsWith(text(R.string.settings_app_appearance)) })

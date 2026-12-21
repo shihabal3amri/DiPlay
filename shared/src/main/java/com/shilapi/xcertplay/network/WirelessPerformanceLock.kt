@@ -35,11 +35,14 @@ internal class WirelessPerformanceLock(
                 log("Wi-Fi performance hint unavailable mode=$mode")
             }
         }
+        // The diagnostic report then shows whether a session ran with the hints, for an on/off comparison.
+        log("Wi-Fi performance hints held=${held.size}/${modes.size}")
     }
     @Synchronized override fun close() {
         val previous = held.toList()
         held.clear()
         previous.reversed().forEach { runCatching { it.release() } }
+        if (previous.isNotEmpty()) log("Wi-Fi performance hints released")
     }
     companion object {
         @Suppress("DEPRECATION")
