@@ -168,6 +168,17 @@ internal class ClusterMapPresentation(
         })
     }
 
+    override fun show() {
+        try {
+            super.show()
+        } catch (refused: RuntimeException) {
+            // By now onStart() has registered a display listener, and dismiss() does nothing for a window that never
+            // appeared: without this, DisplayManager keeps every refused window with its views and the activity.
+            onStop()
+            throw refused
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         // On the Geely head unit the cluster keeps its factory layer over Android's display 2
