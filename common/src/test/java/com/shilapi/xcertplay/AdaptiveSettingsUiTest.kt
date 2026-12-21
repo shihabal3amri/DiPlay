@@ -23,6 +23,7 @@ import android.widget.Switch
 import android.widget.TextView
 import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.host.R
+import com.shilapi.xcertplay.network.CarHotspotSettings
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import com.shilapi.xcertplay.orchestration.CarPlayController
 import com.shilapi.xcertplay.media.AndroidMediaSink
@@ -113,6 +114,7 @@ class AdaptiveSettingsUiTest {
         AppAppearanceRuntime.resetForTest()
         context.getSharedPreferences("diplay", 0).edit().clear().commit()
         context.getSharedPreferences("xcertplay_airplay", 0).edit().clear().commit()
+        context.getSharedPreferences("diplay_car_hotspot", 0).edit().clear().commit()
     }
 
     @Test fun compactSettingsOpenOnAnEverydayDriverOverview() {
@@ -640,6 +642,49 @@ class AdaptiveSettingsUiTest {
         assertFalse(descendants(screen.window.decorView).filterIsInstance<Switch>().any {
             it.contentDescription == screen.getString(R.string.auto_car_hotspot_title)
         })
+    }
+
+    // ADB over network can be gone after a restart; the switch that was left on must still turn off.
+    @Test
+    @Config(sdk = [33], shadows = [HotspotSearchProbe::class])
+    fun hotspotSwitchLeftOnStaysInReachOffBydUnitsWithoutLocalAdb() {
+        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.MANUAL)
+        CarHotspotSettings.setEnabled(context, true)
+        HotspotSearchProbe.workers.clear()
+        HotspotSearchProbe.entered = CountDownLatch(1)
+        HotspotSearchProbe.result = LocalAdb.Access.UNREACHABLE
+        val screen = openSettings()
+        openConnection(screen)
+        awaitHotspotProbe()
+
+        assertTrue(texts(screen).any { it.text == screen.getString(R.string.settings_car_hotspot_adb) })
+        assertTrue(texts(screen).any { it.text == screen.getString(R.string.adb_off) })
+        val control = descendants(screen.window.decorView).filterIsInstance<Switch>().single {
+            it.contentDescription == screen.getString(R.string.auto_car_hotspot_title)
+        }
+        assertTrue(control.isChecked)
+        control.isChecked = false
+        assertFalse(CarHotspotSettings.enabled(context))
+    }
+
+    @Test
+    @Config(sdk = [33], shadows = [HotspotSearchProbe::class])
+    fun hotspotSwitchLeftOnStillHidesOnBydUnitsWithoutLocalAdb() {
+        installBydSettingsPackage()
+        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.MANUAL)
+        CarHotspotSettings.setEnabled(context, true)
+        HotspotSearchProbe.workers.clear()
+        HotspotSearchProbe.entered = CountDownLatch(1)
+        HotspotSearchProbe.result = LocalAdb.Access.UNREACHABLE
+        val screen = openSettings()
+        openConnection(screen)
+        awaitHotspotProbe()
+
+        assertFalse(texts(screen).any { it.text == screen.getString(R.string.byd_adb_features) })
+        assertFalse(descendants(screen.window.decorView).filterIsInstance<Switch>().any {
+            it.contentDescription == screen.getString(R.string.auto_car_hotspot_title)
+        })
+        assertTrue(CarHotspotSettings.enabled(context))
     }
 
     @Test fun cardControlsShareOneMinimumHeightAndGap() {
@@ -1706,6 +1751,12 @@ class AdaptiveSettingsUiTest {
     private fun openConnection(screen: DiPlayActivity) = descendants(screen.window.decorView)
         .single { it.contentDescription == screen.getString(R.string.settings_open_category, screen.getString(R.string.connection)) }
         .performClick()
+
+    private fun awaitHotspotProbe() {
+        assertTrue(HotspotSearchProbe.entered.await(3, TimeUnit.SECONDS))
+        HotspotSearchProbe.workers.forEach { it.join(3_000) }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 
     private fun openConnectionSetupFromSettings(): DiPlayActivity = openSettings().also { screen ->
         descendants(screen.window.decorView)
