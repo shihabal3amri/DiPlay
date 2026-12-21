@@ -75,5 +75,7 @@ class UpdateReleaseNotesTest {
     @Test fun onlyTheStartOfAHugeBodyIsRead() {
         val body = "# Title\n\nShort summary.\n\n" + "<!--".repeat(100_000)
         assertEquals("Short summary.", UpdateReleaseNotes.summary(body))
+        // A paragraph that starts after the part that is read is not found: the work stays bounded.
+        assertEquals("", UpdateReleaseNotes.summary("# Title\n\n<!--" + "x".repeat(4_000) + "-->\n\nToo far down."))
     }
 }

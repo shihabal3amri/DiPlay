@@ -33,6 +33,15 @@ class UpdateAvailabilityTest {
         assertNull(UpdateAvailability.available(context, "0.2.15"))
     }
 
+    @Test fun clearingRemovesEverythingTheReleaseSaved() {
+        val before = stored()
+        UpdateAvailability.save(context, release("v0.2.16"))
+        assertTrue(stored().size > before.size)
+
+        UpdateAvailability.clear(context)
+        assertEquals(before, stored())
+    }
+
     @Test fun backgroundChecksDefaultOnAndPersistTheChoice() {
         assertTrue(UpdateAvailability.backgroundChecksEnabled(context))
         UpdateAvailability.saveBackgroundChecksEnabled(context, false)
@@ -66,6 +75,8 @@ class UpdateAvailabilityTest {
         assertTrue(UpdateAvailability.shouldCheck(context, now + UpdateAvailability.CHECK_INTERVAL_MILLIS))
         assertTrue(UpdateAvailability.shouldCheck(context, now - 1))
     }
+
+    private fun stored() = context.getSharedPreferences("diplay_update_availability", Context.MODE_PRIVATE).all.keys.toSet()
 
     private fun release(tag: String) = UpdateRelease(
         tagName = tag,
