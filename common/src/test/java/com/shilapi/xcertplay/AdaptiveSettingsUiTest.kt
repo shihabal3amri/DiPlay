@@ -23,6 +23,7 @@ import android.widget.Switch
 import android.widget.TextView
 import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.host.R
+import com.shilapi.xcertplay.network.CarHotspotSettings
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import com.shilapi.xcertplay.orchestration.CarPlayController
 import com.shilapi.xcertplay.media.AndroidMediaSink
@@ -51,6 +52,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowSettings
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
@@ -749,7 +752,9 @@ class AdaptiveSettingsUiTest {
         assertTrue(texts(screen).any { it.text == screen.getString(R.string.picture_adjustments) })
     }
 
-    @Test fun settingsLiveWhereDriversLookForThem() {
+    @Test
+    @Config(shadows = [HotspotSearchProbe::class])
+    fun settingsLiveWhereDriversLookForThem() {
         val screen = openSettings()
         fun visibleIn(category: Int): List<CharSequence> {
             descendants(screen.window.decorView).first { candidate ->
@@ -764,6 +769,20 @@ class AdaptiveSettingsUiTest {
         val vehicle = visibleIn(R.string.settings_vehicle)
         val advanced = visibleIn(R.string.settings_advanced)
         val connection = visibleIn(R.string.connection)
+        HotspotSearchProbe.entered = CountDownLatch(1)
+        val permissions = visibleIn(R.string.settings_permissions)
+        // The page asks local ADB for its state on a worker; wait for it here, not in the next test.
+        assertTrue(HotspotSearchProbe.entered.await(10, TimeUnit.SECONDS))
+
+        // A grant is fixed on Permissions. Connection keeps the feature switch and a link to that page.
+        listOf(R.string.app_permissions, R.string.settings_permission_grant_adb).forEach {
+            assertTrue(text(it), text(it) in permissions)
+            assertFalse(text(it), text(it) in connection)
+        }
+        assertFalse(text(R.string.btn_auto_apply_permissions) in connection)
+        assertTrue(text(R.string.settings_permission_open) in connection)
+        assertTrue(text(R.string.usb_auto_confirm_title) in connection)
+        assertFalse(text(R.string.usb_auto_confirm_title) in permissions)
 
         assertTrue(display.any { it.startsWith(text(R.string.carplay_dock)) })
         assertFalse(vehicle.any { it.startsWith(text(R.string.carplay_dock)) })
@@ -1455,7 +1474,9 @@ class AdaptiveSettingsUiTest {
         assertTrue(labels.contains(screen.getString(R.string.app_permissions)))
         assertTrue(labels.contains(screen.getString(R.string.settings_permission_grant_adb)))
 
-        assertTrue(HotspotSearchProbe.entered.await(3, TimeUnit.SECONDS))
+        assertTrue(HotspotSearchProbe.entered.await(10, TimeUnit.SECONDS))
+        // The worker posts its answer after the latch opens; the looper must not run before that.
+        HotspotSearchProbe.workers.forEach { it.join(10_000) }
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(texts(screen).any { it.text == screen.getString(R.string.adb_access_ready) })
         assertTrue(texts(screen).none { it.text == screen.getString(R.string.btn_auto_apply_permissions) })
@@ -1473,8 +1494,8 @@ class AdaptiveSettingsUiTest {
             .single { it.contentDescription == screen.getString(R.string.settings_open_category,
                 screen.getString(R.string.settings_permissions)) }
             .performClick()
-        assertTrue(HotspotSearchProbe.entered.await(3, TimeUnit.SECONDS))
-        HotspotSearchProbe.workers.forEach { it.join(3_000) }
+        assertTrue(HotspotSearchProbe.entered.await(10, TimeUnit.SECONDS))
+        HotspotSearchProbe.workers.forEach { it.join(10_000) }
         shadowOf(Looper.getMainLooper()).idle()
 
         assertTrue(texts(screen).any { it.text == screen.getString(R.string.adb_off) })
@@ -1482,6 +1503,154 @@ class AdaptiveSettingsUiTest {
         assertTrue(texts(screen).none {
             it.text == screen.getString(R.string.check_adb_access) && it.visibility == View.VISIBLE
         })
+    }
+
+    // A grant nobody uses is plain status. It turns into a warning once a switched-on feature needs it.
+    @Test
+    @Config(shadows = [HotspotSearchProbe::class, HomeHotspotAccessTest.WritePermission::class])
+    fun permissionsPageWarnsOnlyAboutGrantsASwitchedOnFeatureNeeds() {
+        HomeHotspotAccessTest.WritePermission.allowed = false
+        ShadowSettings.setCanDrawOverlays(false)
+        fun usageAccess(mode: Int) = shadowOf(context.getSystemService(android.app.AppOpsManager::class.java))
+            .setMode(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), context.packageName, mode)
+        usageAccess(android.app.AppOpsManager.MODE_IGNORED)
+        val screen = openSettings()
+        fun colours(): Map<String, Int> {
+            HotspotSearchProbe.entered = CountDownLatch(1)
+            ReflectionHelpers.setField(screen, "settingsCategory", SettingsCategory.PERMISSIONS)
+            ReflectionHelpers.callInstanceMethod<Unit>(screen, "render")
+            assertTrue(HotspotSearchProbe.entered.await(10, TimeUnit.SECONDS))
+            return texts(screen).associate { it.text.toString() to it.currentTextColor }
+        }
+        val write = screen.getString(R.string.settings_write_settings_missing)
+        val overlay = screen.getString(R.string.settings_permission_overlay_missing)
+        val accessibility = screen.getString(R.string.settings_permission_accessibility_missing)
+        val usage = screen.getString(R.string.center_map_auto_hide_needed)
+        try {
+            val unused = colours()
+            listOf(write, overlay, accessibility).forEach {
+                assertEquals(it, DiPlayPalette.DARK.secondaryText, unused.getValue(it))
+            }
+            // The fix stays one tap away for a driver who wants the grant.
+            assertTrue(screen.getString(R.string.settings_write_settings_allow) in unused)
+            assertTrue(screen.getString(R.string.settings_permission_overlay_open) in unused)
+            assertFalse(usage in unused)
+
+            // Every feature that draws over other apps, or opens DiPlay from the background, counts on its own.
+            listOf<(Boolean) -> Unit>(
+                { AirPlayPersistence.saveLauncherBubble(context, it) },
+                { AirPlayPersistence.saveAutoStartOnBoot(context, it) },
+                { AirPlayPersistence.saveCenterMapOverlay(context, it) },
+            ).forEach { save ->
+                save(true)
+                assertEquals(DiPlayPalette.DARK.warning, colours().getValue(overlay))
+                save(false)
+                assertEquals(DiPlayPalette.DARK.secondaryText, colours().getValue(overlay))
+            }
+
+            CarHotspotSettings.setEnabled(context, true)
+            AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.WIFI_P2P)
+            assertEquals("The hotspot is not started in this mode",
+                DiPlayPalette.DARK.secondaryText, colours().getValue(write))
+            AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.MANUAL)
+            AirPlayPersistence.saveCenterMapOverlay(context, true)
+            val needed = colours()
+            assertEquals(DiPlayPalette.DARK.warning, needed.getValue(write))
+            // The map card sends the driver here for Usage Access, so its state is on the page.
+            assertEquals(DiPlayPalette.DARK.warning, needed.getValue(usage))
+            usageAccess(android.app.AppOpsManager.MODE_ALLOWED)
+            assertEquals(DiPlayPalette.DARK.secondaryText,
+                colours().getValue(screen.getString(R.string.center_map_auto_hide_active)))
+            // The accessibility service is the USB auto-confirm switch itself, so off is never a fault.
+            assertEquals(DiPlayPalette.DARK.secondaryText, needed.getValue(accessibility))
+        } finally {
+            CarHotspotSettings.setEnabled(context, false)
+        }
+    }
+
+    // The cards that ran the ADB grant themselves now lead to the one page that does.
+    @Test
+    @Config(shadows = [HotspotSearchProbe::class])
+    fun connectionLinksToThePermissionsPage() {
+        val screen = openSettings()
+        descendants(screen.window.decorView)
+            .single { it.contentDescription == screen.getString(R.string.settings_open_category,
+                screen.getString(R.string.connection)) }
+            .performClick()
+        HotspotSearchProbe.entered = CountDownLatch(1)
+        texts(screen).first { it.text == screen.getString(R.string.settings_permission_open) }.performClick()
+
+        assertTrue(HotspotSearchProbe.entered.await(10, TimeUnit.SECONDS))
+        assertEquals(SettingsCategory.PERMISSIONS,
+            ReflectionHelpers.getField<SettingsCategory>(screen, "settingsCategory"))
+        assertTrue(texts(screen).any { it.text == screen.getString(R.string.settings_permission_grant_adb) })
+    }
+
+    // "Check ADB access" is the one tap here that may raise the car's approval dialog. It grants nothing
+    // by itself, and the page shows the new state once the car has answered.
+    @Test
+    @Config(shadows = [HotspotSearchProbe::class])
+    fun permissionsPageApprovesLocalAdbFromItsOwnButton() {
+        HotspotSearchProbe.answer = CountDownLatch(0)
+        val screen = openPermissionsBeforeAdbApproval()
+        val approve = texts(screen).single { it.text == screen.getString(R.string.check_adb_access) }
+        assertEquals(View.VISIBLE, approve.visibility)
+
+        approve.performClick()
+        awaitPage(screen, R.string.adb_access_ready)
+        assertEquals(emptyList<CarHotspotSetup.Permission>(), HotspotSearchProbe.requested)
+        assertEquals(screen.getString(R.string.adb_access_ready), ShadowToast.getTextOfLatestToast())
+        assertFalse(ReflectionHelpers.getField<Boolean>(screen, "adbSwitchChangePending"))
+        assertTrue(texts(screen).none {
+            it.text == screen.getString(R.string.check_adb_access) && it.visibility == View.VISIBLE
+        })
+    }
+
+    // The car's dialog can stay open for a minute. A page opened meanwhile is not drawn again under the driver.
+    @Test
+    @Config(shadows = [HotspotSearchProbe::class])
+    fun adbApprovalThatEndsOnAnotherPageLeavesThatPageAlone() {
+        HotspotSearchProbe.answer = CountDownLatch(1)
+        val screen = openPermissionsBeforeAdbApproval()
+        texts(screen).single { it.text == screen.getString(R.string.check_adb_access) }.performClick()
+        assertTrue(ReflectionHelpers.getField<Boolean>(screen, "adbSwitchChangePending"))
+        assertTrue(texts(screen).any { it.text == screen.getString(R.string.adb_checking_may_ask) })
+        ReflectionHelpers.callInstanceMethod<Unit>(screen, "openSettingsCategory",
+            ReflectionHelpers.ClassParameter(SettingsCategory::class.java, SettingsCategory.DISPLAY))
+        val shown = ReflectionHelpers.getField<ScrollView>(screen, "rootScroll")
+
+        HotspotSearchProbe.answer.countDown()
+        awaitMain { !ReflectionHelpers.getField<Boolean>(screen, "adbSwitchChangePending") }
+        assertEquals(screen.getString(R.string.adb_access_ready), ShadowToast.getTextOfLatestToast())
+        assertSame(shown, ReflectionHelpers.getField<ScrollView>(screen, "rootScroll"))
+        assertEquals(SettingsCategory.DISPLAY,
+            ReflectionHelpers.getField<SettingsCategory>(screen, "settingsCategory"))
+    }
+
+    private fun openPermissionsBeforeAdbApproval(): DiPlayActivity {
+        HotspotSearchProbe.requested = null
+        HotspotSearchProbe.result = LocalAdb.Access.NOT_APPROVED
+        val screen = openSettings()
+        descendants(screen.window.decorView)
+            .single { it.contentDescription == screen.getString(R.string.settings_open_category,
+                screen.getString(R.string.settings_permissions)) }
+            .performClick()
+        awaitPage(screen, R.string.adb_not_approved)
+        return screen
+    }
+
+    private fun awaitPage(screen: DiPlayActivity, text: Int) =
+        awaitMain { texts(screen).any { it.text == screen.getString(text) } }
+
+    /** Runs what the workers post to the main thread until [done]. */
+    private fun awaitMain(done: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (true) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (done()) return
+            assertTrue("The page never showed the worker's answer", System.nanoTime() < deadline)
+            Thread.sleep(5)
+        }
     }
 
     @Test fun headerActionsShareOneHeight() = assertHeaderActionsShareOneHeight()
@@ -1633,7 +1802,15 @@ class AdaptiveSettingsUiTest {
     }
 
     @Implements(CarHotspotSetup::class, isInAndroidSdk = false)
-    class HotspotSearchProbe {
+    internal class HotspotSearchProbe {
+        /** The car's approval dialog: answered once [answer] opens, then local ADB is ready. */
+        @Implementation
+        fun grant(context: Context, permissions: List<CarHotspotSetup.Permission>, adb: LocalAdb): LocalAdb.Access {
+            requested = permissions
+            answer.await(10, TimeUnit.SECONDS)
+            return LocalAdb.Access.READY.also { result = it }
+        }
+
         @Implementation fun check(context: Context, adb: LocalAdb): LocalAdb.Access {
             workers += Thread.currentThread()
             entered.countDown()
@@ -1641,6 +1818,8 @@ class AdaptiveSettingsUiTest {
         }
 
         companion object {
+            @Volatile var answer = CountDownLatch(0)
+            @Volatile var requested: List<CarHotspotSetup.Permission>? = null
             val workers = CopyOnWriteArrayList<Thread>()
             var entered = CountDownLatch(1)
             @Volatile var result = LocalAdb.Access.READY

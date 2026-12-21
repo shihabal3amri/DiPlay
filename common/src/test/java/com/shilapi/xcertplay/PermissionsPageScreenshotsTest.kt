@@ -11,6 +11,8 @@ import com.shilapi.xcertplay.host.R
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import android.content.Intent
 import android.os.Looper
 import org.junit.Assert.assertTrue
@@ -53,8 +55,15 @@ class PermissionsPageScreenshotsTest {
                     orientation = LinearLayout.VERTICAL
                     layoutDirection = if (language.startsWith("ar")) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
                 }
+                val probe = AdaptiveSettingsUiTest.HotspotSearchProbe
+                probe.workers.clear()
+                probe.entered = CountDownLatch(1)
                 DiPlayActivity::class.java.getDeclaredMethod("permissionsSettings", LinearLayout::class.java)
                     .apply { isAccessible = true }.invoke(activity, page)
+                // Capture the settled page: the ADB line is filled in by a worker.
+                assertTrue(probe.entered.await(10, TimeUnit.SECONDS))
+                probe.workers.forEach { it.join(10_000) }
+                shadowOf(Looper.getMainLooper()).idle()
                 assertTrue(allViews(page).filterIsInstance<TextView>().any {
                     it.text.toString() == activity.getString(R.string.settings_permission_grant_adb)
                 })
@@ -87,10 +96,15 @@ class PermissionsPageScreenshotsTest {
         val screen = controller.get()
         try {
             capture(screen, "settings-overview")
+            val probe = AdaptiveSettingsUiTest.HotspotSearchProbe
+            probe.workers.clear()
+            probe.entered = CountDownLatch(1)
             allViews(screen.window.decorView).first {
                 it.contentDescription == screen.getString(R.string.settings_open_category,
                     screen.getString(R.string.settings_permissions))
             }.performClick()
+            assertTrue(probe.entered.await(10, TimeUnit.SECONDS))
+            probe.workers.forEach { it.join(10_000) }
             shadowOf(Looper.getMainLooper()).idle()
             capture(screen, "settings-permissions")
         } finally {
