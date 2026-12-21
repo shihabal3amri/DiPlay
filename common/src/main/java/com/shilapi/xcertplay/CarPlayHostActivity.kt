@@ -1179,6 +1179,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         wirelessPermissionsReady = false
         updateHotspotStatusBlock()
         awaitingWirelessPermissions = true
+        // With the time on each line, an answer in the same instant shows that Android put up no dialog.
+        appendLog(
+            "Wireless startup permissions asked=" +
+                permissionsToRequest.joinToString(",") { it.substringAfterLast('.') },
+        )
         wirelessPermissions.launch(permissionsToRequest.toTypedArray())
     }
 
