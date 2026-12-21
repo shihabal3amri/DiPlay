@@ -104,10 +104,11 @@ class DiagnosticRedactorTest {
                 inBytes = Long.MAX_VALUE, inFrames = Int.MAX_VALUE, inGapMaxMs = Long.MAX_VALUE,
                 windowMs = Long.MAX_VALUE,
             )
-        // VideoStatsTest pins the senderLag field and its 999999 ms limit; the rest is a line from a T507 report.
+        // VideoStatsTest pins the shownGap, bunched and senderLag fields and the limits of shownGap and senderLag;
+        // bunched is every frame of a window at 60 fps, and the rest is a line from a T507 report.
         val video = "12:00:00.000  Video: video stats rx=19.2fps shown=19.4fps maxGap=273ms kbps=3514 recoveries=0 " +
             "touch2frame avg=-1ms max=0ms n=0 touchSendMax=0ms decode p50=58ms p90=163ms late=0 delay=120ms " +
-            "senderLag min=999999ms max=999999ms"
+            "shownGap=1999ms bunched=300 senderLag min=999999ms max=999999ms"
         val raised = prefix + ConnectionDiagnosticLines.ncmPumpPriority("in", nice = -16)
         val refused = prefix +
             ConnectionDiagnosticLines.ncmPumpPriority("out", nice = Int.MIN_VALUE, refused = "SecurityException")
