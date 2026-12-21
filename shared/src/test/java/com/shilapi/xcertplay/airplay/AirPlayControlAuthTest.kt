@@ -86,7 +86,7 @@ class AirPlayControlAuthTest {
 
     private fun refusalLines() = reportLines.filter { "refused before pair-verify" in it }
 
-    private class Reply(val status: Int, val body: ByteArray)
+    private class Reply(val status: Int, val reason: String, val body: ByteArray)
 
     private fun request(method: String, path: String, body: ByteArray = ByteArray(0), contentType: String? = null): ByteArray {
         val head = buildString {
@@ -127,8 +127,8 @@ class AirPlayControlAuthTest {
                 val length = Regex("(?i)content-length:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
                 if (bytes.size >= end + 4 + length) {
                     unread = if (cipher != null) pending else bytes.copyOfRange(end + 4 + length, bytes.size)
-                    val status = head.lineSequence().first().split(' ')[1].toInt()
-                    return Reply(status, bytes.copyOfRange(end + 4, end + 4 + length))
+                    val (_, status, reason) = head.lineSequence().first().split(' ', limit = 3)
+                    return Reply(status.toInt(), reason, bytes.copyOfRange(end + 4, end + 4 + length))
                 }
             }
             val count = input.read(chunk)
@@ -211,6 +211,7 @@ class AirPlayControlAuthTest {
     @Test fun plaintextSetupBeforePairVerifyIsRefused() {
         val reply = exchange(setup(listOf(screenStream)))
         assertEquals(470, reply.status)
+        assertEquals("Connection Authorization Required", reply.reason)
         assertEquals("a screen stream was set up for a peer that never proved its key", 0, screenSetups.get())
     }
 
