@@ -211,6 +211,7 @@ class DiagnosticRedactorTest {
             "interfaceState=up multicast=true ipv4Usable=1 ipv6LinkLocal=1 ipv6Scoped=1",
             "p2pGroup=present owner=true sameGroup=true reportedP2pClients=0 association=unknown legacyClients=not_exposed",
             "bonjourAdded=0 bonjourResolved=0 bonjourAddressMismatch=0 connectProbes=0 connectProbe2xx=0 lastProbe=not_started",
+            "wireless endpoint addressCount=2 family=IPv6 families=IPv6,IPv4 offerAll=true port=7000 channel=36 security=WPA_WPA2",
             "control probe stage=REQUEST_SENT attempt=1 family=IPv6",
             "airplay TCP accepted family=IPv6",
             "airplay control request method=POST route=pair-verify contentBytes=128",

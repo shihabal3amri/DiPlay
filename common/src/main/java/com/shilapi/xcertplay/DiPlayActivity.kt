@@ -128,6 +128,7 @@ internal enum class SettingsSection {
     USB_CONNECTION,
     BYD_ADB,
     DISPLAY_AND_PERFORMANCE,
+    EXPERIMENTAL_CONNECTION,
     EXPERIMENTAL_DISPLAY,
     ADVANCED_MEDIA,
     AMBIENT_LIGHTING,
@@ -166,6 +167,7 @@ internal object SettingsInformationArchitecture {
         SettingsCategory.ADVANCED to setOf(
             SettingsSection.CLUSTER_MAP,
             SettingsSection.LAUNCHER_BUBBLE,
+            SettingsSection.EXPERIMENTAL_CONNECTION,
             SettingsSection.EXPERIMENTAL_DISPLAY,
             SettingsSection.ADVANCED_MEDIA,
             SettingsSection.NAVIGATION_WHEEL,
@@ -2030,6 +2032,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 getString(R.string.settings_force_full_settings_hint), SettingsLayoutPreferences.forceFull(this)) {
                 SettingsLayoutPreferences.saveForceFull(this, it)
                 render()
+            }
+        }
+        // Opt-in connection behavior that is not confirmed on a car yet.
+        filteredSection(content, SettingsSection.EXPERIMENTAL_CONNECTION,
+            getString(R.string.settings_experimental_connection), R.drawable.ic_dp_connection) { card ->
+            toggle(card, getString(R.string.settings_wireless_offer_all_addresses),
+                getString(R.string.settings_wireless_offer_all_addresses_description),
+                AirPlayPersistence.loadWirelessOfferAllAddresses(this)) {
+                AirPlayPersistence.saveWirelessOfferAllAddresses(this, it)
+                markReconnectNeeded()
             }
         }
         filteredSection(content, SettingsSection.EXPERIMENTAL_DISPLAY,

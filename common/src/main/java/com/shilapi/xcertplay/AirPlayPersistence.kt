@@ -59,6 +59,7 @@ object AirPlayPersistence {
     private const val KEY_WIFI_P2P_PREFERRED_CHANNEL = "wifi_p2p_preferred_channel"
     /** Read by CarPlayController in the shared module under the same name. */
     const val KEY_WIFI_DIRECT_SCAN_PAUSE = "wifi_direct_scan_pause"
+    private const val KEY_WIRELESS_OFFER_ALL_ADDRESSES = "wireless_offer_all_addresses"
     private const val KEY_MANUAL_HOTSPOT_SSID = "manual_hotspot_ssid"
     private const val KEY_MANUAL_HOTSPOT_PASSPHRASE = "manual_hotspot_passphrase"
     private const val KEY_MANUAL_HOTSPOT_BAND = "manual_hotspot_band"
@@ -472,6 +473,19 @@ object AirPlayPersistence {
     fun saveWifiDirectScanPause(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_WIFI_DIRECT_SCAN_PAUSE, enabled).apply()
+    }
+
+    /**
+     * Wireless StartSession offers the iPhone every address DiPlay listens on, not one family per attempt.
+     * Off by default and experimental: how an iPhone chooses among several addresses is not confirmed on a
+     * car. Applies at reconnect.
+     */
+    fun loadWirelessOfferAllAddresses(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_WIRELESS_OFFER_ALL_ADDRESSES, false)
+
+    fun saveWirelessOfferAllAddresses(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_WIRELESS_OFFER_ALL_ADDRESSES, enabled).apply()
     }
 
     fun loadExistingWifiSsid(context: Context): String =
