@@ -547,7 +547,7 @@ class AirPlaySession(
                         }
                         val response = try {
                             // activeCipher, not cipher: a request read together with pair-verify M3 also arrived in clear.
-                            if (activeCipher == null && !allowedBeforePairVerify(request)) {
+                            if (activeCipher == null && needsPairVerify(request)) {
                                 debugLog(
                                     AirPlayControlDiagnostics.request(request.method, request.path, request.body.size) +
                                         " refused before pair-verify",
@@ -602,16 +602,17 @@ class AirPlaySession(
 
     /**
      * The control cipher exists only after the controller proved its key in pair-verify M3, so a request
-     * that arrives without it comes from a peer nobody has authenticated. Only pairing and the static
-     * device info may be answered then. A real iPhone sends nothing else before it is encrypted.
+     * that arrives in clear comes from a peer nobody has authenticated. Everything [handle] acts on needs
+     * that proof, except pairing itself and the static device info. A real iPhone sends all of these
+     * encrypted. A request that [handle] ignores keeps its empty 200 in clear too: it changes nothing, and
+     * an iOS version that sends one early must still connect.
+     *
+     * Add every request that [handle] learns to act on here.
      */
-    private fun allowedBeforePairVerify(request: RtspMessage.Request): Boolean {
+    private fun needsPairVerify(request: RtspMessage.Request): Boolean {
         val path = request.path.lowercase()
-        return when (request.method) {
-            "POST" -> path.endsWith("/pair-setup") || path.endsWith("/pair-verify")
-            "GET" -> path.endsWith("/info")
-            else -> false
-        }
+        return request.method in SESSION_METHODS || request.method in BUFFERED_AUDIO_METHODS ||
+            path.endsWith("/auth-setup") || path.endsWith("/feedback") || RtspMessage.isCommandPath(request.path)
     }
 
     private fun handle(request: RtspMessage.Request): RtspMessage.Response {
@@ -1125,6 +1126,7 @@ class AirPlaySession(
         const val STREAM_TYPE_MAIN_HIGH_AUDIO = 102
         const val STREAM_TYPE_DATA = 130
         const val STREAM_TYPE_MAIN_BUFFERED_AUDIO = 103
+        private val SESSION_METHODS = setOf("SETUP", "RECORD", "TEARDOWN", "SET_PARAMETER")
         private val BUFFERED_AUDIO_METHODS = setOf("SETRATE", "SETRATEANCHORTIME", "GETANCHOR", "FLUSHBUFFERED")
 
         const val READ_CHUNK_BYTES = 16 * 1024

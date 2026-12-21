@@ -238,6 +238,35 @@ class AirPlayControlAuthTest {
         assertEquals(470, teardown.status)
     }
 
+    @Test fun everyOtherRequestThatTheSessionActsOnIsRefusedBeforePairVerify() {
+        val requests = listOf(
+            "SET_PARAMETER" to "rtsp://127.0.0.1/1",
+            "SETRATE" to "rtsp://127.0.0.1/1",
+            "SETRATEANCHORTIME" to "rtsp://127.0.0.1/1",
+            "GETANCHOR" to "rtsp://127.0.0.1/1",
+            "FLUSHBUFFERED" to "rtsp://127.0.0.1/1",
+            "POST" to "/feedback",
+            "POST" to "/auth-setup",
+            "POST" to "/command?x=1",
+        )
+        for ((method, path) in requests) {
+            assertEquals("$method $path", 470, exchange(request(method, path)).status)
+        }
+    }
+
+    // Some iOS version may ask something early that DiPlay has no answer for. Refusing it could end the
+    // connection, and it changes nothing, so it keeps the empty answer it always got.
+    @Test fun aRequestThatTheSessionIgnoresKeepsItsEmptyAnswerAndTheIphoneStillConnects() {
+        for ((method, path) in listOf("OPTIONS" to "*", "GET_PARAMETER" to "rtsp://127.0.0.1/1", "POST" to "/fp-setup")) {
+            val reply = exchange(request(method, path))
+            assertEquals("$method $path", 200, reply.status)
+            assertEquals("$method $path", 0, reply.body.size)
+        }
+        pairVerify()
+        assertEquals(200, exchange(setup(listOf(screenStream))).status)
+        assertEquals(1, screenSetups.get())
+    }
+
     // Whoever can write into the connection can put a request behind the iPhone's last clear message.
     @Test fun aPlaintextSetupInTheSamePacketAsTheLastPairVerifyMessageIsRefused() {
         pairVerify(behindM3 = setup(listOf(screenStream)))
