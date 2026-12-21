@@ -3046,10 +3046,17 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     /** A network that blocks GitHub fails like a missing one, so the text says only that GitHub was not reached. */
-    private fun formatUpdateError(failure: Throwable): String = when (failure) {
-        is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.SocketException ->
-            getString(R.string.update_no_internet)
-        else -> failure.message?.takeIf { it.isNotBlank() } ?: getString(R.string.update_failed)
+    private fun formatUpdateError(failure: Throwable): String {
+        val unreachable = when (failure) {
+            is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.SocketException -> true
+            // Cut off while the secure connection was set up. A refused certificate is another matter, for
+            // example a wrong car clock, and keeps its own reason.
+            is javax.net.ssl.SSLException ->
+                generateSequence(failure.cause) { it.cause }.none { it is java.security.cert.CertificateException }
+            else -> false
+        }
+        return if (unreachable) getString(R.string.update_no_internet)
+        else failure.message?.takeIf { it.isNotBlank() } ?: getString(R.string.update_failed)
     }
 
     private fun userAgent() = "DiPlay/${version()}"

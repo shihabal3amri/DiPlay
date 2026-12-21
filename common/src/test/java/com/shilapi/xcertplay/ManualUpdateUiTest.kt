@@ -32,9 +32,11 @@ import java.net.InetSocketAddress
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.cert.CertificateException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLHandshakeException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w900dp-h600dp-land")
@@ -472,7 +474,12 @@ class ManualUpdateUiTest {
         val activity = controller.get()
         openAboutCategory(activity)
 
-        for (failure in listOf(SocketTimeoutException("timeout"), NoRouteToHostException("Host unreachable"))) {
+        for (failure in listOf(
+            SocketTimeoutException("timeout"),
+            NoRouteToHostException("Host unreachable"),
+            // What Android reports when the connection is cut while the secure connection is set up.
+            SSLHandshakeException("connection closed"),
+        )) {
             activity.latestReleaseSupplier = { throw failure }
             button(activity, R.string.update_check).performClick()
             waitForUpdateThreads()
@@ -480,6 +487,24 @@ class ManualUpdateUiTest {
             assertEquals("FAILED", stage(activity))
             assertTrue(shows(activity, activity.getString(R.string.update_no_internet)))
         }
+
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun aRefusedCertificateKeepsItsOwnReason() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        openAboutCategory(activity)
+        // A wrong car clock ends here. The internet connection works, so the row must not blame it.
+        activity.latestReleaseSupplier = {
+            throw SSLHandshakeException("Chain validation failed").apply { initCause(CertificateException("Chain validation failed")) }
+        }
+        button(activity, R.string.update_check).performClick()
+        waitForUpdateThreads()
+
+        assertEquals("FAILED", stage(activity))
+        assertTrue(shows(activity, "Chain validation failed"))
+        assertFalse(shows(activity, activity.getString(R.string.update_no_internet)))
 
         controller.pause().stop().destroy()
     }
