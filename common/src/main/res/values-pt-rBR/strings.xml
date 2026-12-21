@@ -886,8 +886,8 @@
     <string name="settings_ambient_colors_hint_follow">Toque nas cores que as lâmpadas podem usar. Elas mudam entre a sua seleção.</string>
     <string name="settings_ambient_colors_hint_fixed">Toque na cor a usar. O modo fixo mostra uma cor.</string>
     <string name="settings_ambient_colors_hint_album">As cores vêm da capa do álbum. Desligue Seguir a capa do álbum para escolher as cores você mesmo.</string>
-    <string name="settings_ambient_swatch">Cor %1$d</string>
-    <string name="settings_ambient_swatch_selected">Cor %1$d, selecionada</string>
+    <string name="settings_ambient_swatch">Cor %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Cor %1$d · %2$s, selecionada</string>
     <string name="settings_ambient_brightness_value">Nível %1$d de 6</string>
     <string name="settings_ambient_select_one">Selecione pelo menos uma cor</string>
     <string name="settings_ambient_brightness">Brilho máximo</string>
@@ -1126,4 +1126,6 @@
     <string name="settings_wifi_direct_unavailable">Não disponível</string>
     <string name="settings_wifi_direct_unsupported_help">Escolha Hotspot interno do carro ou Wi-Fi existente / Mesma LAN em Configuração de conexão e tente de novo.</string>
     <string name="wired_teardown_pending">A limpeza do USB ainda está em andamento. Desconecte o iPhone, aguarde e toque em %1$s.</string>
+    <string name="settings_cluster_song_artist">Mostrar o artista no cartão de música do painel</string>
+    <string name="settings_cluster_song_artist_hint">Muda só o cartão de música do painel. As informações de mídia do Android mantêm o artista. Vale na hora.</string>
 </resources>

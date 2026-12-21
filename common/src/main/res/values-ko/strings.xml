@@ -902,8 +902,8 @@
     <string name="settings_ambient_colors_hint_follow">조명에 사용할 색상을 탭하세요. 선택한 색상 사이에서 전환됩니다.</string>
     <string name="settings_ambient_colors_hint_fixed">사용할 색상을 탭하세요. 고정 모드에서는 색상 하나만 표시됩니다.</string>
     <string name="settings_ambient_colors_hint_album">앨범 표지에서 색상을 가져옵니다. 직접 색상을 선택하려면 앨범 표지 반응을 끄세요.</string>
-    <string name="settings_ambient_swatch">색상 %1$d</string>
-    <string name="settings_ambient_swatch_selected">색상 %1$d, 선택됨</string>
+    <string name="settings_ambient_swatch">색상 %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">색상 %1$d · %2$s, 선택됨</string>
     <string name="settings_ambient_brightness_value">6단계 중 %1$d단계</string>
     <string name="settings_ambient_select_one">색상을 하나 이상 선택하세요</string>
     <string name="settings_ambient_brightness">최대 밝기</string>
@@ -1122,4 +1122,6 @@
     <string name="settings_wifi_direct_unavailable">사용할 수 없음</string>
     <string name="settings_wifi_direct_unsupported_help">연결 설정에서 차량 내장 핫스팟 또는 기존 Wi-Fi / 동일 LAN을 선택한 뒤 다시 시도하세요.</string>
     <string name="wired_teardown_pending">USB 정리가 아직 진행 중입니다. iPhone을 분리하고 기다린 후 ‘%1$s’ 버튼을 누르세요.</string>
+    <string name="settings_cluster_song_artist">계기판 음악 카드에 아티스트 표시</string>
+    <string name="settings_cluster_song_artist_hint">계기판 음악 카드만 바뀝니다. Android 미디어 정보에는 아티스트가 그대로 남습니다. 즉시 적용됩니다.</string>
 </resources>

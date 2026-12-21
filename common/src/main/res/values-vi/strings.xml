@@ -894,8 +894,8 @@
     <string name="settings_ambient_colors_hint_follow">Nhấn chọn các màu đèn có thể dùng. Đèn sẽ đổi qua lại giữa các màu bạn chọn.</string>
     <string name="settings_ambient_colors_hint_fixed">Nhấn chọn màu sẽ dùng. Chế độ cố định hiện một màu.</string>
     <string name="settings_ambient_colors_hint_album">Màu được lấy từ ảnh bìa album. Tắt Theo ảnh bìa album để tự chọn màu.</string>
-    <string name="settings_ambient_swatch">Màu %1$d</string>
-    <string name="settings_ambient_swatch_selected">Màu %1$d, đã chọn</string>
+    <string name="settings_ambient_swatch">Màu %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Màu %1$d · %2$s, đã chọn</string>
     <string name="settings_ambient_brightness_value">Mức %1$d/6</string>
     <string name="settings_ambient_select_one">Chọn ít nhất một màu</string>
     <string name="settings_ambient_brightness">Độ sáng tối đa</string>
@@ -1129,4 +1129,6 @@
     <string name="settings_wifi_direct_unavailable">Không khả dụng</string>
     <string name="settings_wifi_direct_unsupported_help">Trong «Thiết lập kết nối», chọn «Điểm phát sóng tích hợp của xe» hoặc «Wi-Fi có sẵn / Cùng mạng LAN», rồi thử lại.</string>
     <string name="wired_teardown_pending">Vẫn đang dọn dẹp kết nối USB. Hãy rút iPhone, chờ một lát rồi nhấn “%1$s”.</string>
+    <string name="settings_cluster_song_artist">Hiện nghệ sĩ trên thẻ nhạc của cụm đồng hồ</string>
+    <string name="settings_cluster_song_artist_hint">Chỉ thay đổi thẻ nhạc trên cụm đồng hồ. Thông tin đa phương tiện của Android vẫn giữ nghệ sĩ. Áp dụng ngay.</string>
 </resources>
