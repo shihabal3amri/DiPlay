@@ -547,18 +547,6 @@ class CarPlayController(
             debugLog(
                 "AirPlay command type=$type params=${params.keys.sorted().joinToString(",")}",
             )
-            if (activeSession === session && type == "modesChanged") {
-                fun fields(name: String, allowed: Set<String>): String =
-                    (params[name] as? List<*>)?.take(8)?.joinToString(prefix = "[", postfix = "]") { entry ->
-                        (entry as? Map<*, *>)?.entries?.filter {
-                            it.key in allowed && (it.value is Number || it.value is Boolean)
-                        }?.joinToString(prefix = "{", postfix = "}") { "${it.key}=${it.value}" } ?: "{}"
-                    } ?: "[]"
-                debugLog("video modes resources=" + fields("resources", setOf(
-                    "resourceID", "entity", "owner", "transferType", "transferPriority",
-                    "takeConstraint", "borrowConstraint", "unborrowConstraint")) +
-                    " appStates=" + fields("appStates", setOf("appStateID", "state", "speechMode", "entity")))
-            }
             if (
                 config.transport == CarPlayTransport.WIRELESS &&
                 !closed &&

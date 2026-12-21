@@ -1,19 +1,24 @@
 package com.shilapi.xcertplay.airplay
 
 import java.security.MessageDigest
+import java.security.SecureRandom
 
-/** Protocol metadata only: identifiers are hashed; URLs, titles and arbitrary string values never leave here. */
+/**
+ * Protocol metadata only: identifiers are hashed; URLs, titles and arbitrary string values never leave here.
+ * Reports are posted publicly, so the hash is salted for each app start: the same id gives the same fingerprint
+ * within one report, and a known id cannot be looked up in it.
+ */
 internal object VideoControlEvidence {
+    private val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
     private val operations = setOf("insertPlayQueueItem", "removePlayQueueItem", "setRate", "seek", "stop",
         "playbackInfo", "property", "setProperty", "playbackState", "error", "unhandledURL")
+    /** The iPhone polls these about once a second; a line for each would push the connection evidence out of a report. */
+    private val polled = setOf("playbackInfo", "property", "unhandledURL")
     private val safeKey = Regex("[A-Za-z][A-Za-z0-9_-]{0,63}")
     private val secretKey = Regex("(?i)pass|token|certificate|private|authorization|cookie|secret|name$")
 
     fun operation(message: Map<String, Any?>): String =
         (message["type"] as? String)?.takeIf { it in operations } ?: "other"
-
-    fun state(message: Map<String, Any?>): String =
-        (message["name"] as? String)?.takeIf { it in setOf("playing", "paused", "stopped", "loading") } ?: "none"
 
     fun fingerprint(value: Any?): String {
         val bytes = when (value) {
@@ -23,7 +28,7 @@ internal object VideoControlEvidence {
             is Number -> byteArrayOf(3) + value.toString().toByteArray(Charsets.US_ASCII)
             else -> return "other"
         }
-        return MessageDigest.getInstance("SHA-256").digest(bytes).take(8)
+        return MessageDigest.getInstance("SHA-256").apply { update(salt) }.digest(bytes).take(8)
             .joinToString("") { "%02x".format(it.toInt() and 255) }
     }
 
@@ -42,56 +47,26 @@ internal object VideoControlEvidence {
         else -> "opaque:${fingerprint(value)}"
     }
 
-    fun received(stream: Long, message: Map<String, Any?>): String {
+    /**
+     * One line for a queue or playback command; null for the polled messages. The item's metadata is named by its
+     * keys only: a number in it can be the store id of the video.
+     */
+    fun received(stream: Long, message: Map<String, Any?>): String? {
+        if (message["type"] in polled) return null
         val item = message["item"] as? Map<*, *>
         val kind = (message["kind"] as? String)?.takeIf { it == "request" || it == "response" } ?: "none"
-        return "video control rx stream=$stream op=${operation(message)} kind=$kind " +
-            "request=${fingerprint(message["messageID"])} fields=${keys(message)} " +
-            "item=${fingerprint(item?.get("uuid"))} player=${fingerprint(item?.get("playerLoggingID"))} " +
+        val command = "video control rx stream=$stream op=${operation(message)} kind=$kind " +
+            "request=${fingerprint(message["messageID"])} fields=${keys(message)}"
+        if (item == null && message["metadata"] == null) return command
+        return "$command item=${fingerprint(item?.get("uuid"))} player=${fingerprint(item?.get("playerLoggingID"))} " +
             "playerItem=${fingerprint(item?.get("playerItemLoggingID"))} " +
             "playbackRules=${flags(item?.get("playbackRestrictions"))} " +
             "referenceRules=${flags(item?.get("referenceRestrictions"))} " +
-            "audio=${fingerprint(item?.get("audioMode"))} metadataFields=${keys(message["metadata"])} " +
-            "metadataFlags=${flags(message["metadata"])}"
+            "audio=${fingerprint(item?.get("audioMode"))} metadataFields=${keys(message["metadata"])}"
     }
 
     fun setup(stream: Map<String, Any?>, response: Map<String, Any?>): String =
         "video control setup stream=${(response["streamID"] as? Number)?.toLong()} " +
             "client=${fingerprint(stream["clientUUID"])} channel=${fingerprint(stream["channelID"])} " +
             "dedicated=${flags(stream["wantsDedicatedSocket"])} asIs=${flags(stream["sendMessageAsIs"])}"
-}
-
-/** Correlates video event writes and RTSP responses without waiting, retrying or changing playback. */
-internal class VideoEventExchanges(private val log: (String) -> Unit) {
-    private data class Entry(val stream: Long, val operation: String, val state: String)
-    private val pending = LinkedHashMap<Int, Entry>()
-
-    fun started(cseq: Int, stream: Long, message: Map<String, Any?>) {
-        val entry = Entry(stream, VideoControlEvidence.operation(message), VideoControlEvidence.state(message))
-        synchronized(pending) {
-            pending[cseq] = entry
-            while (pending.size > 64) pending.remove(pending.keys.first())
-        }
-        log("video event write_begin cseq=$cseq stream=$stream op=${entry.operation} state=${entry.state}")
-    }
-
-    fun written(cseq: Int) {
-        val entry = synchronized(pending) { pending[cseq] } ?: return
-        log("video event write_complete cseq=$cseq stream=${entry.stream}")
-    }
-
-    fun response(cseq: Int, status: Int) {
-        val entry = synchronized(pending) { pending.remove(cseq) } ?: return
-        log("video event response cseq=$cseq stream=${entry.stream} op=${entry.operation} state=${entry.state} status=$status")
-    }
-
-    fun failed(cseq: Int) {
-        val entry = synchronized(pending) { pending.remove(cseq) } ?: return
-        log("video event write_failed cseq=$cseq stream=${entry.stream}")
-    }
-
-    fun clear() {
-        val count = synchronized(pending) { pending.size.also { pending.clear() } }
-        if (count > 0) log("video event session_closed unanswered=$count")
-    }
 }

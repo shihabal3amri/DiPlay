@@ -29,12 +29,17 @@ class VideoControlStreamTeardownTest {
         )
         try {
             session.activeStreams.add(130)
+            // SETUP registered stream 3 as a video remote control session; 5 is another data stream.
+            AirPlaySession::class.java.getDeclaredField("videoControlStreamIds").apply { isAccessible = true }
+                .set(session, setOf(3L))
             fun teardown(id: Long) {
                 val body = BplistCodec.encode(mapOf("streams" to listOf(mapOf("type" to 130L, "streamID" to id))))
                 AirPlaySession::class.java.getDeclaredMethod("handle", RtspMessage.Request::class.java)
                     .apply { isAccessible = true }.invoke(session,
                         RtspMessage.Request("TEARDOWN", "rtsp://test", "RTSP/1.0", emptyMap(), body))
             }
+            teardown(5)
+            assertTrue(ended.isEmpty())
             teardown(3)
             assertEquals(listOf(3L), ended)
             assertTrue(session.activeStreams.contains(130))
