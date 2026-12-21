@@ -7121,6 +7121,9 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun applyFullscreenMode() {
         val multiWindow = isMultiWindowActive()
         if (harmanFullscreenEnabled) {
+            // Harman full screen keeps its own path: a window that filled the notch strip before it was
+            // turned on goes back out, as the rule that put it there is no longer checked here.
+            applyCutoutMode(fullScreen = false)
             WindowCompat.setDecorFitsSystemWindows(window, false)
             // The OEM-specific bit must be written last: the standard insets controller does not preserve it.
             HarmanFullscreenCompat.apply(window)

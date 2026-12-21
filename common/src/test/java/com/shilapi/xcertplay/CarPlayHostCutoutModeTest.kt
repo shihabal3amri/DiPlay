@@ -65,6 +65,12 @@ class CarPlayHostCutoutModeTest {
         assertTrue(fitsScreenShape(activity))
     }
 
+    // Harman full screen returns before the bars are looked at, so it must not keep the mode it found: later
+    // changes (square corners, the mask, turning with the screen) would no longer take the window back out.
+    @Test fun harmanFullScreenTakesTheWindowOutOfTheNotch() {
+        assertLeavesTheNotch { set(it, "harmanFullscreenEnabled", true) }
+    }
+
     private fun assertLeavesTheNotch(change: (CarPlayHostActivity) -> Unit) {
         val activity = activity(fit = true)
         applyFullscreenMode(activity)
