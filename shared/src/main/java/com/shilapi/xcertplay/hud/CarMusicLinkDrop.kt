@@ -408,7 +408,10 @@ object CarMusicLinkDrop {
         }
     }
 
-    /** Brings back a link left dropped by a session that ended without a clean close (app kill, crash). */
+    /**
+     * Gives back what a session left changed: it ended without a clean close (app kill, crash), or its restore
+     * was refused, as with the car's Bluetooth off. Asked each time DiPlay's own screen is opened.
+     */
     fun restoreIfNeeded(context: Context) {
         val appContext = context.applicationContext
         main.post {

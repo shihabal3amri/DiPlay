@@ -4,9 +4,11 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import android.os.Process
 import com.shilapi.xcertplay.hud.CarMusicLinkDrop
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,8 +19,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowProcess
+import org.robolectric.util.ReflectionHelpers
 
-/** The ways out of DiPlay give back the car's Bluetooth music setting a session turned off. */
+/** The ways out of and back into DiPlay give back the car's Bluetooth music setting a session turned off. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -31,6 +34,28 @@ class CarMusicLinkGiveBackTest {
         // BYD's recents ends the process about 10 ms later: no message is handled after this call.
         service.get().onTaskRemoved(null)
         assertEquals(listOf("setPriority 100"), sink.calls)
+    }
+
+    @Test fun comingBackToAnOpenDiPlayTriesAgainAfterARefusedGiveBack() {
+        val home = Robolectric.buildActivity(DiPlayActivity::class.java, Intent().putExtra("page", "settings")).create()
+        // Source-only test builds have no authentication assets.
+        ReflectionHelpers.setField(home.get(), "setupError", null)
+        home.start().resume()
+        shadowOf(Looper.getMainLooper()).idle()
+        home.pause().stop()
+        // The head unit goes to sleep: the session ends with the car's Bluetooth off.
+        val sink = CarMusicSink.heldBySession(app)
+        sink.bluetooth(on = false)
+        CarMusicLinkDrop.stop(app, sink) {}
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(21))
+        sink.bluetooth(on = true)
+        sink.calls.clear()
+
+        home.restart().start().resume()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(21))
+
+        assertEquals(listOf("setPriority 100"), sink.calls)
+        home.pause().stop().destroy()
     }
 }
 
