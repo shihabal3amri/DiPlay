@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_experimental_connection">Підключення (експериментально)</string>
+    <string name="settings_wireless_offer_all_addresses">Надсилати iPhone адреси IPv4 та IPv6 одночасно (експериментально)</string>
+    <string name="settings_wireless_offer_all_addresses_description">Зазвичай бездротовий CarPlay повідомляє iPhone одну адресу цього головного пристрою, IPv4 або IPv6, і переходить на іншу після невдалої спроби. Коли параметр увімкнено, DiPlay надсилає одразу всі адреси, на яких він приймає підключення. Поки що не підтверджено на жодному автомобілі: якщо бездротовий CarPlay перестане підключатися, вимкніть параметр. Застосовується під час наступного підключення.</string>
+</resources>

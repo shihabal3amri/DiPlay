@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_experimental_connection">Connexion (expérimental)</string>
+    <string name="settings_wireless_offer_all_addresses">Envoyer à l’iPhone les adresses IPv4 et IPv6 en même temps (expérimental)</string>
+    <string name="settings_wireless_offer_all_addresses_description">CarPlay sans fil donne normalement à l’iPhone une seule adresse de cet autoradio, IPv4 ou IPv6, et passe à l’autre après une tentative échouée. Avec cette option, DiPlay envoie en une fois toutes les adresses sur lesquelles il écoute. Ce n’est encore confirmé sur aucune voiture : si CarPlay sans fil ne se connecte plus, désactivez-la. S’applique à la prochaine connexion.</string>
+</resources>

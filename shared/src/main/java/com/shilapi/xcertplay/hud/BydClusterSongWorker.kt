@@ -15,6 +15,10 @@ internal class ClusterSongWorkerClient {
     private var retryAtNanos = 0L
     private var ready = false
 
+    /** The result of the latest ADB connection attempt, for the report. */
+    @Volatile var lastAccess: com.shilapi.xcertplay.adb.LocalAdb.Access? = null
+        private set
+
     fun ensure(context: Context): Boolean {
         if (ready) return true
         if (System.nanoTime() < retryAtNanos) return false
@@ -22,7 +26,9 @@ internal class ClusterSongWorkerClient {
         closeTransport()
         val client = com.shilapi.xcertplay.adb.LocalAdb(com.shilapi.xcertplay.adb.AdbKeys.load(context))
         adb = client
-        if (client.connect(mayAsk = false) != com.shilapi.xcertplay.adb.LocalAdb.Access.READY) return unavailable("launch")
+        val access = client.connect(mayAsk = false)
+        lastAccess = access
+        if (access != com.shilapi.xcertplay.adb.LocalAdb.Access.READY) return unavailable("launch")
         val next = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         token = next
         val apk = "'" + context.applicationInfo.sourceDir.replace("'", "'\\''") + "'"

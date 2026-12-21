@@ -30,6 +30,11 @@ class BydClusterSongNoteTest {
     private fun expire(app: Context, token: Any, alreadyShown: ClusterSong?) {
         // The real writer is blocked below; exercise the actual callback while avoiding ADB.
         set("shown", alreadyShown)
+        // An accepted write also confirms the dashboard's source and play state; without that the writer
+        // would refresh them through ADB.
+        (get("controls") as ClusterSongAcknowledgements).let { controls ->
+            controls.accept("source=0\nstate=0\ntext=0", controls.command(11, 1, "-", 0), 0)
+        }
         type.getDeclaredMethod("endNote", Context::class.java, Any::class.java)
             .apply { isAccessible = true }.invoke(BydClusterSong, app, token)
     }
