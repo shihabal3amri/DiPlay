@@ -46,6 +46,10 @@ internal object BydClusterThemeMessage {
             val family = strings.getOrElse(FAMILY_AT) { "" }
             return if (path.isNotEmpty() && family == RESOURCE_FAMILY) path else ""
         }
+
+        /** What the cluster has selected, or null when the reply does not say: such a reply counts as no answer. */
+        fun active(): BydClusterThemeChannel.Active? =
+            activePath.takeIf { it.isNotEmpty() }?.let { BydClusterThemeChannel.Active(ints[0], it) }
     }
 
     /** Asks which language resource is active: the reply holds its kind in the first integer and its path in [Reply.activePath]. */

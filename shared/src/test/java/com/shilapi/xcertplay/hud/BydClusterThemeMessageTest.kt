@@ -101,6 +101,18 @@ class BydClusterThemeMessageTest {
         assertEquals("", noFamily.activePath)
     }
 
+    @Test fun aReplyThatDoesNotSayWhatIsSelectedCountsAsNoAnswer() {
+        fun reply(vararg strings: String) = BydClusterThemeMessage.parse(BydClusterThemeMessage.packet(1001, 4, 1, strings.toList()))!!
+        val own = reply("Di3F_DynastyOceanTranslate_V0001", "", "default", "", "default").active()!!
+        assertEquals(1, own.kind)
+        assertEquals("default", own.path)
+        // An empty selection, another resource family, and a reply in the layout that holds a path in the first string.
+        assertNull(reply("Di3F_DynastyOceanTranslate_V0001", "", "", "", "").active())
+        assertNull(reply("SomeOtherFamily", "", "default", "", "default").active())
+        assertNull(BydClusterThemeMessage.parse(bytes(queryReply))!!.active())
+        assertNull(BydClusterThemeMessage.parse(bytes(selectDefault))!!.active())
+    }
+
     @Test fun textThatIsNotAscii() {
         val reply = BydClusterThemeMessage.parse(bytes(unicodeReply))!!
         assertEquals(BydClusterThemeMessage.SELECT_REPLY, reply.cmd)

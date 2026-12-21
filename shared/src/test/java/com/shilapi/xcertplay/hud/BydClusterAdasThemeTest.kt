@@ -520,6 +520,21 @@ class BydClusterAdasThemeTest {
         assertFalse(File(translate, own).exists())
     }
 
+    @Test fun removingDeletesNothingWhenTheReplyDoesNotSayWhatIsSelected() {
+        translate.mkdirs()
+        val own = BydClusterAdasTheme.packName("0123456789abcdef")
+        File(translate, own).writeBytes(ByteArray(10))
+        File(translate, "diplay-adas.png").writeBytes(ByteArray(1))
+        for (reload in listOf(true, false)) {
+            val channel = car("")
+            val result = tool(channel).remove(30, reload)
+            assertEquals(Status.FAILED, result.status)
+            assertEquals("reply", result["code"])
+            assertEquals(emptyList<String>(), channel.calls)
+            assertEquals(setOf(own, "diplay-adas.png"), translate.list()!!.toSet())
+        }
+    }
+
     @Test fun aFailedSwitchBackKeepsTheFilesAndSaysSo() {
         val channel = car()
         tool(channel).install(30)

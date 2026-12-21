@@ -143,6 +143,8 @@ internal class BydClusterAdasTheme(
     fun remove(refreshCode: Int, reload: Boolean = true): Result {
         if (refreshCode != REFRESH_12_3) return unsupported("refresh-code")
         val active = channel.active() ?: return Result(Status.NO_CLUSTER)
+        // A reply that does not say what is selected: DiPlay's file may be, so nothing is deleted.
+        if (active.path.isEmpty()) return Result(Status.FAILED, mapOf("code" to "reply"))
         val selected = ownName(active.path) != null
         if (selected) {
             if (!channel.select(null) || channel.active()?.path?.let(::isDefault) != true) {
@@ -255,8 +257,7 @@ internal class BydClusterAdasTheme(
 
     // A path that ends at the folder names no file: a Han reports that after the cluster restarts, with its own resource loaded.
     // An empty path is never the car's own: [BydClusterThemeMessage.Reply.activePath] only reads "" when it could not
-    // make sense of the reply, and such a reply must never be read as "the car's own resource is active". (An empty
-    // path already fails every check below, since "" is neither "default" nor a path ending in "/" or the language file.)
+    // make sense of the reply. [BydClusterThemeLink] reports such a reply as no answer; "" is refused here as well.
     private fun isDefault(path: String) =
         path == DEFAULT_SELECTION || path.endsWith("/") || path.substringAfterLast('/') == LANGUAGE_FILE_NAME
 

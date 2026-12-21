@@ -37,8 +37,8 @@ internal class BydClusterThemeLink private constructor(
     override fun active(): BydClusterThemeChannel.Active? {
         replies.clear()
         send(BydClusterThemeMessage.queryActive())
-        val reply = await(BydClusterThemeMessage.QUERY_REPLY, BydClusterThemeMessage.QUERY_ACTIVE) ?: return null
-        return BydClusterThemeChannel.Active(reply.ints[0], reply.activePath)
+        val reply = await(BydClusterThemeMessage.QUERY_REPLY, BydClusterThemeMessage.QUERY_ACTIVE)
+        return reply?.active()
     }
 
     override fun select(name: String?): Boolean {
