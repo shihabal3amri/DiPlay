@@ -1791,28 +1791,46 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun allSettingsSections(content: LinearLayout) {
         filteredSection(content, SettingsSection.PERMISSIONS,
             getString(R.string.settings_permissions), R.drawable.ic_dp_permissions) { card ->
+            // A missing grant is a warning only while a switched-on feature needs it. Otherwise it is plain
+            // status: nobody has to allow what they do not use.
             val write = CarHotspotTethering.permitted(this)
             card.addView(label(getString(if (write) R.string.settings_write_settings_granted
-                else R.string.settings_write_settings_missing), 14, if (write) MUTED else WARNING))
+                else R.string.settings_write_settings_missing), 14,
+                if (!write && CarHotspotSettings.shouldEnable(this, AirPlayPersistence.loadWirelessEnabled(this),
+                        AirPlayPersistence.loadWirelessHotspotMode(this))) WARNING else MUTED))
             if (!write) {
                 card.addView(button(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() },
                     settingsButtonLayout())
             }
 
             val overlay = Settings.canDrawOverlays(this)
+            // Since Android 10 opening after the car starts needs it too: an app may not open itself from the background.
+            val overlayNeeded = AirPlayPersistence.loadCenterMapOverlay(this) || AirPlayPersistence.loadLauncherBubble(this) ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && AirPlayPersistence.loadAutoStartOnBoot(this))
             card.addView(label(getString(if (overlay) R.string.center_map_overlay_allowed
-                else R.string.settings_permission_overlay_missing), 14, if (overlay) MUTED else WARNING).apply {
+                else R.string.settings_permission_overlay_missing), 14,
+                if (!overlay && overlayNeeded) WARNING else MUTED).apply {
                 setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             })
             if (!overlay) {
-                card.addView(button(getString(R.string.settings_permission_overlay_open), false) {
-                    openSystem(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                }, settingsButtonLayout())
+                card.addView(button(getString(R.string.settings_permission_overlay_open), false) { openOverlayPermission() },
+                    settingsButtonLayout())
             }
 
+            // The floating map hides outside the home screen only with Usage Access; its card sends the driver here for it.
+            if (AirPlayPersistence.loadCenterMapOverlay(this)) {
+                val usage = HomeScreenMonitor.hasAccess(this)
+                card.addView(label(getString(if (usage) R.string.center_map_auto_hide_active
+                    else R.string.center_map_auto_hide_needed), 14,
+                    if (!usage && AirPlayPersistence.loadCenterMapAutoHide(this)) WARNING else MUTED).apply {
+                    setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+                })
+            }
+
+            // The service is the USB auto-confirm switch itself: off is a choice, never a fault.
             val accessibility = UsbPermissionSetup.Permission.ACCESSIBILITY.granted(this)
             card.addView(label(getString(if (accessibility) R.string.usb_auto_confirm_status_on
-                else R.string.settings_permission_accessibility_missing), 14, if (accessibility) MUTED else WARNING).apply {
+                else R.string.settings_permission_accessibility_missing), 14, MUTED).apply {
                 setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             })
             if (!accessibility) {
