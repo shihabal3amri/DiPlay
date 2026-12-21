@@ -575,7 +575,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var carPlayDock = CarPlayDock.AUTOMATIC
     /** The view areas the next session declares (see createAirPlayConfig). */
     private var pendingViewAreas: CarPlayViewAreas? = null
-    // 分屏衔接状态，独立于上游旋转和侧边栏。
+    // The still frame over a view-area switch (opt-in display transitions).
     private var resizeBridge: SplitResizeBridge? = null
     /**
      * The opt-in display transitions (Advanced → Display) as the running session read them: the waiting
@@ -5178,7 +5178,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                     window.first, window.second)
             } else null
         }
-        // 把多档已见分屏尺寸接入上游现有区域声明。
+        // With the display transitions on, the split sizes seen before are declared too (three per orientation).
         val splitHistory: (Boolean) -> List<Pair<Float, Float>> = { portrait ->
             if (!displayTransitions || !SplitScreenSettings.enabled(this) || inSplitScreen) emptyList() else {
                 val window = if (portrait) portraitWindow else landscapeWindow
@@ -6166,7 +6166,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (!turned && target == areas.current && areas.kindOf(target) == CarPlayViewAreas.Kind.FULL_SCREEN) return false
         activeDisplaySize = size
         sessionDisplay = display.copy(rotation = displayRotation())
-        // 沿用区域切换，只在目标变化时衔接主屏画面。
+        // The still frame covers a real area switch only.
         val changed = target != areas.current
         val sent = if (!changed) true else controller?.showViewArea(target) == true
         if (sent) {
@@ -6196,7 +6196,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val bridge = resizeBridge ?: return
         val baseline = sink?.liveVideoCounters()?.rendered ?: 0L
         val frame = (videoView as? TextureView)?.let { runCatching { it.bitmap }.getOrNull() }
-        // SurfaceView and failed captures keep the upstream switch; never invent a black cover.
+        // SurfaceView and failed captures switch without a cover; never invent a black one.
         if (frame == null || frame.isRecycled) { bridge.clear(); return }
         // Also drops a press still held back for the settings swipe: sent after this release, it would stay
         // down on the iPhone, because its own release is suppressed below.

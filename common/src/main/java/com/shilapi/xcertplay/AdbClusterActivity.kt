@@ -20,7 +20,6 @@ import java.lang.ref.WeakReference
 class AdbClusterActivity : Activity() {
     // A black page until the stream starts, or with the opt-in display transitions (Advanced → Display)
     // the bounded waiting artwork that yields to the first presented frame.
-    // 平台21仪表等待视图与实际呈现衔接。
     private var waiting: View? = null
     private var surface: Surface? = null
     private var videoTexture: ClusterVideoTexture? = null
@@ -343,7 +342,7 @@ internal object ClusterActivityOutput {
         onSurface?.invoke(null)
     }
 
-    // 等待页首帧准入，不更改已有仪表路由。
+    // The cluster decoder rendered this stream's first frame: the waiting artwork may hide at the next presented frame.
     fun frameRendered() { if (streamActive) firstFrameReady = true }
 
     fun setStreamActive(active: Boolean) {

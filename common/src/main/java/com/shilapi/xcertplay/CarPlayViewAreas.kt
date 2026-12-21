@@ -154,7 +154,7 @@ class CarPlayViewAreas private constructor(
             startPortrait: Boolean,
             sidePanel: Boolean = false,
             rightHandDrive: Boolean = false,
-            // 扩展历史入参，原调用默认行为保持不变。
+            // Split windows seen before, declared as well (opt-in display transitions); none by default.
             splitWindowHistory: (portrait: Boolean) -> List<Pair<Float, Float>> = { emptyList() },
         ): CarPlayViewAreas? {
             val splits = screens.associateWith { splitWindow(it.portrait) }

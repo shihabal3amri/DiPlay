@@ -103,7 +103,6 @@ class ClusterMapPresentationTest {
     private fun spinner(view: android.view.View): android.widget.ProgressBar =
         (view as android.view.ViewGroup).getChildAt(0) as android.widget.ProgressBar
 
-    // 更新以下等待视图回归，覆盖首帧、超时与主题，不改路由用例。
     // The bounded waiting artwork is opt-in (Advanced → Display); the tests above keep main's default.
     @Test fun repeatedActiveNotificationsDoNotRestartTheBoundedWait() = bounded { withMeasuredPresentation { presentation ->
         presentation.setStreamActive(true)
