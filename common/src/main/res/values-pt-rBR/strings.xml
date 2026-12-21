@@ -349,7 +349,7 @@
     <string name="s_5_ghz">5 GHz</string>
     <string name="s_60_fps_smoother_motion">60 fps · movimento mais suave</string>
     <string name="s_60_lightest_load" formatted="false">60% · carga mais leve</string>
-    <string name="s_80_lighter_load" formatted="false">80% · carga mais leve</string>
+    <string name="s_80_lighter_load" formatted="false">80% · carga leve</string>
     <string name="safe_area">Área segura</string>
     <string name="safe_area_waiting_for_activity_size">Área segura: aguardando o tamanho da atividade</string>
     <string name="save">Salvar</string>
@@ -983,7 +983,7 @@
     <string name="settings_speech_without_low_rates">Voz de navegação mais clara pelo USB (experimental)</string>
     <string name="settings_speech_without_low_rates_description">Pelo USB o iPhone pode enviar os avisos de navegação e as respostas faladas da Siri como áudio de qualidade telefônica de 8 kHz. Isto deixa de oferecer 8 e 16 kHz para esse áudio para que o iPhone escolha uma taxa maior. Se os avisos ficarem silenciosos, desligue. Vale na próxima conexão.</string>
     <string name="settings_call_at_call_rate">Chamadas na taxa própria da chamada (experimental)</string>
-    <string name="settings_call_at_call_rate_description">Oferece as chamadas como PCM na taxa própria da chamada (8, 16, 24 ou 32 kHz) em vez de Opus de 48 kHz, como o receptor CarPlay de fábrica faz. Só por cabo USB: pelo Wi-Fi o iPhone então mantinha todo o som do CarPlay nele mesmo, por isso as sessões sem fio oferecem os formatos habituais. Tem efeito na próxima conexão. Se uma chamada não tiver som, desligue isto.</string>
+    <string name="settings_call_at_call_rate_description">Oferece as chamadas como PCM na taxa própria da chamada (8, 16, 24 ou 32 kHz) em vez de Opus de 48 kHz, como o receptor CarPlay de fábrica faz. Só por cabo USB: pelo Wi-Fi o iPhone então manteria todo o som do CarPlay nele mesmo, por isso as sessões sem fio oferecem os formatos habituais. Tem efeito na próxima conexão. Se uma chamada não tiver som, desligue isto.</string>
     <string name="bluetooth_connections_not_real">O Bluetooth do Android desta central relata uma conexão, mas nada chega ao iPhone: até uma conexão a um serviço que não existe tem sucesso. O Bluetooth aqui é tratado pelo módulo próprio do fabricante, que os apps não podem usar, então o CarPlay sem fio não pode funcionar nesta central. Tente uma conexão USB.</string>
     <string name="bluetooth_cannot_open_connections">O Bluetooth do Android desta central não consegue abrir conexões para apps: o firmware dela deixa de fora a parte pela qual os apps se conectam. Chamadas e música pelo Bluetooth próprio do carro não são afetadas, mas o CarPlay sem fio não pode funcionar nesta central. Tente uma conexão USB.</string>
     <string name="bluetooth_will_not_stay_on_hint">Se o Bluetooth não permanecer ligado ali, esta central mantém o Bluetooth para as próprias chamadas e música, e os apps não podem usá-lo. O CarPlay sem fio não pode funcionar nesse caso: use um cabo USB.</string>
