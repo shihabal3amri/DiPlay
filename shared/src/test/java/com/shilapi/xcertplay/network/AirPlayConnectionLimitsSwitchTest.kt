@@ -4,6 +4,7 @@ import com.shilapi.xcertplay.airplay.*
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -59,6 +60,21 @@ class AirPlayConnectionLimitsSwitchTest {
 
     private fun connect(count: Int) = repeat(count) {
         clients.add(Socket(loopback, service.boundPort()!!))
+    }
+
+    /** A real connection that the listener takes for one of a phone. Only its address, a documentation one, is made up. */
+    private fun connectFromAnotherDevice() {
+        val socket = object : Socket() {
+            override fun getInetAddress(): InetAddress = InetAddress.getByName("192.0.2.77")
+        }
+        object : ServerSocket(0, 1, loopback) {
+            fun acceptInto(accepted: Socket) = implAccept(accepted)
+        }.use { server ->
+            clients.add(Socket(loopback, server.localPort))
+            server.acceptInto(socket)
+        }
+        assertTrue(service.handleAccepted(ReflectionHelpers.getField(service, "attachGeneration"),
+            ReflectionHelpers.getField(service, "serverSocket"), socket, System.nanoTime()))
     }
 
     private fun heldSlots(): Int =
@@ -168,6 +184,26 @@ class AirPlayConnectionLimitsSwitchTest {
         (watchdog().queue.peek() as Runnable).run()
         waitFor { ended.isNotEmpty() }
         assertEquals("connections reported as ended", 1, ended.size)
+    }
+
+    // On a wireless listener the app never hears of the head unit's own connections. One of them must not count as the
+    // other connection that is still open, or nobody would tell the app that the iPhone's stalled start is gone.
+    @Test fun onAConnectionOfTheHeadUnitItselfDoesNotHideTheEndOfTheIphonesOnlyOne() {
+        attach(limited = true)
+        connectFromAnotherDevice()
+        waitFor { watchdog().queue.size == 1 }
+        connect(1)
+        waitFor { watchdog().queue.size == 2 }
+        assertEquals("one connection from outside and one of the head unit", listOf(false, true), accepted.map { it.internal })
+
+        // The oldest task comes first: the connection from outside.
+        (watchdog().queue.peek() as Runnable).run()
+        assertEquals("connections still open", 1, heldSlots())
+        assertEquals("connections reported as ended", 1, ended.size)
+
+        (watchdog().queue.peek() as Runnable).run()
+        assertEquals("connections still open", 0, heldSlots())
+        assertEquals("the head unit's own connection was reported", 1, ended.size)
     }
 
     @Test fun onAnActiveSessionThatALimitEndedIsStillReported() {

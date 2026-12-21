@@ -74,6 +74,8 @@ class CarPlayVpnService : VpnService() {
     internal var controlBodyBudget = ControlBodyBudget.shared
     private val sessionsLock = Any()
     private val sessions = mutableSetOf<AirPlaySession>()
+    /** The open sessions whose end the app is told about: all but the head unit's own connections to a wireless listener. */
+    private val reportedSessions = mutableSetOf<AirPlaySession>()
     @Volatile private var attachment: AirPlayAttachment? = null
     private var serverSocket: ServerSocket? = null
     private var additionalServers: List<ServerSocket> = emptyList()
@@ -352,6 +354,7 @@ class CarPlayVpnService : VpnService() {
                     return false
                 }
                 val internalPeer = isInternalAirPlayPeer(socket.inetAddress, socket.localAddress)
+                val reported = current.listenerIdentity == null || !internalPeer
                 current.listenerIdentity?.let { owner ->
                     current.listener.onTcpAccepted(AirPlayTcpAccepted(
                         owner, internalPeer, acceptedAtNanos,
@@ -375,7 +378,7 @@ class CarPlayVpnService : VpnService() {
 
                         override fun onSessionActive(session: AirPlaySession) {
                             becameActive.set(true)
-                            if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionActive(session)
+                            if (reported) current.listener.onSessionActive(session)
                         }
 
                         override fun onRemoteControlMessage(
@@ -400,9 +403,10 @@ class CarPlayVpnService : VpnService() {
                             // starts over. A connection that the limits ended before it became the session must not do
                             // that while another one is open: the iPhone may be connecting there right now. Without
                             // another one it is reported, or a start whose only connection stalled would wait for ever.
+                            // A connection of the head unit itself is not another one: the app never hears of its end.
                             val endedByLimit = (evicted.get() || timedOut.get()) && !becameActive.get()
-                            if (endedByLimit && hasOpenSession()) return
-                            if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionEnded(session)
+                            if (endedByLimit && hasReportedSession()) return
+                            if (reported) current.listener.onSessionEnded(session)
                         }
                     },
                     media = current.media,
@@ -410,7 +414,7 @@ class CarPlayVpnService : VpnService() {
                     startedSession = created
                     slot?.verified = { created.controllerId != null }
                     created.controlBodyBudget = controlBodyBudget
-                    addSession(created)
+                    addSession(created, reported)
                 }
             }
             if (limited) {
@@ -452,15 +456,21 @@ class CarPlayVpnService : VpnService() {
         runCatching { attachment?.listener?.onDebugLog("airplay connection $event limitEvents=$count") }
     }
 
-    private fun addSession(session: AirPlaySession) {
-        synchronized(sessionsLock) { sessions.add(session) }
+    private fun addSession(session: AirPlaySession, reported: Boolean) {
+        synchronized(sessionsLock) {
+            sessions.add(session)
+            if (reported) reportedSessions.add(session)
+        }
     }
 
-    private fun hasOpenSession(): Boolean = synchronized(sessionsLock) { sessions.isNotEmpty() }
+    private fun hasReportedSession(): Boolean = synchronized(sessionsLock) { reportedSessions.isNotEmpty() }
 
     private fun removeSession(session: AirPlaySession?) {
         if (session == null) return
-        synchronized(sessionsLock) { sessions.remove(session) }
+        synchronized(sessionsLock) {
+            sessions.remove(session)
+            reportedSessions.remove(session)
+        }
     }
 
     private fun closeSessionsLocked() {
@@ -473,6 +483,7 @@ class CarPlayVpnService : VpnService() {
                 }
             }
             sessions.clear()
+            reportedSessions.clear()
         }
     }
 
