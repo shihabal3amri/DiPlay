@@ -252,7 +252,6 @@ class AirPlayControlAuthTest {
             "GETANCHOR" to "rtsp://127.0.0.1/1",
             "FLUSHBUFFERED" to "rtsp://127.0.0.1/1",
             "POST" to "/feedback",
-            "POST" to "/auth-setup",
             "POST" to "/command?x=1",
         )
         for ((method, path) in requests) {
@@ -271,6 +270,16 @@ class AirPlayControlAuthTest {
         pairVerify()
         assertEquals(200, exchange(setup(listOf(screenStream))).status)
         assertEquals(1, screenSetups.get())
+    }
+
+    // auth-setup proves the accessory to the iPhone and changes nothing in the session. No saved report shows
+    // when iOS 14 and older send it, so it is answered in clear as well.
+    @Test fun anAuthSetupInClearIsAnsweredAndTheIphoneStillConnects() {
+        // 400 is the answer of a session without an authenticator (mfi = null above).
+        assertEquals(400, exchange(request("POST", "/auth-setup", ByteArray(33))).status)
+        pairVerify()
+        assertEquals(200, exchange(setup(listOf(screenStream))).status)
+        assertEquals(emptyList<String>(), refusalLines())
     }
 
     // Whoever can write into the connection can put a request behind the iPhone's last clear message.

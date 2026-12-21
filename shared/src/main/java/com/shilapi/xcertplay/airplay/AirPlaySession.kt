@@ -607,17 +607,21 @@ class AirPlaySession(
 
     /**
      * The control cipher exists only after the controller proved its key in pair-verify M3, so a request
-     * that arrives in clear comes from a peer nobody has authenticated. Everything [handle] acts on needs
-     * that proof, except pairing itself and the static device info. A real iPhone sends all of these
-     * encrypted. A request that [handle] ignores keeps its empty 200 in clear too: it changes nothing, and
-     * an iOS version that sends one early must still connect.
+     * that arrives in clear comes from a peer nobody has authenticated. Everything that changes the session
+     * needs that proof. An iPhone sends all of it encrypted: the event channel and every media stream take
+     * their keys from pair-verify, so no session works without it.
+     *
+     * Pairing, the static device info and auth-setup are answered in clear. auth-setup proves this accessory
+     * to the iPhone and changes nothing in the session. Reports show it encrypted from iOS 15 on, but none
+     * shows when iOS 14 and older send it, and iOS 12 is known to connect over Wi-Fi (#509). A request that
+     * [handle] ignores keeps its empty 200 for the same reason.
      *
      * Add every request that [handle] learns to act on here.
      */
     private fun needsPairVerify(request: RtspMessage.Request): Boolean {
         val path = request.path.lowercase()
         return request.method in SESSION_METHODS || request.method in BUFFERED_AUDIO_METHODS ||
-            path.endsWith("/auth-setup") || path.endsWith("/feedback") || RtspMessage.isCommandPath(request.path)
+            path.endsWith("/feedback") || RtspMessage.isCommandPath(request.path)
     }
 
     private fun handle(request: RtspMessage.Request): RtspMessage.Response {
