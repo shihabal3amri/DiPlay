@@ -243,6 +243,24 @@ class CarMusicLinkDropTest {
         assertEquals(100, sink.priorities[address])
     }
 
+    @Test
+    @Config(sdk = [28, 29])
+    fun theExemptionsNameTheSinksMembersAsAndroid9And10HaveThem() {
+        // A signature that is off by one character exempts nothing, and only a car would show it.
+        val sinkClass = Class.forName("android.bluetooth.BluetoothA2dpSink")
+        fun descriptor(type: Class<*>): String = when (type) {
+            Boolean::class.javaPrimitiveType -> "Z"
+            Int::class.javaPrimitiveType -> "I"
+            else -> "L${type.name.replace('.', '/')};"
+        }
+        val members = listOf("connect", "getPriority", "setPriority").map { name ->
+            val member = sinkClass.declaredMethods.single { it.name == name }
+            descriptor(sinkClass) + "->" + name +
+                member.parameterTypes.joinToString("", "(", ")") { descriptor(it) } + descriptor(member.returnType)
+        }
+        assertEquals(members, CarMusicLinkDrop.HIDDEN_API_EXEMPTIONS.toList())
+    }
+
     private companion object {
         const val A2DP_SINK = 11
     }
