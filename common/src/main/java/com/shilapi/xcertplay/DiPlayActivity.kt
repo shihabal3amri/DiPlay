@@ -5134,8 +5134,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 BydOutputSettings.setClusterSongGate(this, it)
             }
         }
-        toggle(card, getString(R.string.settings_cluster_song_artist), getString(R.string.settings_cluster_song_artist_hint),
-            BydOutputSettings.clusterSongArtist(this)) {
+        // Rewrites the card through ADB at once, so it waits for an approval like the switches around it.
+        lockedDuringAdbApproval(card, R.string.settings_cluster_song_artist, R.string.settings_cluster_song_artist_hint,
+            read = { BydOutputSettings.clusterSongArtist(this) }) {
             BydOutputSettings.setClusterSongArtist(this, it)
             BydNavigationOutputs.clusterSongOnChangeChanged()
         }

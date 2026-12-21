@@ -20,6 +20,7 @@ object BydOutputSettings {
     private const val KEY_CLUSTER_SONG = "cluster_song"
     private const val KEY_CLUSTER_SONG_ON_CHANGE = "cluster_song_on_change"
     private const val KEY_CLUSTER_SONG_GATE = "cluster_song_gate"
+    private const val KEY_CLUSTER_SONG_ARTIST = "cluster_song_artist"
     private const val KEY_HUD_SONG = "hud_song"
     private const val KEY_CARPLAY_CALLS = "carplay_calls"
     private const val KEY_CARPLAY_CALL_CONTROLS = "carplay_call_controls_experimental"
@@ -144,12 +145,13 @@ object BydOutputSettings {
     fun setPhoneAudioRouteApps(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_PHONE_AUDIO_ROUTE_APPS, enabled).apply()
 
-    /** Show a new song on the dashboard for a few seconds only, then an empty card. */
-    fun clusterSongArtist(context: Context): Boolean = prefs(context).getBoolean("cluster_song_artist", true)
+    /** "Title — Artist" on the dashboard's music card (the default), or the title alone; the HUD line is unchanged. */
+    fun clusterSongArtist(context: Context): Boolean = prefs(context).getBoolean(KEY_CLUSTER_SONG_ARTIST, true)
     fun setClusterSongArtist(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean("cluster_song_artist", enabled).apply()
+        prefs(context).edit().putBoolean(KEY_CLUSTER_SONG_ARTIST, enabled).apply()
     }
 
+    /** Show a new song on the dashboard for a few seconds only, then an empty card. */
     fun clusterSongOnChange(context: Context): Boolean = prefs(context).getBoolean(KEY_CLUSTER_SONG_ON_CHANGE, false)
 
     fun setClusterSongOnChange(context: Context, enabled: Boolean) =

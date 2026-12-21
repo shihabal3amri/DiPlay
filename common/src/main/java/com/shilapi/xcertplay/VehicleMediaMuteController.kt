@@ -47,6 +47,15 @@ internal class VehicleMediaMuteController(
         if (stopped) return
         handler.removeCallbacks(poll)
         val enabled = AirPlayPersistence.loadVehicleMediaMutePauseEnabled(context)
+        if (!enabled) {
+            // Off (the default): nothing is observed, logged or sent.
+            setReceiverRegistered(false)
+            policy.clear()
+            mediaOwner = null
+            hasMedia = false
+            lastLoggedState = null
+            return
+        }
         val owner = controller.activeAirPlaySessionToken()
         val connected = owner != null
         val info = controller.nowPlayingSnapshot()
