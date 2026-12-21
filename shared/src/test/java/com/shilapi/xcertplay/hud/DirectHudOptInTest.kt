@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import com.shilapi.xcertplay.DiLink51Firmware
+import com.shilapi.xcertplay.iap2.message.Iap2Messages
 import com.shilapi.xcertplay.iap2.wire.Iap2Frame
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,13 +30,13 @@ class DirectHudOptInTest {
 
     @Before fun setUp() {
         app.getSharedPreferences("diplay_byd_outputs", Context.MODE_PRIVATE).edit().clear().commit()
-        originalCheck = BydStandaloneHudOutput.supportCheck
-        // A car whose receiver passed the version and certificate check; the firmware lists still decide.
-        BydStandaloneHudOutput.supportCheck = { DiLink51Firmware.hudReceiverSupported() }
+        originalCheck = BydStandaloneHudOutput.receiverCheck
+        // A car whose receiver passed the version and certificate check; the real firmware lists still decide.
+        BydStandaloneHudOutput.receiverCheck = { true }
     }
 
     @After fun tearDown() {
-        BydStandaloneHudOutput.supportCheck = originalCheck
+        BydStandaloneHudOutput.receiverCheck = originalCheck
         ShadowBuild.setFingerprint(originalFingerprint)
         ReflectionHelpers.setField(BydNavigationOutputs, "useStandalone", false)
         for (field in listOf("context", "output", "shown")) ReflectionHelpers.setField(BydStandaloneNavigationBridge, field, null)
@@ -95,6 +96,46 @@ class DirectHudOptInTest {
         ReflectionHelpers.callInstanceMethod<Unit>(bridge, "tick")
         assertEquals(packets, sent().size)
         bridge.clear()
+    }
+
+    @Test fun theSwitchNeedsTheVerifiedReceiver() {
+        ShadowBuild.setFingerprint(DiLink51Firmware.TANG_L_FINGERPRINT)
+        BydStandaloneHudOutput.receiverCheck = { false }
+        BydOutputSettings.setDirectHud(app, true)
+        assertFalse(BydOutputSettings.directHudOffered(app))
+        assertFalse(BydStandaloneHudOutput.available(app))
+        assertFalse(standaloneAfterStart())
+        assertTrue(BydStandaloneHudOutput.diagnostics(app).contains("directHud=true receiverVerified=false"))
+    }
+
+    @Test fun turningItOffTakesTheSongOffTheHudToo() {
+        ShadowBuild.setFingerprint(DiLink51Firmware.TANG_L_FINGERPRINT)
+        BydOutputSettings.setDirectHud(app, true)
+        BydOutputSettings.setHudSong(app, true)
+        BydClusterSong.attach(app)
+        val bridge = BydStandaloneNavigationBridge
+        try {
+            BydClusterSong.onFrame(Iap2Messages.buildRaw(ClusterSongState.NOW_PLAYING_UPDATE) {
+                group(0) { string(1, "Track"); string(12, "Artist") }
+            })
+            BydClusterSong.onFrame(Iap2Messages.buildRaw(ClusterSongState.NOW_PLAYING_UPDATE) {
+                group(1) { u8(0, 1) }
+            })
+            assertEquals(true, BydClusterSong.current()?.playing)
+            bridge.clear()
+            ReflectionHelpers.setField(bridge, "context", app)
+            ReflectionHelpers.setField(bridge, "output", BydStandaloneHudOutput.create(app))
+            ReflectionHelpers.callInstanceMethod<Unit>(bridge, "tick")
+            assertTrue(sent().isNotEmpty())
+            assertFalse(sent().last() == BydStandalonePackets.clear())
+
+            BydOutputSettings.setDirectHud(app, false)
+            ReflectionHelpers.callInstanceMethod<Unit>(bridge, "tick")
+            assertEquals(BydStandalonePackets.clear(), sent().last())
+        } finally {
+            bridge.clear()
+            BydClusterSong.end()
+        }
     }
 
     @Test fun turningItOnDuringASessionWaitsForTheNextConnection() {

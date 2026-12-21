@@ -71,18 +71,21 @@ internal class BydStandaloneHudOutput private constructor(context: Context) {
         fun available(context: Context): Boolean =
             BydOutputSettings.standaloneHudAllowed(context) && supported(context)
 
-        fun supported(context: Context): Boolean = supportCheck(context)
+        /** Only on the DiLink 5.1 builds listed for the receiver, and only with the verified receiver installed. */
+        fun supported(context: Context): Boolean = DiLink51Firmware.hudReceiverSupported() && receiverCheck(context)
 
-        /** Tests replace this; they cannot install a receiver signed with the stock certificate. */
-        @Volatile internal var supportCheck: (Context) -> Boolean = ::knownReceiver
+        /**
+         * The app and the installed receiver. Tests replace this, as they cannot install a receiver signed with
+         * the stock certificate; the firmware lists above stay in force for them.
+         */
+        @Volatile internal var receiverCheck: (Context) -> Boolean = ::verifiedReceiver
 
-        /** Production and diagnostic packages only, on known DiLink 5.1 firmware with the verified receiver. */
-        private fun knownReceiver(context: Context): Boolean {
+        /** Production and diagnostic packages only, with the stock receiver's version, flags and certificate. */
+        private fun verifiedReceiver(context: Context): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
             if (context.packageName !in setOf(
                     "com.andrerinas.headunitrevived", "com.shihab.diplay",
                     "com.andrerinas.headunitrevived.bydhudtest", "com.shihab.diplay.hudtest")) return false
-            if (!DiLink51Firmware.hudReceiverSupported()) return false
             return runCatching {
                 val manager = context.packageManager
                 val info = manager.getPackageInfo(TARGET.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
