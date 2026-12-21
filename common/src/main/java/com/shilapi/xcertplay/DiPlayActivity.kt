@@ -1829,6 +1829,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             }
             card.addView(adbLabel)
+            adbStatus = adbLabel
             val authorize = button(getString(R.string.check_adb_access), false) { authorizeLocalAdb() }
                 .apply { visibility = View.GONE }
             card.addView(authorize, settingsButtonLayout())
@@ -3109,13 +3110,21 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun authorizeLocalAdb() {
         if (adbSwitchChangePending || vehicleAdbWorkInProgress()) return
         adbSwitchChangePending = true
+        adbStatus?.setText(R.string.adb_checking_may_ask)
         Thread({
             val access = runCatching { CarHotspotSetup.grant(applicationContext, emptyList()) }
                 .getOrDefault(LocalAdb.Access.UNREACHABLE)
             runOnUiThread {
                 adbSwitchChangePending = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 toast(getString(adbAccessText(access)))
-                render()
+                // The car's dialog can stay open for a minute. Redraw only a page that shows this state, so a
+                // page the driver opened meanwhile keeps what they were doing; its ADB switches just unlock.
+                if (page == "settings" &&
+                    (settingsCategory == SettingsCategory.PERMISSIONS || bydVehicleAdvancedExpanded)) render()
+                else updateAdbSwitches()
+                // A saved-vehicle validation that arrived during the wait was put off; run it now.
+                runPendingAutomaticVehicleValidation()
             }
         }, "diplay-permissions-authorize").start()
     }
