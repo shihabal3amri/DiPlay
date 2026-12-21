@@ -1125,4 +1125,6 @@
     <string name="wired_teardown_pending">Le nettoyage USB est toujours en cours. Débranchez l’iPhone, attendez, puis touchez « %1$s ».</string>
     <string name="settings_cluster_song_artist">Afficher l’artiste sur la fiche musique du tableau de bord</string>
     <string name="settings_cluster_song_artist_hint">Ne change que la fiche musique du tableau de bord. Les informations multimédias d’Android gardent l’artiste. S’applique immédiatement.</string>
+    <string name="settings_ambient_short_beats">Garder les battements courts</string>
+    <string name="settings_ambient_short_beats_description">Un battement qui tombe entre deux mises à jour des lampes leur parvient quand même. Les lampes peuvent pulser plus souvent. Les changements s’appliquent après l’enregistrement.</string>
 </resources>

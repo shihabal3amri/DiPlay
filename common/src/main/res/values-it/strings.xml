@@ -1118,4 +1118,6 @@
     <string name="wired_teardown_pending">La pulizia USB è ancora in corso. Scollega l’iPhone, attendi e tocca «%1$s».</string>
     <string name="settings_cluster_song_artist">Mostra l’artista nella scheda brano dell’auto</string>
     <string name="settings_cluster_song_artist_hint">Modifica solo la scheda brano dell’auto. Le informazioni multimediali Android conservano l’artista. Si applica subito.</string>
+    <string name="settings_ambient_short_beats">Mantieni i battiti brevi</string>
+    <string name="settings_ambient_short_beats_description">Un battito che cade tra due aggiornamenti delle luci arriva comunque alle luci. Le luci possono pulsare più spesso. Le modifiche si applicano dopo il salvataggio.</string>
 </resources>

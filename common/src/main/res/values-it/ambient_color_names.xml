@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Human names describe the OEM previews, not calibrated lamp colors. -->
     <string-array name="settings_ambient_color_names">
         <item>Orchidea</item>
         <item>Viola</item>

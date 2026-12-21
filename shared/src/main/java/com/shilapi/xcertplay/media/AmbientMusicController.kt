@@ -288,8 +288,9 @@ object AmbientMusicController {
         val color = if (target == AmbientMusicTarget.FOLLOW_PLAYBACK && values.colorCycle)
             colors.color(values.colorMode, nowMillis, rms, energy.bassRms) else if (values.colorSource == AmbientColorSource.ALBUM) albumColor ?: 1
             else values.selectedColors.firstOrNull() ?: values.color
-        // 仅跟随播放时保留短拍；原车律动和空闲策略沿用上游。
-        lampSession.update(Triple(area, color, brightness), preserveMusicalPeak = target == AmbientMusicTarget.FOLLOW_PLAYBACK)
+        // Short beats are kept only while following music and only when the driver turned that on.
+        lampSession.update(Triple(area, color, brightness),
+            preserveMusicalPeak = AmbientMusicActivityPolicy.keepsShortBeats(target, values.keepShortBeats))
     }
 
     private fun restoreOriginal() { lampSession.setEnabled(false) }

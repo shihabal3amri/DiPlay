@@ -1089,4 +1089,6 @@
     <!-- 原车歌曲栏歌手显示开关 -->
     <string name="settings_cluster_song_artist">原車歌曲欄顯示歌手</string>
     <string name="settings_cluster_song_artist_hint">只影響原車歌曲欄，Android 媒體資訊仍保留歌手。立即生效。</string>
+    <string name="settings_ambient_short_beats">保留短拍</string>
+    <string name="settings_ambient_short_beats_description">落在兩次燈光寫入之間的短拍也會顯示到燈上，燈光可能閃動得更頻繁。儲存後生效。</string>
 </resources>

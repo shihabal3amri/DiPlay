@@ -1131,4 +1131,6 @@
     <string name="wired_teardown_pending">Vẫn đang dọn dẹp kết nối USB. Hãy rút iPhone, chờ một lát rồi nhấn “%1$s”.</string>
     <string name="settings_cluster_song_artist">Hiện nghệ sĩ trên thẻ nhạc của cụm đồng hồ</string>
     <string name="settings_cluster_song_artist_hint">Chỉ thay đổi thẻ nhạc trên cụm đồng hồ. Thông tin đa phương tiện của Android vẫn giữ nghệ sĩ. Áp dụng ngay.</string>
+    <string name="settings_ambient_short_beats">Giữ nhịp ngắn</string>
+    <string name="settings_ambient_short_beats_description">Một nhịp rơi vào giữa hai lần cập nhật đèn vẫn đến được đèn. Đèn có thể nháy theo nhịp nhiều hơn. Thay đổi áp dụng sau khi lưu.</string>
 </resources>

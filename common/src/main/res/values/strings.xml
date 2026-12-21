@@ -1132,4 +1132,6 @@
     <!-- 原车歌曲栏歌手显示开关 -->
     <string name="settings_cluster_song_artist">Show artist in the car song card</string>
     <string name="settings_cluster_song_artist_hint">Only changes the car song card. Android media information keeps the artist. Applies immediately.</string>
+    <string name="settings_ambient_short_beats">Keep short beats</string>
+    <string name="settings_ambient_short_beats_description">A beat that falls between two lamp updates still reaches the lamps. The lamps may pulse more often. Changes apply after saving.</string>
 </resources>

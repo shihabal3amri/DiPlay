@@ -7383,6 +7383,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         choice(musicOptions, getString(R.string.settings_ambient_speed), listOf(getString(R.string.settings_ambient_slow), getString(R.string.settings_ambient_standard), getString(R.string.settings_ambient_fast)), draft.speed.ordinal, reconnects = false) {
             draft = draft.copy(speed = AmbientColorSpeed.entries[it])
         }
+        toggle(musicOptions, getString(R.string.settings_ambient_short_beats),
+            getString(R.string.settings_ambient_short_beats_description), draft.keepShortBeats) {
+            draft = draft.copy(keepShortBeats = it)
+        }
         body.addView(musicOptions)
         choice(body, getString(R.string.settings_ambient_idle), listOf(getString(R.string.settings_ambient_idle_steady), getString(R.string.settings_ambient_idle_car), getString(R.string.settings_ambient_idle_off)), draft.idle.ordinal, reconnects = false) {
             draft = draft.copy(idle = AmbientIdleBehavior.entries[it])

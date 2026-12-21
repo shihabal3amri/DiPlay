@@ -1078,4 +1078,6 @@
     <!-- 原车歌曲栏歌手显示开关 -->
     <string name="settings_cluster_song_artist">إظهار الفنان في بطاقة أغنية السيارة</string>
     <string name="settings_cluster_song_artist_hint">يغيّر بطاقة أغنية السيارة فقط. تبقى معلومات الفنان في وسائط Android. يسري فورًا.</string>
+    <string name="settings_ambient_short_beats">الاحتفاظ بالإيقاعات القصيرة</string>
+    <string name="settings_ambient_short_beats_description">الإيقاع الذي يقع بين تحديثين للإضاءة يصل إليها أيضًا. قد تنبض الإضاءة أكثر. تُطبق التغييرات بعد الحفظ.</string>
 </resources>
