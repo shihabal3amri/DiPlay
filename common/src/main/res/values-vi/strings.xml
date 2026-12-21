@@ -1003,6 +1003,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Nếu Bluetooth không giữ được trạng thái bật ở đó, hệ thống giải trí này đang giữ Bluetooth cho cuộc gọi và nhạc của riêng nó, và ứng dụng không dùng được. Khi đó CarPlay không dây không thể hoạt động: hãy dùng cáp USB.</string>
     <string name="settings_fce_cluster_guidance">Chỉ dẫn trên cụm đồng hồ FCE (thử nghiệm)</string>
     <string name="settings_fce_cluster_guidance_description">Hiện mũi tên CarPlay và khoảng cách đến lối rẽ tiếp theo trong chế độ xem dẫn đường của cụm đồng hồ trên hệ thống giải trí FCE, bằng cách ghi vào dịch vụ xe của hệ thống giải trí. Mới chỉ thử trên một xe; hãy tắt nếu cụm đồng hồ hoạt động bất thường.</string>
+    <string name="settings_direct_hud">Chỉ dẫn trực tiếp trên HUD (thử nghiệm)</string>
+    <string name="settings_direct_hud_description">Gửi mũi tên, khoảng cách và tên đường thẳng đến bộ nhận HUD của xe, thay cho đầu ra HUD và cụm đồng hồ thông thường. Hãy kiểm tra xem cụm đồng hồ còn hiện mũi tên rẽ không và tắt tùy chọn này nếu thiếu thông tin nào. Áp dụng ở lần kết nối CarPlay tiếp theo.</string>
     <string name="settings_cluster_music">Nhạc trên cụm đồng hồ (thử nghiệm)</string>
     <string name="settings_cluster_music_description">Hiện ảnh bìa album hình vuông trên bản đồ cụm đồng hồ. Chọn ảnh bìa tạm thời (8 giây) hoặc cố định; tên bài hát và nghệ sĩ luôn hiện trên ảnh bìa trong 8 giây khi đổi bài. Vị trí và kích thước áp dụng ngay. Cần chiếu lên cụm đồng hồ và siêu dữ liệu từ iPhone.</string>
     <string name="settings_cluster_music_mode">Hiển thị ảnh bìa album</string>

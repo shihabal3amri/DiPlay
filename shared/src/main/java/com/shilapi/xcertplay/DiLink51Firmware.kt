@@ -36,6 +36,12 @@ object DiLink51Firmware {
     val HUD_RECEIVER_FINGERPRINTS: Set<String> = setOf(FINGERPRINT, TANG_L_FINGERPRINT)
 
     /**
+     * The HUD receiver builds where the driver has to turn it on first. It replaces the usual HUD and dashboard
+     * route, and no drive report from the Tang L shows yet that arrows and street names arrive that way (#1320).
+     */
+    val HUD_RECEIVER_OPT_IN_FINGERPRINTS: Set<String> = setOf(TANG_L_FINGERPRINT)
+
+    /**
      * Builds that keep DiPlay's cluster layers while the iPhone sends no map; every other car gets its
      * cluster back after 15 s (#883). The Tang L had the hand-back before it had this layout and keeps it:
      * nothing has shown that its cluster recovers without it.
@@ -47,6 +53,9 @@ object DiLink51Firmware {
 
     fun hudReceiverSupported(fingerprint: String = Build.FINGERPRINT): Boolean =
         fingerprint in HUD_RECEIVER_FINGERPRINTS
+
+    fun hudReceiverNeedsOptIn(fingerprint: String = Build.FINGERPRINT): Boolean =
+        fingerprint in HUD_RECEIVER_OPT_IN_FINGERPRINTS
 
     fun keepsClusterWhenIdle(fingerprint: String = Build.FINGERPRINT): Boolean =
         fingerprint in CLUSTER_KEPT_WHEN_IDLE_FINGERPRINTS

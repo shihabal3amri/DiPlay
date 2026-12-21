@@ -2650,6 +2650,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     getString(R.string.settings_fce_cluster_guidance_description),
                     BydOutputSettings.fceCluster(this)) { BydOutputSettings.setFceCluster(this, it) }
             }
+            if (BydOutputSettings.directHudOffered(this)) {
+                toggle(card, getString(R.string.settings_direct_hud), getString(R.string.settings_direct_hud_description),
+                    BydOutputSettings.directHud(this)) {
+                    BydOutputSettings.setDirectHud(this, it)
+                    render() // The song switch below needs this receiver.
+                    markReconnectNeeded()
+                }
+            }
             if (BydOutputSettings.standaloneHudAvailable(this)) {
                 toggle(card, getString(R.string.song_on_hud), getString(R.string.song_on_hud_description),
                     BydOutputSettings.hudSong(this)) { BydOutputSettings.setHudSong(this, it) }

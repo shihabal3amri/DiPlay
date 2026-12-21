@@ -969,6 +969,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Bluetooth orada açık kalmıyorsa, bu ana ünite Bluetooth\'u kendi aramaları ve müziği için saklıyordur ve uygulamalar bunu kullanamaz. Bu durumda kablosuz CarPlay çalışamaz: USB kablosu kullanın.</string>
     <string name="settings_fce_cluster_guidance">FCE gösterge panelinde rehberlik (deneysel)</string>
     <string name="settings_fce_cluster_guidance_description">Ana ünitenin araç servisine yazarak FCE ana ünitelerinde gösterge panelinin navigasyon görünümünde CarPlay oklarını ve bir sonraki dönüş mesafesini gösterir. Yalnızca bir araçta test edilmiştir; gösterge paneli beklenmedik şekilde davranırsa kapatın.</string>
+    <string name="settings_direct_hud">HUD\'a doğrudan yönlendirme (deneysel)</string>
+    <string name="settings_direct_hud_description">Okları, mesafeyi ve sokak adlarını, normal HUD ve gösterge paneli çıkışı yerine doğrudan aracın kendi HUD alıcısına gönderir. Gösterge panelinin dönüş oklarını göstermeye devam ettiğini kontrol edin; eksik bir şey varsa kapatın. Sonraki CarPlay bağlantısında geçerli olur.</string>
     <string name="settings_cluster_music">Göstergede müzik (deneysel)</string>
     <string name="settings_cluster_music_description">Gösterge haritasının üzerinde kare bir albüm kapağı gösterin. Geçici (8 saniye) veya kalıcı kapağı seçin; şarkı değiştiğinde başlık ve sanatçı her zaman kapağın üzerinde 8 saniye boyunca görünür. Konum ve boyut hemen geçerli olur. Gösterge yansıtması ve iPhone meta verisi gerektirir.</string>
     <string name="settings_cluster_music_mode">Albüm kapağı görünürlüğü</string>

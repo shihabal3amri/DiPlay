@@ -98,7 +98,11 @@ object BydNavigationOutputs {
 
     fun start(context: Context) {
         val app = context.applicationContext
-        useStandalone = BydStandaloneHudOutput.available(app)
+        val direct = BydStandaloneHudOutput.available(app)
+        // The opt-in can change the route while guidance shows; the outputs left behind get no more frames.
+        if (direct && !useStandalone) { hud.clear(); cluster.clear() }
+        if (!direct && useStandalone) standalone.clear()
+        useStandalone = direct
         if (useStandalone) standalone.start { BydStandaloneNavigationBridge.initialize(app) }
         else {
             hud.start { BydHudBridge.initialize(app) }
