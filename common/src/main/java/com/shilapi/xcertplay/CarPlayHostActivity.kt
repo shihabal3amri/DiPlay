@@ -2356,7 +2356,10 @@ open class CarPlayHostActivity : ComponentActivity() {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         dropEdgeDown()
-                        if (sidePanelScreen != null && nearSidePanelEdge(this, event)) edgeDown = MotionEvent.obtain(event)
+                        if (sidePanelScreen != null && nearSidePanelEdge(this, event)) {
+                            edgeDown = MotionEvent.obtain(event)
+                            showSidePanelGripHint() // a touch on the edge shows its grip, as before the tiles
+                        }
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val down = edgeDown ?: return false

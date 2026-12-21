@@ -99,7 +99,7 @@ class DragState {
 }
 
 /**
- * The tile gesture: long-press 350 ms lifts (scale + shadow + translation follows the finger),
+ * The tile gesture: a long press (the system timeout) lifts (scale + shadow + translation follows the finger),
  * the slot shows the landing index, and release drops once into the model. A finger that moves
  * before the threshold is a plain scroll, so the panel keeps scrolling in browse mode. Edge
  * proximity nudges [scroll] so a drag can cross a long list.

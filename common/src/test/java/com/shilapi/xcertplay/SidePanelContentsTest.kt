@@ -85,8 +85,9 @@ class SidePanelContentsTest {
         val edge = dp(10).toFloat()
         val down = SystemClock.uptimeMillis()
         assertTrue(touch(down, MotionEvent.ACTION_DOWN, edge, 300f))
-        // The tiles keep the touch until it is a drag across the edge.
+        // The tiles keep the touch until it is a drag across the edge; the touch already shows the edge's grip.
         assertNull(get("sidePanelDrag"))
+        assertTrue((get("mainHandler") as Handler).hasCallbacks(get("sidePanelGripFade") as Runnable))
         touch(down, MotionEvent.ACTION_MOVE, edge + dp(40), 302f)
         assertNotNull("the edge drag must reach onSidePanelTouch through the tiles", get("sidePanelDrag"))
         touch(down, MotionEvent.ACTION_MOVE, edge + dp(80), 302f)
@@ -137,7 +138,15 @@ class SidePanelContentsTest {
             .apply { leftMargin = PANEL_LEFT })
         panel.visibility = android.view.View.VISIBLE
         repeat(5) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)) }
-        assertTrue("the tiles must be composed and laid out", (get("sidePanelCompose") as ComposeView).childCount > 0)
+        // The composed tiles take a touch anywhere on them; that is why the panel's edge drag needs its intercept.
+        val tiles = get("sidePanelCompose") as ComposeView
+        val now = SystemClock.uptimeMillis()
+        listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL).forEach { action ->
+            val event = MotionEvent.obtain(now, now, action, dp(150).toFloat(), 300f, 0)
+            val taken = tiles.dispatchTouchEvent(event)
+            event.recycle()
+            if (action == MotionEvent.ACTION_DOWN) assertTrue("the tiles must be composed and laid out", taken)
+        }
     }
 
     private fun touch(down: Long, action: Int, x: Float, y: Float): Boolean {
