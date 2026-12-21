@@ -1795,14 +1795,20 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             getString(R.string.settings_permissions), R.drawable.ic_dp_permissions) { card ->
             // A missing grant is a warning only while a switched-on feature needs it. Otherwise it is plain
             // status: nobody has to allow what they do not use.
-            val write = CarHotspotTethering.permitted(this)
-            card.addView(label(getString(if (write) R.string.settings_write_settings_granted
-                else R.string.settings_write_settings_missing), 14,
-                if (!write && CarHotspotSettings.shouldEnable(this, AirPlayPersistence.loadWirelessEnabled(this),
-                        AirPlayPersistence.loadWirelessHotspotMode(this))) WARNING else MUTED))
-            if (!write) {
-                card.addView(button(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() },
-                    settingsButtonLayout())
+            // Only starting the car hotspot uses "Modify system settings". Where no hotspot switch exists, and none was
+            // left on, allowing it would do nothing.
+            val hotspotSwitch = CarHotspotSetup.isBydHeadUnit(this) || CarHotspotTethering.appStartSupported() ||
+                CarHotspotSettings.enabled(this)
+            if (hotspotSwitch) {
+                val write = CarHotspotTethering.permitted(this)
+                card.addView(label(getString(if (write) R.string.settings_write_settings_granted
+                    else R.string.settings_write_settings_missing), 14,
+                    if (!write && CarHotspotSettings.shouldEnable(this, AirPlayPersistence.loadWirelessEnabled(this),
+                            AirPlayPersistence.loadWirelessHotspotMode(this))) WARNING else MUTED))
+                if (!write) {
+                    card.addView(button(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() },
+                        settingsButtonLayout())
+                }
             }
 
             val overlay = Settings.canDrawOverlays(this)
@@ -1812,7 +1818,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             card.addView(label(getString(if (overlay) R.string.center_map_overlay_allowed
                 else R.string.settings_permission_overlay_missing), 14,
                 if (!overlay && overlayNeeded) WARNING else MUTED).apply {
-                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+                if (hotspotSwitch) setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             })
             if (!overlay) {
                 card.addView(button(getString(R.string.settings_permission_overlay_open), false) { openOverlayPermission() },
@@ -1820,11 +1826,21 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             }
 
             // The floating map hides outside the home screen only with Usage Access; its card sends the driver here for it.
+            val usage = HomeScreenMonitor.hasAccess(this)
             if (AirPlayPersistence.loadCenterMapOverlay(this)) {
-                val usage = HomeScreenMonitor.hasAccess(this)
                 card.addView(label(getString(if (usage) R.string.center_map_auto_hide_active
                     else R.string.center_map_auto_hide_needed), 14,
                     if (!usage && AirPlayPersistence.loadCenterMapAutoHide(this)) WARNING else MUTED).apply {
+                    setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+                })
+            }
+
+            // Two automatic modes of the dashboard map follow the car's own cluster screens with it: the DiLink 5.1
+            // instrument theme, and the small-window marker while ADB does not tell the cluster's mode.
+            if (AirPlayPersistence.loadClusterMapEnabled(this) && (DiLink51ClusterLayout.automatic(this) ||
+                    (AirPlayPersistence.loadClusterSmallWindowMode(this) == 2 && BydNavigationOutputs.clusterNaviMode() == null))) {
+                card.addView(label(getString(if (usage) R.string.usage_access_enabled
+                    else R.string.usage_access_setup_needed_for_automatic_mode), 14, if (usage) MUTED else WARNING).apply {
                     setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
                 })
             }

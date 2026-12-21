@@ -1,8 +1,11 @@
 package com.shilapi.xcertplay
 
+import android.app.AppOpsManager
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.os.Build
 import android.os.Looper
+import android.os.Process
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ScrollView
@@ -11,7 +14,9 @@ import android.widget.TextView
 import com.shilapi.xcertplay.AdaptiveSettingsUiTest.HotspotSearchProbe
 import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.host.R
+import com.shilapi.xcertplay.hud.BydClusterNaviMode
 import com.shilapi.xcertplay.hud.BydOutputSettings
+import com.shilapi.xcertplay.network.CarHotspotSettings
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import com.shilapi.xcertplay.setup.DiLinkGeneration
 import com.shilapi.xcertplay.setup.SetupGuide
@@ -30,10 +35,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
-/** The ADB approval from Settings > Permissions and the pages that follow it. */
+/** The ADB approval from Settings > Permissions, the pages that follow it, and which grants the page names. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w600dp-h700dp", shadows = [HotspotSearchProbe::class])
 class PermissionsPageTest {
@@ -45,6 +51,7 @@ class PermissionsPageTest {
         HotspotSearchProbe.finish()
         HotspotSearchProbe.result = LocalAdb.Access.READY
         AppAppearanceRuntime.resetForTest()
+        CarHotspotSettings.setEnabled(context, false)
         for (name in listOf("diplay", "xcertplay_airplay", "diplay_byd_outputs")) {
             context.getSharedPreferences(name, 0).edit().clear().commit()
         }
@@ -209,6 +216,64 @@ class PermissionsPageTest {
             if (done()) return
             assertTrue("The page never showed the worker's answer", System.nanoTime() < deadline)
             Thread.sleep(5)
+        }
+    }
+
+    // The dashboard map's automatic modes need Usage Access as well; their cards stay under Advanced.
+    @Test fun permissionsPageShowsUsageAccessWhileAnAutomaticDashboardMapModeNeedsIt() {
+        shadowOf(context.getSystemService(AppOpsManager::class.java)).setMode(
+            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName,
+            AppOpsManager.MODE_IGNORED)
+        val fingerprint = Build.FINGERPRINT
+        val clusterMode = Class.forName("com.shilapi.xcertplay.hud.BydClusterMapPause")
+        val screen = openSettings()
+        val setupNeeded = screen.getString(R.string.usage_access_setup_needed_for_automatic_mode)
+        fun shown(): TextView? {
+            openCategory(screen, SettingsCategory.PERMISSIONS)
+            return texts(screen).singleOrNull { it.text == setupNeeded }
+        }
+        try {
+            AirPlayPersistence.saveClusterSmallWindowMode(context, 2)
+            assertNull("The dashboard map is off", shown())
+            AirPlayPersistence.saveClusterMapEnabled(context, true)
+            assertEquals(DiPlayPalette.DARK.warning, shown()?.currentTextColor)
+            ReflectionHelpers.setStaticField(clusterMode, "lastNaviMode", BydClusterNaviMode.entries.first())
+            assertNull("ADB tells the small-window marker what it needs", shown())
+
+            ShadowBuild.setFingerprint(DiLink51ClusterLayout.FINGERPRINT)
+            assertNull("The instrument theme is chosen by hand", shown())
+            DiLink51ClusterLayout.saveAutomatic(context, true)
+            assertEquals(DiPlayPalette.DARK.warning, shown()?.currentTextColor)
+        } finally {
+            ReflectionHelpers.setStaticField(clusterMode, "lastNaviMode", null)
+            ShadowBuild.setFingerprint(fingerprint)
+        }
+    }
+
+    // From Android 11 only the shell can start the hotspot. Off BYD units there is no switch then, and the
+    // "Modify system settings" access would do nothing.
+    @Test
+    @Config(sdk = [33], shadows = [HomeHotspotAccessTest.WritePermission::class])
+    fun permissionsPageAsksForSystemSettingsOnlyWhereTheHotspotCanStart() {
+        HomeHotspotAccessTest.WritePermission.allowed = false
+        val screen = openSettings()
+        fun asked(): Boolean {
+            openCategory(screen, SettingsCategory.PERMISSIONS)
+            val labels = texts(screen).map { it.text.toString() }.toList()
+            val row = screen.getString(R.string.settings_write_settings_missing) in labels
+            assertEquals(row, screen.getString(R.string.settings_write_settings_allow) in labels)
+            assertTrue(screen.getString(R.string.settings_permission_grant_adb) in labels)
+            return row
+        }
+        try {
+            assertFalse(asked())
+            CarHotspotSettings.setEnabled(context, true)
+            assertTrue("A switch left on still needs it", asked())
+            CarHotspotSettings.setEnabled(context, false)
+            installBydCarSettings(context)
+            assertTrue(asked())
+        } finally {
+            CarHotspotSettings.setEnabled(context, false)
         }
     }
 
