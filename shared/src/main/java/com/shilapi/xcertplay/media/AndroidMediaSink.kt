@@ -247,7 +247,6 @@ class AndroidMediaSink(
     private val mtkDecoderTuningEnabled: Boolean = false,
     /** Opt-in (#946): navigation prompts request duckable focus while the iPhone ducks audio. Needs [audioFocusEnabled]. */
     navigationPromptAudioFocus: Boolean = false,
-    // 可选视频交接保护，默认关闭，不改变音频准入。
     /** Serialize video startup/cleanup; takes effect with a new sink and is off by default. */
     private val videoLifecycleGuardEnabled: Boolean = false,
 ) : MediaSink {
@@ -790,7 +789,7 @@ class AndroidMediaSink(
         // Keep the experimental MTK mode on the main CarPlay picture only. Mirrors and the
         // cluster have separate timing and must retain their established decoder configuration.
         mtkDecoderTuningEnabled = mtkDecoderTuningEnabled && type == MAIN_SCREEN_TYPE && statsLabel == null,
-        // 把同一可选策略传给显示及镜像视频工作线程。
+        // The same opt-in applies to every video worker: main screen, mirrors and the cluster.
         lifecycleGuardEnabled = videoLifecycleGuardEnabled,
     ).also { if (startImmediately) it.start() }
 
@@ -1029,7 +1028,7 @@ private class VideoDecoder(
     private val queue = VideoDecodeQueue()
     @Volatile private var running = true
     @Volatile private var decoder: MediaCodec? = null
-    // 视频交接诊断与有界重试状态。
+    // Lifecycle guard only: the label for its reports and the time of the next admission attempt.
     private val lifecycleLabel = "$streamType/${statsLabel ?: "display"}"
     private var nextLifecycleAttemptNs = 0L
     private var lifecycleConfigPending = false
@@ -1263,7 +1262,7 @@ private class VideoDecoder(
     }
 
     private fun configureDecoder(config: VideoJob.Config) {
-        // 重配置先准入再释放旧 codec，忙时保留健康画面。
+        // With the guard, a reconfiguration waits for admission before it releases the current codec.
         if (lifecycleGuardEnabled && (!running || System.nanoTime() < nextLifecycleAttemptNs)) return
         val previous = lastConfig
         if (
@@ -1428,7 +1427,7 @@ private class VideoDecoder(
         attempt: DecoderAttempt,
         /** Ask for [PICTURE_ORDER_PARAMETER] when the decoder lists it ([framesAtOnce], H.264). */
         atOnce: Boolean = false,
-        // 复用外层租约，避免持有自己租约再次入门。
+        /** The guard lease [configureDecoder] already holds; a second admission would wait on itself. */
         lease: VideoCodecLifecycleGuard.Lease? = null,
     ): ConfiguredVideoDecoder? {
         if (lifecycleGuardEnabled && (!running || System.nanoTime() < nextLifecycleAttemptNs)) return null
@@ -1439,7 +1438,7 @@ private class VideoDecoder(
         var phaseStartNs = System.nanoTime()
         val startedNs = phaseStartNs
         return try {
-            // 逐阶段核验关闭与超时，不能取消已经阻塞的 native。
+            // Between native phases: stop when the worker closed or a phase overran. A blocked call cannot be cancelled.
             lease?.phase("create") { running }
             val codec = attempt.codecName?.let { MediaCodec.createByCodecName(it) } ?: createDecoder(mime) { lease?.phase("create") { running } }
             candidate = codec
@@ -1526,7 +1525,7 @@ private class VideoDecoder(
         }?.name
     }
 
-    // 仅在原工厂回退之间补充阶段准入回调。
+    // [beforeFactory] runs before each factory call, so the guard checks between the fallbacks too.
     private fun createDecoder(mime: String, beforeFactory: () -> Unit = {}): MediaCodec {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             mime == MediaFormat.MIMETYPE_VIDEO_HEVC &&
@@ -1623,7 +1622,7 @@ private class VideoDecoder(
             requestKeyFrameIfDue()
             return
         }
-        // 待配配置只在重新准入后使用，避免旧 codec 接收新配置帧。
+        // A deferred configuration is applied only once admitted: the old codec must not get the new stream.
         if (decoder == null || lifecycleConfigPending) configureDecoder(config)
         if (lifecycleConfigPending) return
         val codec = decoder ?: return
@@ -1811,7 +1810,7 @@ private class VideoDecoder(
         configuredMtkMode = MtkDecoderMode.NONE
         configuredMtkCodec2LowLatency = false
         if (codec != null) {
-            // 清理保留真实资源所有权，并复用已有租约避免自锁。
+            // The codec stays owned until its cleanup is admitted; a held lease is reused, not taken again.
             val lease = heldLease ?: if (lifecycleGuardEnabled) VideoCodecLifecycleGuard.process.cleanup("video-cleanup $lifecycleLabel") else null
             try {
                 lease?.cleanupPhase("stop")
