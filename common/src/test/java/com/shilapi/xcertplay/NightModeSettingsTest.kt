@@ -2,6 +2,8 @@ package com.shilapi.xcertplay
 
 import android.app.AlertDialog
 import android.app.TimePickerDialog
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -21,7 +23,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.SensorEventBuilder
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowSensor
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
@@ -187,6 +191,100 @@ class NightModeSettingsTest {
         assertEquals(appearanceSummary(CarPlayNightMode.SCHEDULE), appearance.text.toString())
     }
 
+    @Test fun lightSensorLineSaysWhenTheHeadUnitOffersNoSensorAndNamesTheOtherModes() {
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.AMBIENT)
+        renderSettings()
+
+        val unavailable = activity.getString(R.string.settings_ambient_sensor_unavailable,
+            activity.getString(R.string.carplay_night_system), activity.getString(R.string.carplay_night_schedule))
+        assertTrue(unavailable, "“Follow Android system” or “Scheduled”" in unavailable)
+        assertTrue(unavailable, line(unavailable).isShown)
+        assertTrue(lightListeners().isEmpty())
+    }
+
+    @Test fun lightSensorLineReadsTheSensorOnlyWhileTheAmbientModeIsSelected() {
+        val sensor = lightSensor()
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.SYSTEM)
+        renderSettings()
+        assertTrue(lightListeners().isEmpty())
+
+        // Chosen on the page itself: the line starts to read without a new page.
+        selectMode(CarPlayNightMode.AMBIENT).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val status = line(activity.getString(R.string.settings_ambient_sensor_waiting))
+        assertTrue(status.isShown)
+        assertEquals(1, lightListeners().size)
+        emit(sensor, 123.4f)
+        val reading = activity.getString(R.string.settings_ambient_sensor_reading, 123)
+        assertEquals("Light sensor: available, current 123 lux", reading)
+        assertEquals(reading, status.text.toString())
+        for (invalid in listOf(-1f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            emit(sensor, invalid)
+            assertEquals(reading, status.text.toString())
+        }
+
+        selectMode(CarPlayNightMode.SCHEDULE).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(status.isShown)
+        assertTrue(lightListeners().isEmpty())
+
+        // Back to ambient light: the old reading is not shown as if it were current.
+        selectMode(CarPlayNightMode.AMBIENT).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(status.isShown)
+        assertEquals(activity.getString(R.string.settings_ambient_sensor_waiting), status.text.toString())
+        assertEquals(1, lightListeners().size)
+    }
+
+    @Test fun lightSensorIsReadOnlyWhileItsLineIsOnScreen() {
+        val sensor = lightSensor()
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.AMBIENT)
+        renderCategory(SettingsCategory.DISPLAY)
+        assertEquals(1, lightListeners().size)
+
+        // A page that is built again replaces the listener; it does not add one.
+        renderCategory(SettingsCategory.DISPLAY)
+        assertEquals(1, lightListeners().size)
+        emit(sensor, 40f)
+        assertTrue(line(activity.getString(R.string.settings_ambient_sensor_reading, 40)).isShown)
+
+        controller.pause().stop()
+        assertTrue(lightListeners().isEmpty())
+        controller.restart()
+        assertEquals(1, lightListeners().size)
+        controller.resume()
+        assertEquals(1, lightListeners().size)
+
+        renderOverview()
+        assertTrue(lightListeners().isEmpty())
+        renderCategory(SettingsCategory.DISPLAY)
+        assertEquals(1, lightListeners().size)
+    }
+
+    @Test fun buildingTheSearchIndexLeavesNoLightSensorListenerBehind() {
+        lightSensor()
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.AMBIENT)
+        renderOverview()
+
+        ReflectionHelpers.callInstanceMethod<List<DiPlayActivity.SettingsSearchResult>>(
+            activity, "buildSettingsSearchIndex")
+
+        assertTrue(lightListeners().isEmpty())
+    }
+
+    private fun sensors() = shadowOf(activity.getSystemService(SensorManager::class.java))
+
+    private fun lightSensor(): Sensor = ShadowSensor.newInstance(Sensor.TYPE_LIGHT).also { sensors().addSensor(it) }
+
+    private fun lightListeners() = sensors().listeners.filterIsInstance<AndroidAmbientLight>()
+
+    private fun emit(sensor: Sensor, lux: Float) {
+        sensors().sendSensorEventToListeners(SensorEventBuilder.newBuilder(sensor, floatArrayOf(lux)).build())
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun line(text: String) = views(page).filterIsInstance<TextView>().single { it.text.toString() == text }
+
     private fun modeLabel(mode: CarPlayNightMode): Int = when (mode) {
         CarPlayNightMode.SYSTEM -> R.string.carplay_night_system
         CarPlayNightMode.AMBIENT -> R.string.carplay_night_ambient
@@ -198,9 +296,11 @@ class NightModeSettingsTest {
     private fun appearanceSummary(mode: CarPlayNightMode) =
         activity.getString(R.string.carplay_night_mode) + " · " + activity.getString(modeLabel(mode))
 
-    private fun renderOverview() {
+    private fun renderOverview() = renderCategory(SettingsCategory.OVERVIEW)
+
+    private fun renderCategory(category: SettingsCategory) {
         ReflectionHelpers.setField(activity, "page", "settings")
-        ReflectionHelpers.setField(activity, "settingsCategory", SettingsCategory.OVERVIEW)
+        ReflectionHelpers.setField(activity, "settingsCategory", category)
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
         page = ReflectionHelpers.getField<ScrollView>(activity, "rootScroll").getChildAt(0) as LinearLayout
     }
