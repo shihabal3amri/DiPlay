@@ -1305,9 +1305,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         wirelessPermissionsReady = !wirelessEnabled || hasRequiredWirelessPermissions()
         showMissingWirelessPermission()
-        advancedAudioChannelMapping =
-            advancedAudioChannelMappingSupported &&
-                AirPlayPersistence.loadAdvancedAudioChannelMapping(this)
+        if (!menuOpen) {
+            advancedAudioChannelMapping =
+                advancedAudioChannelMappingSupported &&
+                    AirPlayPersistence.loadAdvancedAudioChannelMapping(this)
+        }
         val followClusterUsage = DiLink51ClusterLayout.automatic(this) ||
             AirPlayPersistence.loadClusterSmallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO
         if (followClusterUsage && clusterMonitor == null) {

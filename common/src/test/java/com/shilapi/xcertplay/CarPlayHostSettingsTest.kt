@@ -14,7 +14,9 @@ import android.os.Handler
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.SeekBar
@@ -99,13 +101,7 @@ class CarPlayHostSettingsTest {
         assertFalse(CarHotspotSetup.isBydHeadUnit(activity))
         val otherMenu = invoke("buildSettingsMenu") as View
         assertFalse(views(otherMenu).filterIsInstance<Switch>().any { it.contentDescription == description })
-        shadowOf(activity.packageManager).installPackage(PackageInfo().apply {
-            packageName = "com.byd.carsettings"
-            applicationInfo = ApplicationInfo().apply {
-                packageName = "com.byd.carsettings"
-                flags = ApplicationInfo.FLAG_SYSTEM
-            }
-        })
+        installBydSettingsApp()
         assertTrue(CarHotspotSetup.isBydHeadUnit(activity))
         val bydMenu = invoke("buildSettingsMenu") as View
         assertEquals(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
@@ -679,6 +675,50 @@ class CarPlayHostSettingsTest {
         invoke("cancelSettingsEdits")
         invoke("openSettingsMenu")
         assertSame(rebuilt, menu())
+    }
+
+    // The menu is built again only when settingsMenuState() changed, so an edit of a control that is
+    // missing there would come back after it was discarded. Edits every control in turn.
+    @Test fun noControlKeepsADiscardedEdit() {
+        installBydSettingsApp()
+        setField("advancedAudioChannelMappingSupported", true)
+        attachController()
+        invoke("openSettingsMenu")
+        val saved = controlStates()
+        val count = controls().size
+        assertTrue("$count controls", count > 30)
+        invoke("cancelSettingsEdits")
+        for (index in 0 until count) {
+            invoke("openSettingsMenu")
+            val control = controls()[index]
+            val name = "control $index (${control.javaClass.simpleName})"
+            // Only a selected radio button keeps its value when it is tapped.
+            val selected = control is RadioButton && control.isChecked
+            assertEquals("$name takes an edit", !selected, editControl(control))
+            invoke("cancelSettingsEdits")
+            invoke("openSettingsMenu")
+            assertEquals("$name after a discarded edit", saved, controlStates())
+            invoke("cancelSettingsEdits")
+        }
+    }
+
+    @Test fun aStagedAudioMappingEditSurvivesAResumeAndIsDiscardedOnCancel() {
+        setField("advancedAudioChannelMappingSupported", true)
+        attachController()
+        val mapping = R.string.use_usage_content_type_routing_instead_of_stream_type
+        assertFalse(AirPlayPersistence.loadAdvancedAudioChannelMapping(activity))
+        invoke("openSettingsMenu")
+        switch(mapping).performClick()
+        // The image picker or a permission dialog came to the front and went away again.
+        invoke("onResume")
+        invoke("cancelSettingsEdits")
+        invoke("openSettingsMenu")
+        assertFalse(switch(mapping).isChecked)
+
+        switch(mapping).performClick()
+        invoke("onResume")
+        invoke("saveSettingsAndReconnect")
+        assertTrue(AirPlayPersistence.loadAdvancedAudioChannelMapping(activity))
     }
 
     @Test fun reopeningShowsSavedValuesFromTheMenuAndFromFullSettings() {
@@ -1311,6 +1351,33 @@ class CarPlayHostSettingsTest {
     private fun switch(description: Int) = views(menu()).filterIsInstance<Switch>()
         .single { it.contentDescription == activity.getString(description) }
     private fun radio(label: String) = views(menu()).filterIsInstance<RadioButton>().single { it.text == label }
+    private fun controls() = views(menu())
+        .filter { it is Switch || it is RadioButton || it is EditText || it is SeekBar }.toList()
+    private fun controlStates() = controls().map(::controlState) + gestureButton().text.toString()
+    private fun controlState(control: View): Any = when (control) {
+        is SeekBar -> control.progress
+        is EditText -> control.text.toString()
+        else -> (control as CompoundButton).isChecked
+    }
+    /** Edits [control] as a driver would; false when it did not take the edit. */
+    private fun editControl(control: View): Boolean {
+        val before = controlState(control)
+        when (control) {
+            is SeekBar -> control.performAccessibilityAction(
+                if (control.progress < control.max) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null)
+            is EditText -> control.setText("7")
+            else -> control.performClick()
+        }
+        return controlState(control) != before
+    }
+    private fun installBydSettingsApp() = shadowOf(activity.packageManager).installPackage(PackageInfo().apply {
+        packageName = "com.byd.carsettings"
+        applicationInfo = ApplicationInfo().apply {
+            packageName = "com.byd.carsettings"
+            flags = ApplicationInfo.FLAG_SYSTEM
+        }
+    })
     /** The text field beside a settings label. */
     private fun input(label: Int) = views(menu()).filterIsInstance<ViewGroup>()
         .filter { it.childCount == 2 && (it.getChildAt(0) as? TextView)?.text == activity.getString(label) }
