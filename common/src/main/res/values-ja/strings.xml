@@ -120,8 +120,8 @@
     <string name="settings_permissions_summary">DiPlay に必要な権限を 1 か所にまとめました。機能のスイッチは各機能に残ります。</string>
     <string name="settings_permission_overlay_missing">他のアプリの上に重ねて表示: 許可されていません。</string>
     <string name="settings_permission_overlay_open">他のアプリの上に重ねて表示を許可</string>
-    <string name="settings_permission_accessibility_missing">アクセシビリティサービスがオフです。USB の確認を自動で行えません。</string>
-    <string name="settings_permission_grant_adb_hint">ローカル ADB 経由でアクセシビリティ、使用状況へのアクセス、重ねて表示を許可します。システム設定とアプリの権限は上のボタンを使います。</string>
+    <string name="settings_permission_accessibility_missing">ユーザー補助サービスがオフです。USB の確認を自動で行えません。</string>
+    <string name="settings_permission_grant_adb_hint">ローカル ADB 経由でユーザー補助、使用状況へのアクセス、重ねて表示を許可します。システム設定とアプリの権限は上のボタンを使います。</string>
     <string name="settings_permission_grant_adb">ADB で権限を許可</string>
     <string name="settings_permission_open">権限を開く</string>
     <string name="app_settings">アプリの設定</string>

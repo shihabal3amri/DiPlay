@@ -121,10 +121,10 @@
     <string name="app_permissions">Quyền ứng dụng</string>
     <string name="settings_permissions">Quyền</string>
     <string name="settings_permissions_summary">Mọi quyền DiPlay cần, ở một nơi. Công tắc tính năng vẫn nằm trong tính năng của nó.</string>
-    <string name="settings_permission_overlay_missing">Vẽ đè lên ứng dụng khác: chưa được cho phép.</string>
-    <string name="settings_permission_overlay_open">Cho phép vẽ đè lên ứng dụng khác</string>
-    <string name="settings_permission_accessibility_missing">Dịch vụ trợ năng đang tắt. Không thể tự động xác nhận yêu cầu USB.</string>
-    <string name="settings_permission_grant_adb_hint">Cấp quyền trợ năng, quyền truy cập mức sử dụng và vẽ đè lên ứng dụng qua ADB cục bộ. Cài đặt hệ thống và quyền ứng dụng dùng các nút ở trên.</string>
+    <string name="settings_permission_overlay_missing">Hiển thị trên các ứng dụng khác: chưa cho phép.</string>
+    <string name="settings_permission_overlay_open">Cho phép hiển thị trên các ứng dụng khác</string>
+    <string name="settings_permission_accessibility_missing">Dịch vụ hỗ trợ tiếp cận đang tắt. Không thể tự động xác nhận lời nhắc USB.</string>
+    <string name="settings_permission_grant_adb_hint">Cấp quyền hỗ trợ tiếp cận, Quyền truy cập dữ liệu sử dụng và hiển thị trên các ứng dụng khác qua ADB cục bộ. Cài đặt hệ thống và quyền ứng dụng dùng các nút ở trên.</string>
     <string name="settings_permission_grant_adb">Cấp quyền qua ADB</string>
     <string name="settings_permission_open">Mở Quyền</string>
     <string name="app_settings">Cài đặt ứng dụng</string>

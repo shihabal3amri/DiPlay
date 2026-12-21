@@ -118,10 +118,10 @@
     <string name="app_permissions">أذونات التطبيق</string>
     <string name="settings_permissions">الأذونات</string>
     <string name="settings_permissions_summary">كل الأذونات التي يحتاجها DiPlay في مكان واحد. تبقى مفاتيح الميزات مع ميزاتها.</string>
-    <string name="settings_permission_overlay_missing">الرسم فوق التطبيقات الأخرى: غير مسموح.</string>
-    <string name="settings_permission_overlay_open">السماح بالرسم فوق التطبيقات الأخرى</string>
-    <string name="settings_permission_accessibility_missing">خدمة إمكانية الوصول متوقفة. لا يمكن تأكيد مطالبات USB تلقائيًا.</string>
-    <string name="settings_permission_grant_adb_hint">يمنح إمكانية الوصول والوصول إلى الاستخدام والرسم فوق التطبيقات عبر ADB المحلي. إعدادات النظام وأذونات التطبيق تستخدم الأزرار أعلاه.</string>
+    <string name="settings_permission_overlay_missing">الظهور فوق التطبيقات الأخرى: غير مسموح.</string>
+    <string name="settings_permission_overlay_open">السماح بالظهور فوق التطبيقات الأخرى</string>
+    <string name="settings_permission_accessibility_missing">خدمة تسهيل الاستخدام متوقفة. لا يمكن تأكيد طلب USB تلقائيًا.</string>
+    <string name="settings_permission_grant_adb_hint">يمنح خدمة تسهيل الاستخدام والوصول إلى الاستخدام والظهور فوق التطبيقات عبر ADB المحلي. إعدادات النظام وأذونات التطبيق تستخدم الأزرار أعلاه.</string>
     <string name="settings_permission_grant_adb">منح أذونات ADB</string>
     <string name="settings_permission_open">فتح الأذونات</string>
     <string name="app_settings">إعدادات التطبيق</string>

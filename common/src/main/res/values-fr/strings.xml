@@ -121,10 +121,10 @@
     <string name="app_permissions">Autorisations de l’app</string>
     <string name="settings_permissions">Autorisations</string>
     <string name="settings_permissions_summary">Toutes les autorisations dont DiPlay a besoin, au même endroit. Les réglages des fonctions restent avec leurs fonctions.</string>
-    <string name="settings_permission_overlay_missing">Affichage par-dessus les autres apps : non autorisé.</string>
-    <string name="settings_permission_overlay_open">Autoriser l’affichage par-dessus les autres apps</string>
-    <string name="settings_permission_accessibility_missing">Le service d’accessibilité est désactivé. Les invites USB ne peuvent pas être confirmées automatiquement.</string>
-    <string name="settings_permission_grant_adb_hint">Accorde l’accessibilité, l’accès à l’utilisation et l’affichage par-dessus les apps via l’ADB local. Les réglages système et les autorisations de l’app passent par les boutons ci-dessus.</string>
+    <string name="settings_permission_overlay_missing">Superposition aux autres apps : non autorisée.</string>
+    <string name="settings_permission_overlay_open">Autoriser la superposition aux autres apps</string>
+    <string name="settings_permission_accessibility_missing">Le service d’accessibilité est désactivé. La demande USB ne peut pas être confirmée automatiquement.</string>
+    <string name="settings_permission_grant_adb_hint">Accorde l’accessibilité, l’accès aux données d’utilisation et la superposition aux autres apps via l’ADB local. Les paramètres système et les autorisations de l’app passent par les boutons ci-dessus.</string>
     <string name="settings_permission_grant_adb">Accorder les autorisations ADB</string>
     <string name="settings_permission_open">Ouvrir Autorisations</string>
     <string name="app_settings">Paramètres de l’app</string>

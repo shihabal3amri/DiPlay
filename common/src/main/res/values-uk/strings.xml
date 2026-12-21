@@ -121,10 +121,10 @@
     <string name="app_permissions">Дозволи застосунку</string>
     <string name="settings_permissions">Дозволи</string>
     <string name="settings_permissions_summary">Усі дозволи, потрібні DiPlay, в одному місці. Перемикачі функцій залишаються з функціями.</string>
-    <string name="settings_permission_overlay_missing">Поверх інших застосунків: не дозволено.</string>
-    <string name="settings_permission_overlay_open">Дозволити поверх інших застосунків</string>
-    <string name="settings_permission_accessibility_missing">Служба доступності вимкнена. Підтвердження USB не можна прийняти автоматично.</string>
-    <string name="settings_permission_grant_adb_hint">Надає доступність, доступ до даних про використання й вивід поверх застосунків через локальний ADB. Системні налаштування й дозволи застосунку — кнопками вище.</string>
+    <string name="settings_permission_overlay_missing">Показ поверх інших застосунків: не дозволено.</string>
+    <string name="settings_permission_overlay_open">Дозволити показ поверх інших застосунків</string>
+    <string name="settings_permission_accessibility_missing">Служба спеціальних можливостей вимкнена. Підтвердження USB не можна прийняти автоматично.</string>
+    <string name="settings_permission_grant_adb_hint">Надає спеціальні можливості, доступ до даних використання й показ поверх інших застосунків через локальний ADB. Системні налаштування й дозволи застосунку — кнопками вище.</string>
     <string name="settings_permission_grant_adb">Надати дозволи через ADB</string>
     <string name="settings_permission_open">Відкрити дозволи</string>
     <string name="app_settings">Налаштування застосунку</string>

@@ -119,10 +119,10 @@
     <string name="app_permissions">Permessi app</string>
     <string name="settings_permissions">Permessi</string>
     <string name="settings_permissions_summary">Tutti i permessi necessari a DiPlay, in un unico posto. Gli interruttori delle funzioni restano con le loro funzioni.</string>
-    <string name="settings_permission_overlay_missing">Disegno sopra altre app: non consentito.</string>
-    <string name="settings_permission_overlay_open">Consenti disegno sopra altre app</string>
+    <string name="settings_permission_overlay_missing">Visualizza sopra altre app: non consentito.</string>
+    <string name="settings_permission_overlay_open">Consenti la visualizzazione sopra altre app</string>
     <string name="settings_permission_accessibility_missing">Il servizio di accessibilità è disattivato. Le richieste USB non possono essere confermate automaticamente.</string>
-    <string name="settings_permission_grant_adb_hint">Concede accessibilità, accesso all’utilizzo e disegno sopra le app tramite ADB locale. Impostazioni di sistema e permessi dell’app usano i pulsanti qui sopra.</string>
+    <string name="settings_permission_grant_adb_hint">Concede accessibilità, accesso ai dati di utilizzo e visualizzazione sopra altre app tramite ADB locale. Impostazioni di sistema e permessi dell’app usano i pulsanti qui sopra.</string>
     <string name="settings_permission_grant_adb">Concedi permessi ADB</string>
     <string name="settings_permission_open">Apri Permessi</string>
     <string name="app_settings">Impostazioni app</string>

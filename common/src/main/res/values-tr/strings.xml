@@ -115,10 +115,10 @@
     <string name="app_permissions">Uygulama izinleri</string>
     <string name="settings_permissions">İzinler</string>
     <string name="settings_permissions_summary">DiPlay’in ihtiyaç duyduğu tüm izinler tek yerde. Özellik anahtarları kendi özelliklerinde kalır.</string>
-    <string name="settings_permission_overlay_missing">Diğer uygulamaların üzerinde göster: izin verilmedi.</string>
-    <string name="settings_permission_overlay_open">Diğer uygulamaların üzerinde göstermeye izin ver</string>
+    <string name="settings_permission_overlay_missing">Diğer uygulamaların üzerinde görüntüleme: izin verilmedi.</string>
+    <string name="settings_permission_overlay_open">Diğer uygulamaların üzerinde görüntülemeye izin ver</string>
     <string name="settings_permission_accessibility_missing">Erişilebilirlik hizmeti kapalı. USB istemleri otomatik onaylanamaz.</string>
-    <string name="settings_permission_grant_adb_hint">Yerel ADB üzerinden erişilebilirlik, kullanım erişimi ve üzerinde gösterme izni verir. Sistem ayarları ve uygulama izinleri yukarıdaki düğmeleri kullanır.</string>
+    <string name="settings_permission_grant_adb_hint">Yerel ADB üzerinden erişilebilirlik, kullanım erişimi ve diğer uygulamaların üzerinde görüntüleme izni verir. Sistem ayarları ve uygulama izinleri yukarıdaki düğmeleri kullanır.</string>
     <string name="settings_permission_grant_adb">ADB izinlerini ver</string>
     <string name="settings_permission_open">İzinleri aç</string>
     <string name="app_settings">Uygulama ayarları</string>

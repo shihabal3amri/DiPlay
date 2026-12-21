@@ -120,8 +120,8 @@
     <string name="settings_permissions_summary">Все разрешения, нужные DiPlay, в одном месте. Переключатели функций остаются с функциями.</string>
     <string name="settings_permission_overlay_missing">Поверх других приложений: не разрешено.</string>
     <string name="settings_permission_overlay_open">Разрешить поверх других приложений</string>
-    <string name="settings_permission_accessibility_missing">Служба доступности выключена. Подтверждения USB нельзя принять автоматически.</string>
-    <string name="settings_permission_grant_adb_hint">Выдаёт доступность, доступ к данным об использовании и вывод поверх приложений через локальный ADB. Системные настройки и разрешения приложения — кнопками выше.</string>
+    <string name="settings_permission_accessibility_missing">Служба специальных возможностей выключена. Подтверждения USB нельзя принять автоматически.</string>
+    <string name="settings_permission_grant_adb_hint">Выдаёт специальные возможности, доступ к использованию и показ поверх других приложений через локальный ADB. Системные настройки и разрешения приложения — кнопками выше.</string>
     <string name="settings_permission_grant_adb">Выдать разрешения через ADB</string>
     <string name="settings_permission_open">Открыть разрешения</string>
     <string name="app_settings">Настройки приложения</string>

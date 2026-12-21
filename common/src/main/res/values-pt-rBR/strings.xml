@@ -124,7 +124,7 @@
     <string name="settings_permission_overlay_missing">Desenhar sobre outros apps: não permitido.</string>
     <string name="settings_permission_overlay_open">Permitir desenhar sobre outros apps</string>
     <string name="settings_permission_accessibility_missing">O serviço de acessibilidade está desativado. Os avisos USB não podem ser confirmados automaticamente.</string>
-    <string name="settings_permission_grant_adb_hint">Concede acessibilidade, acesso ao uso e desenhar sobre apps via ADB local. As configurações do sistema e as permissões do app usam os botões acima.</string>
+    <string name="settings_permission_grant_adb_hint">Concede acessibilidade, Acesso de uso e desenhar sobre apps via ADB local. As configurações do sistema e as permissões do app usam os botões acima.</string>
     <string name="settings_permission_grant_adb">Conceder permissões por ADB</string>
     <string name="settings_permission_open">Abrir Permissões</string>
     <string name="app_settings">Configurações do app</string>
