@@ -1040,4 +1040,11 @@
     <string name="settings_wifi_direct_unavailable">Недоступно</string>
     <string name="settings_wifi_direct_unsupported_help">В разделе «Настройка подключения» выберите «Встроенная точка доступа автомобиля» или «Существующая Wi-Fi / Одна LAN» и повторите попытку.</string>
     <string name="wired_teardown_pending">Завершение работы USB ещё выполняется. Отключите iPhone, подождите и нажмите «%1$s».</string>
+    <string name="settings_generic_cluster_mode">Карта приборной панели на втором экране (экспериментально)</string>
+    <string name="settings_generic_cluster_description">Для головных устройств, кроме BYD и Geely, где приборная панель — обычный второй экран. DiPlay открывает карту приборной панели с iPhone в полноэкранном окне на экране, выбранном ниже, без ADB. Окно закрывает всё, что автомобиль показывает на этом экране: если скорость или сигнальные лампы пропали, выключите эту функцию. На автомобиле пока не проверено. Переподключает CarPlay.</string>
+    <string name="settings_generic_cluster_display">Экран для карты приборной панели</string>
+    <string name="settings_generic_cluster_display_none">Не выбран</string>
+    <string name="settings_generic_cluster_no_display">На этом головном устройстве не найден второй экран, доступный приложениям.</string>
+    <string name="settings_generic_cluster_map_description">Показывает карту с iPhone на втором экране, выбранном выше.</string>
+    <string name="adb_cluster_open">Повторить показ карты на приборной панели</string>
 </resources>

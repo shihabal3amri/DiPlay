@@ -1329,14 +1329,14 @@ open class CarPlayHostActivity : ComponentActivity() {
                     AirPlayPersistence.loadAdvancedAudioChannelMapping(this)
         }
         val followClusterUsage = DiLink51ClusterLayout.automatic(this) ||
-            AirPlayPersistence.loadClusterSmallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO
+            GenericClusterDisplay.smallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO
         if (followClusterUsage && clusterMonitor == null) {
             clusterMonitor = DiLink51ClusterMonitor(this, ::onClusterActivityState).also { it.start() }
         } else if (!followClusterUsage) {
             clusterMonitor?.stop()
             clusterMonitor = null
         }
-        if (AirPlayPersistence.loadClusterSmallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO) {
+        if (GenericClusterDisplay.smallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO) {
             com.shilapi.xcertplay.hud.BydNavigationOutputs.setClusterNaviModeListener { mode ->
                 mainHandler.post { onAdbNaviMode(mode) }
             }
@@ -1394,7 +1394,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (mode == previous) return
         adbNaviMode = mode
         appendLog("Cluster map: ADB navi mode=${mode?.label ?: "unknown"}")
-        if (AirPlayPersistence.loadClusterSmallWindowMode(this) != CLUSTER_SMALL_WINDOW_AUTO) return
+        if (GenericClusterDisplay.smallWindowMode(this) != CLUSTER_SMALL_WINDOW_AUTO) return
         if (mode == com.shilapi.xcertplay.hud.BydClusterNaviMode.SMALL ||
             mode == com.shilapi.xcertplay.hud.BydClusterNaviMode.FULL) {
             applyClusterTurnOverlay()
@@ -1412,7 +1412,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (!AirPlayPersistence.loadClusterMapEnabled(this)) { dismissClusterPresentation(); return }
         if (state != previous || clusterWindowRefusals == 0 ||
             SystemClock.uptimeMillis() >= clusterWindowRetryAt) ensureClusterPresentation()
-        if (AirPlayPersistence.loadClusterSmallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO &&
+        if (GenericClusterDisplay.smallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO &&
             adbNaviMode == null &&
             (previous.smallWindow != state.smallWindow || previous.mapVisible != state.mapVisible)) {
             if (!state.mapVisible) {
@@ -1427,7 +1427,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
     }
 
-    private fun smallWindowActive(): Boolean = when (AirPlayPersistence.loadClusterSmallWindowMode(this)) {
+    private fun smallWindowActive(): Boolean = when (GenericClusterDisplay.smallWindowMode(this)) {
         CLUSTER_SMALL_WINDOW_ON -> true
         CLUSTER_SMALL_WINDOW_AUTO -> when (adbNaviMode) {
             com.shilapi.xcertplay.hud.BydClusterNaviMode.SMALL -> true
@@ -1643,7 +1643,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             if (AdbClusterRouter.enabled(this) && ClusterActivityOutput.hasConfirmedRoute() &&
                 !adbClusterConfigured && controller != null) {
                 ClusterActivityOutput.setStreamActive(false)
-                reconnectAfterLoss("DiLink 4 cluster confirmed; requesting its native stream")
+                reconnectAfterLoss((if (GenericClusterDisplay.isEnabled(this)) "Second-display" else "DiLink 4") +
+                    " cluster confirmed; requesting its native stream")
             } else if (clusterOutputReady() && !playerMode()) sink?.setSurface(SCREEN_TYPE_ALT, surface)
         }
         updateClusterMapShown()
@@ -1680,8 +1681,24 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (adbTargetMissing) appendLog("Cluster activity: the last route probe found no cluster display " +
             "(routeTarget=none; ${AdbClusterRouter.missingProbes} probes over " +
             "${AdbClusterRouter.missingSpanMillis / 1000} s, none found it this run); not requesting the 1920x720 stream")
+        // The second display the driver chose: the stream has that panel's shape, not BYD's fixed 1920x720.
+        // While the chosen display is not there, this unit gets the stream a unit without a cluster gets.
+        val genericCluster = GenericClusterDisplay.isEnabled(this) && AdbClusterRouter.enabled(this)
+        if (genericCluster) {
+            val stream = GenericClusterDisplay.streamConfig(this)
+            if (stream == null) {
+                appendLog("Cluster activity (second display): the chosen display is not there; not requesting its stream")
+            } else {
+                adbClusterConfigured = true
+                clusterStreamOnDisplay = true
+                MapMirrors.streamAspect = stream.widthPixels.toDouble() / stream.heightPixels
+                appendLog("Cluster activity (second display): requesting stream 111 at " +
+                    "${stream.widthPixels}x${stream.heightPixels}; safeArea=${stream.safeArea}; started without ADB")
+                return stream
+            }
+        }
         // 已选择的 ADB 路由使用固定尺寸，无需启动仪表 Activity 才能准备流参数。
-        if (!adbTargetMissing && AdbClusterRouter.enabled(this)) {
+        if (!adbTargetMissing && !genericCluster && AdbClusterRouter.enabled(this)) {
             adbClusterConfigured = true
             clusterStreamOnDisplay = true
             return DiLink4ClusterDisplay.streamConfig(AirPlayPersistence.loadClusterContent(this),
@@ -5655,7 +5672,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                     syncAirPlayDarkMode(ThemeModeDiagnostics.Source.SESSION_ACTIVE)
                     ensureClusterPresentation()
                     applyClusterTurnOverlay()
-                    if (AirPlayPersistence.loadClusterSmallWindowMode(this@CarPlayHostActivity) == CLUSTER_SMALL_WINDOW_AUTO &&
+                    if (GenericClusterDisplay.smallWindowMode(this@CarPlayHostActivity) == CLUSTER_SMALL_WINDOW_AUTO &&
                         requestedSmallWindowForStream != null &&
                         requestedSmallWindowForStream != smallWindowActive()) {
                         reconnectAfterLoss("Cluster small-window navi ${if (smallWindowActive()) "on" else "off"}")
@@ -5816,8 +5833,13 @@ open class CarPlayHostActivity : ComponentActivity() {
             return false
         }
         displayDiagnosticAttempt = DisplayDiagnosticSnapshot.currentAttempt(this)
-        adbClusterConfigured = AdbClusterRouter.enabled(this) && snapshot.controller.configuredClusterSize() ==
-            (DiLink4ClusterDisplay.STREAM_WIDTH to DiLink4ClusterDisplay.STREAM_HEIGHT)
+        // The stream the independent cluster window needs: BYD's 1920x720, or the chosen second display's own.
+        // A session whose stream 111 is another size is reconnected once that window confirms its display.
+        val windowStream = if (GenericClusterDisplay.isEnabled(this)) {
+            GenericClusterDisplay.streamConfig(this)?.let { it.widthPixels to it.heightPixels }
+        } else DiLink4ClusterDisplay.STREAM_WIDTH to DiLink4ClusterDisplay.STREAM_HEIGHT
+        adbClusterConfigured = AdbClusterRouter.enabled(this) && windowStream != null &&
+            snapshot.controller.configuredClusterSize() == windowStream
         controller = snapshot.controller
         updateClusterMapShown()
         // The host that started the session closed its log; video lines now belong in this one.

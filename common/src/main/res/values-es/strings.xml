@@ -1040,4 +1040,11 @@
     <string name="settings_wifi_direct_unavailable">No disponible</string>
     <string name="settings_wifi_direct_unsupported_help">En «Configuración de conexión», elige «Punto de acceso integrado del coche» o «Wi-Fi existente / Misma LAN» y reintenta.</string>
     <string name="wired_teardown_pending">La limpieza USB sigue en curso. Desconecta el iPhone, espera y pulsa «%1$s».</string>
+    <string name="settings_generic_cluster_mode">Mapa del panel de instrumentos en una segunda pantalla (experimental)</string>
+    <string name="settings_generic_cluster_description">Para unidades principales que no son BYD ni Geely y cuyo panel de instrumentos es una segunda pantalla normal. DiPlay abre el mapa del panel de instrumentos del iPhone en una ventana a pantalla completa en la pantalla que elijas abajo, sin ADB. La ventana tapa todo lo que el coche muestra ahí: si desaparecen la velocidad o los testigos de aviso, desactívalo. Aún no se ha confirmado en un coche. Reconecta CarPlay.</string>
+    <string name="settings_generic_cluster_display">Pantalla para el mapa del panel de instrumentos</string>
+    <string name="settings_generic_cluster_display_none">Sin elegir</string>
+    <string name="settings_generic_cluster_no_display">No se ha encontrado en esta unidad principal una segunda pantalla que las apps puedan usar.</string>
+    <string name="settings_generic_cluster_map_description">Muestra el mapa del iPhone en la segunda pantalla elegida arriba.</string>
+    <string name="adb_cluster_open">Reintentar el mapa del panel de instrumentos</string>
 </resources>

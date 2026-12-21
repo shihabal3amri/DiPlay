@@ -2493,9 +2493,24 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     render()
                 }
             }
+            // A second display the driver chooses. Only other makes are offered it, since BYD and Geely have their
+            // measured routes, and only while there is such a display or the route is on.
+            val genericCluster = GenericClusterDisplay.isEnabled(this)
+            val secondDisplays = if (GenericClusterDisplay.available(this))
+                GenericClusterDisplay.eligible(GenericClusterDisplay.candidates(this)) else emptyList()
+            if (genericCluster || secondDisplays.isNotEmpty()) {
+                reconnectingToggle(card, getString(R.string.settings_generic_cluster_mode),
+                    getString(R.string.settings_generic_cluster_description), genericCluster) {
+                    AirPlayPersistence.saveGenericClusterEnabled(this, it)
+                    ClusterActivityOutput.stopForSettings()
+                    render()
+                }
+                if (genericCluster) genericClusterDisplayChoice(card, secondDisplays)
+            }
             val adbCluster = AdbClusterRouter.enabled(this)
             if (adbCluster) {
-                card.addView(button(getString(R.string.adb_cluster_authorize), false) { authorizeClusterRouting() }, settingsButtonLayout())
+                // That route never uses ADB, so it has nothing to authorize.
+                if (!genericCluster) card.addView(button(getString(R.string.adb_cluster_authorize), false) { authorizeClusterRouting() }, settingsButtonLayout())
                 card.addView(button(getString(R.string.adb_cluster_open), false) { ClusterActivityOutput.retry(force = true) }, settingsButtonLayout())
             }
             if (adbCluster && !AirPlayPersistence.loadLegacyClusterEnabled(this) && com.shilapi.xcertplay.hud.BydOemClusterNavi.applicable(this)) {
@@ -2518,7 +2533,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 GeelyClusterDisplay.supported() && GeelyClusterDisplay.matches(clusterDisplay, clusterSize.x, clusterSize.y))
             val clusterMapEnabled = AirPlayPersistence.loadClusterMapEnabled(this)
             reconnectingToggle(card, getString(R.string.carplay_map_on_instrument_cluster_experimental),
-                if (clusterDisplay != null || adbCluster) getString(R.string.shows_the_iphone_s_cluster_map_on_the_instrument_cluster_c)
+                // BYD's steering-wheel menu is not there on another make's second display.
+                if (genericCluster && adbCluster) getString(R.string.settings_generic_cluster_map_description)
+                else if (clusterDisplay != null || adbCluster) getString(R.string.shows_the_iphone_s_cluster_map_on_the_instrument_cluster_c)
                 else getString(R.string.shows_the_iphone_s_cluster_map_virtual_stream_description),
                 clusterMapEnabled) {
                 AirPlayPersistence.saveClusterMapEnabled(this, it)
@@ -2717,19 +2734,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                                 render()
                                 markReconnectNeeded()
                             }, settingsButtonLayout())
-                            choice(card, getString(R.string.cluster_small_window_marker), listOf(
-                                getString(R.string.cluster_small_window_off),
-                                getString(R.string.cluster_small_window_on),
-                                getString(R.string.cluster_small_window_auto),
-                            ), AirPlayPersistence.loadClusterSmallWindowMode(this)) {
-                                AirPlayPersistence.saveClusterSmallWindowMode(this, it)
-                                render()
-                                markReconnectNeeded()
+                            // The small navigation window is BYD's; the second-display route has none.
+                            val smallWindowMode = GenericClusterDisplay.smallWindowMode(this)
+                            if (!genericCluster) {
+                                choice(card, getString(R.string.cluster_small_window_marker), listOf(
+                                    getString(R.string.cluster_small_window_off),
+                                    getString(R.string.cluster_small_window_on),
+                                    getString(R.string.cluster_small_window_auto),
+                                ), smallWindowMode) {
+                                    AirPlayPersistence.saveClusterSmallWindowMode(this, it)
+                                    render()
+                                    markReconnectNeeded()
+                                }
+                                card.addView(label(getString(R.string.cluster_small_window_marker_description), 14, MUTED).apply {
+                                    setPadding(0, dp(8), 0, dp(6))
+                                })
                             }
-                            card.addView(label(getString(R.string.cluster_small_window_marker_description), 14, MUTED).apply {
-                                setPadding(0, dp(8), 0, dp(6))
-                            })
-                            if (AirPlayPersistence.loadClusterSmallWindowMode(this) == 2) {
+                            if (smallWindowMode == 2) {
                                 val adbMode = BydNavigationOutputs.clusterNaviMode()
                                 if (adbMode != null) {
                                     card.addView(label(getString(R.string.cluster_small_window_adb_ok, adbMode.localizedLabel(this)), 14, MUTED)
@@ -2747,7 +2768,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                                         .apply { setPadding(0, dp(4), 0, dp(4)) })
                                 }
                             }
-                            if (AirPlayPersistence.loadClusterSmallWindowMode(this) != 0) {
+                            if (smallWindowMode != 0) {
                                 card.addView(overlaySliderRow(
                                     getString(R.string.cluster_small_window_horizontal),
                                     CarPlayClusterDisplay.markerXPercents,
@@ -5053,8 +5074,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (!AirPlayPersistence.loadClusterMapEnabled(this)) return false
         val adbCluster = AdbClusterRouter.enabled(this)
         if (DiLink51ClusterLayout.supported() && !adbCluster) return false
-        // The wheel map zoom is driven by BYD media/custom keys; the Geely cluster has no such source yet.
-        if (GeelyClusterDisplay.supported()) return false
+        // The wheel map zoom is driven by BYD media/custom keys; the Geely cluster has no such source yet,
+        // and neither has another make's second display.
+        if (GeelyClusterDisplay.supported() || GenericClusterDisplay.isEnabled(this)) return false
         return adbCluster || ClusterMapPresentation.findDisplay(this) != null
     }
 
@@ -6100,6 +6122,21 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             markReconnectNeeded()
         }, settingsButtonLayout())
         card.addView(label(getString(R.string.cluster_safe_area_hint), 14, MUTED))
+    }
+
+    // The driver names the display; nothing is chosen for them, since a wrong one would cover a passenger screen.
+    private fun genericClusterDisplayChoice(card: LinearLayout, displays: List<GenericClusterDisplay.Candidate>) {
+        if (displays.isEmpty()) {
+            card.addView(label(getString(R.string.settings_generic_cluster_no_display), 14, WARNING))
+            return
+        }
+        val chosen = GenericClusterDisplay.picked(this)
+        choice(card, getString(R.string.settings_generic_cluster_display),
+            listOf(getString(R.string.settings_generic_cluster_display_none)) + displays.map { it.label() },
+            displays.indexOfFirst { it.id == chosen?.id } + 1) { index ->
+            AirPlayPersistence.saveGenericClusterTarget(this, displays.getOrNull(index - 1))
+            ClusterActivityOutput.stopForSettings()
+        }
     }
 
     private fun openClusterSafeAreaEditor() {

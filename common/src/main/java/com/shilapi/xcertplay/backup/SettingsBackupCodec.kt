@@ -37,7 +37,8 @@ object SettingsBackupCodec {
         // With the values it saved: the three settings it changes travel too, and only the switch undoes them.
         "weak_device_mode", "weak_device_prev_display_scale_percent", "weak_device_prev_direct_video_output",
         "weak_device_prev_wireless_music_buffer_millis",
-        "adb_cluster_activity_enabled", "platform21_cluster_enabled", "center_map_overlay", "center_map_auto_hide",
+        "adb_cluster_activity_enabled", "platform21_cluster_enabled", "generic_cluster_enabled",
+        "center_map_overlay", "center_map_auto_hide",
         "center_map_follows_dashboard", "settings_gesture_fingers", "display_width_physical_mm",
         "display_physical_size_basis", "right_hand_drive", "hide_top_bar", "hide_bottom_bar",
         "temporary_system_bars",
@@ -68,7 +69,7 @@ object SettingsBackupCodec {
         "call_voice_filter", "call_speakerphone", "call_media_output",
         "smooth_video", "direct_video_output", "low_latency_decoder", "mtk_decoder_tuning", "fps_counter",
         "weak_device_mode", "weak_device_prev_direct_video_output",
-        "adb_cluster_activity_enabled", "platform21_cluster_enabled",
+        "adb_cluster_activity_enabled", "platform21_cluster_enabled", "generic_cluster_enabled",
         "center_map_overlay", "center_map_auto_hide", "center_map_follows_dashboard",
         "right_hand_drive", "hide_top_bar", "hide_bottom_bar", "temporary_system_bars",
         "harman_fullscreen", "carplay_same_task", "safe_area_draw_outside",

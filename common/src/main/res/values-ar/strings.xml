@@ -1085,4 +1085,10 @@
     <string name="settings_wifi_direct_unavailable">غير متاح</string>
     <string name="settings_wifi_direct_unsupported_help">اختر «نقطة اتصال السيارة المدمجة» أو «شبكة Wi-Fi موجودة / نفس الشبكة المحلية» في «إعداد الاتصال»، ثم أعد المحاولة.</string>
     <string name="wired_teardown_pending">لا يزال تنظيف USB جارياً. افصل iPhone وانتظر، ثم اضغط على «%1$s».</string>
+    <string name="settings_generic_cluster_mode">خريطة شاشة العدادات على شاشة ثانية (تجريبي)</string>
+    <string name="settings_generic_cluster_description">لوحدات القيادة من غير BYD وGeely التي تكون شاشة العدادات فيها شاشة ثانية عادية. يفتح DiPlay خريطة شاشة العدادات من iPhone في نافذة بملء الشاشة على الشاشة التي تختارها أدناه، دون ADB. تغطي النافذة كل ما تعرضه السيارة هناك: إذا اختفت السرعة أو أضواء التحذير، فأوقف هذا الخيار. لم يُتحقق منه على سيارة بعد. يعيد الاتصال بـ CarPlay.</string>
+    <string name="settings_generic_cluster_display">الشاشة المخصصة لخريطة شاشة العدادات</string>
+    <string name="settings_generic_cluster_display_none">لم تُحدَّد</string>
+    <string name="settings_generic_cluster_no_display">لم يُعثر في وحدة القيادة هذه على شاشة ثانية يمكن للتطبيقات استخدامها.</string>
+    <string name="settings_generic_cluster_map_description">يعرض خريطة iPhone على الشاشة الثانية المختارة أعلاه.</string>
 </resources>

@@ -1124,4 +1124,10 @@
     <string name="settings_wifi_direct_unavailable">Kullanılamıyor</string>
     <string name="settings_wifi_direct_unsupported_help">Bağlantı kurulumunda Aracın dahili erişim noktası veya Mevcut Wi-Fi / Aynı Yerel Ağ seçeneğini seçin, ardından tekrar deneyin.</string>
     <string name="wired_teardown_pending">USB temizliği hâlâ sürüyor. iPhone bağlantısını kesin, bekleyin ve “%1$s” seçeneğine dokunun.</string>
+    <string name="settings_generic_cluster_mode">İkinci ekranda gösterge haritası (deneysel)</string>
+    <string name="settings_generic_cluster_description">BYD ve Geely dışındaki, gösterge paneli sıradan bir ikinci ekran olan ana üniteler içindir. DiPlay, iPhone\'un gösterge haritasını aşağıda seçtiğiniz ekranda ADB olmadan tam ekran bir pencerede açar. Pencere, aracın o ekranda gösterdiği her şeyi kapatır: hız veya uyarı lambaları kaybolursa bunu kapatın. Henüz bir araçta doğrulanmadı. CarPlay\'i yeniden bağlar.</string>
+    <string name="settings_generic_cluster_display">Gösterge haritası için ekran</string>
+    <string name="settings_generic_cluster_display_none">Seçilmedi</string>
+    <string name="settings_generic_cluster_no_display">Bu ana ünitede uygulamaların kullanabileceği ikinci bir ekran bulunamadı.</string>
+    <string name="settings_generic_cluster_map_description">iPhone\'un haritasını yukarıda seçilen ikinci ekranda gösterir.</string>
 </resources>

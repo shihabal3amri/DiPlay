@@ -302,6 +302,10 @@ internal class ClusterMapPresentation(
 
         fun diagnosticReport(context: Context): String = buildString {
             appendLine("clusterEnabled=${AirPlayPersistence.loadClusterMapEnabled(context)}")
+            appendLine("genericClusterEnabled=${GenericClusterDisplay.isEnabled(context)} " +
+                "available=${GenericClusterDisplay.available(context)} " +
+                "chosen=${AirPlayPersistence.loadGenericClusterTarget(context)?.let { "${it.id}:${it.name} ${it.width}x${it.height}" } ?: "none"} " +
+                "present=${GenericClusterDisplay.picked(context) != null}")
             appendLine("projectionShapeRequested=${com.shilapi.xcertplay.hud.BydOutputSettings.clusterProjectionShape(context)} (request, not measured vehicle state)")
             appendLine("playerSelected=${com.shilapi.xcertplay.airplay.ClusterPlayerSettings.selected(context)}")
             appendLine("playerFitVisible=${com.shilapi.xcertplay.airplay.ClusterPlayerSettings.fitVisible(context)} (foreground only; native composition unchanged)")

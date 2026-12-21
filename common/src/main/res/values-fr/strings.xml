@@ -1133,4 +1133,10 @@
     <string name="settings_call_media_output">Appels via la sortie multimédia (expérimental)</string>
     <string name="settings_call_media_output_description">Pour un autoradio où la musique s’entend mais où les appels CarPlay sont muets : diffuse les appels comme la musique, sans le mode appel d’Android, et les enregistre avec le micro simple. La réduction d’écho et de bruit propre à Android pour les appels ne fonctionne pas : activez donc l’annulation d’écho des appels si votre interlocuteur entend un écho. L’appel suit le volume multimédia. Sans effet tant que « Audio téléphone de la voiture pour les appels CarPlay » est activé. Laissez désactivé si les appels ont déjà du son. S’applique dès le prochain appel.</string>
     <string name="wired_teardown_pending">Le nettoyage USB est toujours en cours. Débranchez l’iPhone, attendez, puis touchez « %1$s ».</string>
+    <string name="settings_generic_cluster_mode">Carte du combiné sur un second écran (expérimental)</string>
+    <string name="settings_generic_cluster_description">Pour les autoradios autres que BYD et Geely dont le combiné d’instruments est un second écran ordinaire. DiPlay ouvre la carte du combiné de l’iPhone dans une fenêtre plein écran sur l’écran choisi ci-dessous, sans ADB. La fenêtre recouvre tout ce que la voiture y affiche : si la vitesse ou les témoins d’alerte disparaissent, désactivez cette option. Pas encore confirmé sur une voiture. Reconnecte CarPlay.</string>
+    <string name="settings_generic_cluster_display">Écran pour la carte du combiné</string>
+    <string name="settings_generic_cluster_display_none">Non choisi</string>
+    <string name="settings_generic_cluster_no_display">Aucun second écran utilisable par les apps n’a été trouvé sur cet autoradio.</string>
+    <string name="settings_generic_cluster_map_description">Affiche la carte de l’iPhone sur le second écran choisi ci-dessus.</string>
 </resources>

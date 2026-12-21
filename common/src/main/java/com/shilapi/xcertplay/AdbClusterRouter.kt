@@ -19,6 +19,9 @@ internal object AdbClusterRouter {
     fun enabled(context: Context): Boolean {
         if (DiLink51ClusterLayout.supported()) return false
         val public = ClusterMapPresentation.findDisplay(context)
+        // The route for a second display the driver chose owns the independent task too, without ADB (see
+        // launch() below). It is never on for a BYD or Geely unit, and a matched OEM display still wins.
+        if (GenericClusterDisplay.isEnabled(context)) return public == null
         if (AirPlayPersistence.loadLegacyClusterEnabled(context)) {
             // Only the measured projection may use the independent task; public 5/5.1 wins.
             return (public == null || DiLink4ClusterDisplay.matches(public.name,
@@ -132,6 +135,13 @@ internal object AdbClusterRouter {
     }
 
     fun launch(context: Context, token: String, holdStockMap: Boolean = true, prepare: (Int) -> Boolean): Result {
+        // The driver-chosen second display: started directly, with no ADB and no stock-map hold. Taken before
+        // any LocalAdb use, so this route never opens an ADB connection.
+        if (GenericClusterDisplay.isEnabled(context)) {
+            val result = GenericClusterDisplay.launch(context, token, prepare)
+            runCatching { File(context.filesDir, REPORT).writeText(result.report) }
+            return result
+        }
         var success = false
         val text = buildString {
             appendLine("ADB direct cluster launch capturedAt=${java.util.Date()}")

@@ -1139,4 +1139,10 @@
     <string name="settings_wifi_direct_unavailable">Không khả dụng</string>
     <string name="settings_wifi_direct_unsupported_help">Trong «Thiết lập kết nối», chọn «Điểm phát sóng tích hợp của xe» hoặc «Wi-Fi có sẵn / Cùng mạng LAN», rồi thử lại.</string>
     <string name="wired_teardown_pending">Vẫn đang dọn dẹp kết nối USB. Hãy rút iPhone, chờ một lát rồi nhấn “%1$s”.</string>
+    <string name="settings_generic_cluster_mode">Bản đồ cụm đồng hồ trên màn hình thứ hai (thử nghiệm)</string>
+    <string name="settings_generic_cluster_description">Dành cho hệ thống giải trí không phải BYD hay Geely, nơi cụm đồng hồ là một màn hình thứ hai thông thường. DiPlay mở bản đồ cụm đồng hồ của iPhone trong một cửa sổ toàn màn hình trên màn hình bạn chọn bên dưới, không cần ADB. Cửa sổ che mọi thứ xe hiển thị ở đó: nếu tốc độ hoặc đèn cảnh báo biến mất, hãy tắt tùy chọn này. Chưa được xác nhận trên xe. Kết nối lại CarPlay.</string>
+    <string name="settings_generic_cluster_display">Màn hình cho bản đồ cụm đồng hồ</string>
+    <string name="settings_generic_cluster_display_none">Chưa chọn</string>
+    <string name="settings_generic_cluster_no_display">Không tìm thấy màn hình thứ hai nào mà ứng dụng có thể dùng trên hệ thống giải trí này.</string>
+    <string name="settings_generic_cluster_map_description">Hiển thị bản đồ của iPhone trên màn hình thứ hai đã chọn ở trên.</string>
 </resources>
