@@ -1098,6 +1098,8 @@
     <string name="settings_launcher_bubble_unlocked">Place déverrouillée</string>
     <string name="settings_launcher_bubble_hold_to_lock">Maintenir pour verrouiller</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Maintenir pour déverrouiller</string>
+    <string name="settings_video_lifecycle_guard">Protection du cycle de vie du décodeur vidéo (expérimental)</string>
+    <string name="settings_video_lifecycle_guard_description">Traite l’un après l’autre le démarrage et la libération des décodeurs vidéo, et reporte les demandes répétées tant qu’une opération native est occupée. Ne peut pas annuler un appel de pilote bloqué. Désactivé par défaut ; s’applique à la prochaine connexion.</string>
     <string name="settings_hotspot_interface">Interface du point d’accès (facultatif)</string>
     <string name="settings_hotspot_interface_description">Uniquement pour les autoradios qui font fonctionner leur point d’accès sur une interface réseau qu’Android ne signale pas comme point d’accès Wi-Fi, par exemple eth0.3 sur certains Geely, Lynk &amp; Co et autres autoradios Qualcomm. Laissez vide pour la trouver automatiquement.</string>
     <string name="settings_existing_wifi_interface">Interface réseau (facultatif)</string>

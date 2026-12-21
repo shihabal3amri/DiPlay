@@ -1073,6 +1073,8 @@
     <string name="settings_launcher_bubble_unlocked">Lugar destravado</string>
     <string name="settings_launcher_bubble_hold_to_lock">Segure para travar</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Segure para destravar</string>
+    <string name="settings_video_lifecycle_guard">Proteção do ciclo de vida do decodificador de vídeo (experimental)</string>
+    <string name="settings_video_lifecycle_guard_description">Processa em sequência a inicialização e a liberação dos decodificadores de vídeo e adia pedidos repetidos enquanto uma operação nativa está ocupada. Não consegue cancelar uma chamada de driver travada. Desligado por padrão; vale na próxima conexão.</string>
 
     <string name="settings_hotspot_interface">Interface de hotspot (opcional)</string>
     <string name="settings_hotspot_interface_description">Só para centrais que rodam o hotspot em uma interface de rede que o Android não relata como hotspot Wi-Fi, por exemplo eth0.3 em algumas unidades Geely, Lynk &amp; Co e outras Qualcomm. Deixe vazio para encontrá-la automaticamente.</string>

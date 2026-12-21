@@ -1090,6 +1090,8 @@
     <string name="settings_launcher_bubble_unlocked">Đã mở khóa vị trí</string>
     <string name="settings_launcher_bubble_hold_to_lock">Giữ để khóa</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Giữ để mở khóa</string>
+    <string name="settings_video_lifecycle_guard">Bảo vệ vòng đời bộ giải mã video (thử nghiệm)</string>
+    <string name="settings_video_lifecycle_guard_description">Xử lý lần lượt việc khởi động và giải phóng bộ giải mã video, đồng thời hoãn các yêu cầu lặp lại khi một thao tác gốc đang bận. Không thể hủy một lệnh gọi trình điều khiển bị treo. Mặc định tắt; áp dụng ở lần kết nối tiếp theo.</string>
     <string name="settings_hotspot_interface">Giao diện mạng điểm phát sóng (tùy chọn)</string>
     <string name="settings_hotspot_interface_description">Chỉ dành cho hệ thống giải trí chạy điểm phát sóng trên giao diện mạng mà Android không nhận là điểm phát sóng Wi-Fi, ví dụ eth0.3 trên một số xe Geely, Lynk &amp; Co và các thiết bị Qualcomm khác. Để trống để tự động tìm.</string>
     <string name="settings_existing_wifi_interface">Giao diện mạng (tùy chọn)</string>
