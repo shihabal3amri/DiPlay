@@ -75,6 +75,7 @@ class VideoResourceListenerRelayTest {
                 if (session == null) Thread.sleep(5)
             }
             val active = session ?: error("Service did not accept the test connection")
+            assertSame("the service's body budget did not reach the session", service.controlBodyBudget, active.controlBodyBudget)
             CarPlayController::class.java.getDeclaredField("activeSession").apply { isAccessible = true }.set(controller, active)
             val actualListener = AirPlaySession::class.java.getDeclaredField("listener").apply { isAccessible = true }
                 .get(active) as AirPlaySessionListener
