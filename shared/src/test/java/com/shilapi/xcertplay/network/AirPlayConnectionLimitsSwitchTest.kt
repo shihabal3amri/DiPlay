@@ -186,6 +186,9 @@ class AirPlayConnectionLimitsSwitchTest {
         connect(1)
         waitFor { report.any { "dropped reason=connection_limit" in it } }
         assertTrue(report.toString(), report.any { "dropped reason=connection_limit" in it })
+        // The report line comes just before the app would be told.
+        Thread.sleep(300)
+        assertEquals("connections reported as ended by the cap", 0, ended.size)
 
         // A connection that its peer closes is still reported, as without the limits, and it is the only one.
         clients.last().close()

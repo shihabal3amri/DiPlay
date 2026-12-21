@@ -28,7 +28,11 @@ class AirPlayPrePairWatchdogTest {
                 PairingStore(), null, object : AirPlaySessionListener {}, object : AirPlayMediaHandler {},
                 listenerIdentity = AirPlayListenerIdentity(1))
             val watchdog = ReflectionHelpers.getField<ScheduledThreadPoolExecutor>(service, "prePairWatchdog")
-            Socket(loopback, service.boundPort()!!).close()
+            val client = Socket(loopback, service.boundPort()!!)
+            val queuedBy = System.nanoTime() + 5_000_000_000L
+            while (watchdog.queue.isEmpty() && System.nanoTime() < queuedBy) Thread.sleep(20)
+            assertEquals("watchdog tasks queued for the open connection", 1, watchdog.queue.size)
+            client.close()
             val deadline = System.nanoTime() + 5_000_000_000L
             while (watchdog.queue.size != 0 && System.nanoTime() < deadline) Thread.sleep(20)
             assertEquals("watchdog tasks still queued after the session ended", 0, watchdog.queue.size)
