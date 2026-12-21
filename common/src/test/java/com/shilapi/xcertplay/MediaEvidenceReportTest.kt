@@ -8,6 +8,7 @@ import com.shilapi.xcertplay.airplay.AudioStreamId
 import com.shilapi.xcertplay.airplay.ScreenCodec
 import com.shilapi.xcertplay.airplay.ScreenStream
 import com.shilapi.xcertplay.media.AndroidMediaSink
+import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -30,53 +31,73 @@ import org.robolectric.annotation.Config
 @Config(sdk = [29], manifest = Config.NONE)
 class MediaEvidenceReportTest {
     private val key = ByteArray(32) { it.toByte() }
-    private val lines = CopyOnWriteArrayList<String>()
 
     @Test fun aCallsFocusRequestReachesTheSavedLog() {
+        val lines = CopyOnWriteArrayList<String>()
         val sink = AndroidMediaSink(context = RuntimeEnvironment.getApplication(), audioFocusEnabled = true,
             onAudioDiagnostic = lines::add)
         try {
             sink.onAudioStarted(AudioStreamId(100, "telephony"),
                 AudioFormat(AudioCodecKind.LPCM, 16_000, 1, 100, "telephony"), 0)
-            assertSaved(waitFor { it.startsWith("Audio: focus requested channel=") })
+            assertSaved(lines.waitFor(10) { it.startsWith("Audio: focus requested channel=") })
         } finally { sink.close() }
     }
 
     @Test fun decryptTimesAndCipherOfMusicReachTheSavedLog() {
         val header = ByteArray(12).also { it[0] = 0x80.toByte() }
         val packet = header + AirPlayCrypto.chachaSeal(key, ByteArray(12), ByteArray(1416), header.copyOfRange(4, 12)) + ByteArray(8)
-        val stream = AudioStream(key, 100, lines::add)
-        try {
-            val (port, _) = stream.listen(object : AudioStream.Listener {})
-            DatagramSocket().use { it.send(DatagramPacket(packet, packet.size, InetAddress.getLoopbackAddress(), port)) }
-            assertSaved(waitFor { it.contains(" chacha=") })
-        } finally { stream.close() }
-        assertSaved(waitFor { it.startsWith("Receive: audio ") && it.contains(" decryptAvgUs=") })
+        val lines = untilCipherNamed { lines ->
+            val stream = AudioStream(key, 100, lines::add)
+            try {
+                val (port, _) = stream.listen(object : AudioStream.Listener {})
+                DatagramSocket().use { it.send(DatagramPacket(packet, packet.size, InetAddress.getLoopbackAddress(), port)) }
+                lines.waitFor(3, CIPHER)
+            } finally { stream.close() }
+        }
+        assertSaved(lines.first(CIPHER))
+        assertSaved(lines.waitFor(10) { it.startsWith("Receive: audio ") && it.contains(" decryptAvgUs=") })
     }
 
     @Test fun theCipherOfThePictureReachesTheSavedLog() {
         val plain = byteArrayOf(0, 0, 0, 2, 0x65, 0x11)
         val header = ByteArray(128).also { it[0] = (plain.size + ScreenCodec.TAG_SIZE).toByte() }
-        val stream = ScreenStream(key, InetAddress.getLoopbackAddress(), lines::add)
-        try {
-            val port = stream.listen(object : ScreenStream.Listener {})
-            Socket(InetAddress.getLoopbackAddress(), port).use { socket ->
-                socket.getOutputStream().write(header + AirPlayCrypto.chachaSeal(key, AirPlayCrypto.nonce64(0), plain, header))
-                assertSaved(waitFor { it.contains(" chacha=") })
-            }
-        } finally { stream.close() }
+        val frame = header + AirPlayCrypto.chachaSeal(key, AirPlayCrypto.nonce64(0), plain, header)
+        val lines = untilCipherNamed { lines ->
+            val stream = ScreenStream(key, InetAddress.getLoopbackAddress(), lines::add)
+            try {
+                val port = stream.listen(object : ScreenStream.Listener {})
+                Socket(InetAddress.getLoopbackAddress(), port).use { socket ->
+                    socket.getOutputStream().write(frame)
+                    lines.waitFor(3, CIPHER)
+                }
+            } finally { stream.close() }
+        }
+        assertSaved(lines.first(CIPHER))
     }
 
-    private fun waitFor(wanted: (String) -> Boolean): String {
-        val deadline = System.nanoTime() + 10_000_000_000L
+    /**
+     * The lines of the first [stream] that named its cipher. macOS can give a stream a port another program already
+     * holds on 127.0.0.1; that program then gets what is sent there, or refuses it.
+     */
+    private fun untilCipherNamed(stream: (MutableList<String>) -> String?): List<String> {
+        repeat(5) {
+            val lines = CopyOnWriteArrayList<String>()
+            if (try { stream(lines) } catch (_: IOException) { null } != null) return lines
+        }
+        throw AssertionError("five streams in a row did not name their cipher")
+    }
+
+    private fun List<String>.waitFor(seconds: Long, wanted: (String) -> Boolean): String? {
+        val deadline = System.nanoTime() + seconds * 1_000_000_000L
         while (System.nanoTime() < deadline) {
-            lines.firstOrNull(wanted)?.let { return it }
+            firstOrNull(wanted)?.let { return it }
             Thread.sleep(10)
         }
-        throw AssertionError("no such line in $lines")
+        return null
     }
 
-    private fun assertSaved(line: String) {
+    private fun assertSaved(line: String?) {
+        checkNotNull(line) { "the line was never written" }
         assertTrue("must fit the export cap: $line", line.length < 700)
         val folder = Files.createTempDirectory("diplay-media-evidence").toFile()
         try {
@@ -88,5 +109,9 @@ class MediaEvidenceReportTest {
             }
             assertEquals(listOf("header", line), file.readLines())
         } finally { folder.deleteRecursively() }
+    }
+
+    private companion object {
+        val CIPHER = { line: String -> line.contains(" chacha=") }
     }
 }
