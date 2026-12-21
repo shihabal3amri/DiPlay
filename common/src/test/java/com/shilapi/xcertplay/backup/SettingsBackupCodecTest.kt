@@ -31,6 +31,21 @@ class SettingsBackupCodecTest {
         assertTrue(airplay.getBoolean("navigation_prompt_audio_focus"))
     }
 
+    // With only the DiLink 4 switches in a backup, a restore could turn one of them on beside this one.
+    @Test
+    fun theSecondDisplaySwitchTravelsWithTheOtherRoutesButNotTheDisplayOfThisHeadUnit() {
+        AirPlayPersistence.saveGenericClusterEnabled(context, true)
+        prefs("xcertplay_airplay").edit().putInt("generic_cluster_display_id", 2)
+            .putString("generic_cluster_display_name", "HDMI Screen").apply()
+        val document = JSONObject(String(SettingsBackupCodec.export(context, "0.2.22")))
+        val airplay = document.getJSONObject("settings").getJSONObject("xcertplay_airplay")
+        assertTrue(airplay.getBoolean("generic_cluster_enabled"))
+        assertFalse(airplay.getBoolean("adb_cluster_activity_enabled"))
+        assertFalse(airplay.getBoolean("platform21_cluster_enabled"))
+        assertFalse(airplay.has("generic_cluster_display_id"))
+        assertFalse(airplay.has("generic_cluster_display_name"))
+    }
+
     @Test
     fun exportOmitsSensitiveAndNavigationKeys() {
         prefs("xcertplay_airplay").edit()
