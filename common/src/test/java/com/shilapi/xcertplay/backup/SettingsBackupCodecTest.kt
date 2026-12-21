@@ -350,6 +350,9 @@ class SettingsBackupCodecTest {
             assertEquals(key, 1, import(key, "true").applied)
         }
         assertTrue(AirPlayPersistence.loadFitScreenShape(context))
+        assertEquals(0, import("bluetooth_auto_on", "1").applied)
+        assertEquals(1, import("bluetooth_auto_on", "true").applied)
+        assertTrue(AirPlayPersistence.loadBluetoothAutoOn(context))
         // Read with getInt.
         for (wrong in listOf("\"-6\"", "-6.5", "true")) {
             prefs("xcertplay_airplay").edit().clear().commit()

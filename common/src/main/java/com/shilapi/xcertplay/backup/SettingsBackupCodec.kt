@@ -45,6 +45,7 @@ object SettingsBackupCodec {
         "declare_automatic_appearance",
         "black_corner_radius_dp", "fit_screen_shape",
         "adapt_pip_resolution", "auto_start_on_boot", "bt_suspend_during_carplay", "hide_byd_call_popup",
+        "bluetooth_auto_on",
         "launcher_bubble", "launcher_bubble_size",
         "bt_suspend_delay_seconds", "location_reporting_enabled", "external_controller", "usb_charging_current",
     )
@@ -71,7 +72,7 @@ object SettingsBackupCodec {
         "right_hand_drive", "hide_top_bar", "hide_bottom_bar", "temporary_system_bars",
         "harman_fullscreen", "carplay_same_task", "safe_area_draw_outside",
         "main_display_disable_safe_area", "declare_automatic_appearance", "fit_screen_shape",
-        "adapt_pip_resolution", "auto_start_on_boot", "bt_suspend_during_carplay",
+        "adapt_pip_resolution", "auto_start_on_boot", "bt_suspend_during_carplay", "bluetooth_auto_on",
         "hide_byd_call_popup", "launcher_bubble",
         "location_reporting_enabled", "external_controller",
     )

@@ -181,6 +181,8 @@
     <string name="connect_when_diplay_opens">DiPlay起動時に接続</string>
     <string name="connect_when_iphone_bluetooth_connects">選択したiPhoneが再接続したら接続</string>
     <string name="connect_when_iphone_bluetooth_connects_description">車の起動後、選択したiPhoneがBluetoothで接続したらDiPlayを開いてワイヤレスCarPlayを開始します。一部の車載端末ではバックグラウンドからの起動が制限されます。</string>
+    <string name="settings_bluetooth_auto_on">Bluetoothを自動でオンにする</string>
+    <string name="settings_bluetooth_auto_on_description">車のスリープ中にAndroidのBluetoothがオフになる車載端末向けです。DiPlayを開いたとき、またはワイヤレスCarPlayを開始するときにBluetoothがオフなら、DiPlayがオンにします。DiPlayの動作中にBluetoothをオフにした場合は、車がスリープから復帰するか、DiPlayが再起動するまでオフのままです。Android 13以降ではADBが必要です。</string>
     <string name="connect_with_usb">USBで接続</string>
     <string name="connect_your_iphone_with_a_usb_cable">USBケーブルでiPhoneを接続してください</string>
     <string name="connecting_bluetooth">Bluetooth接続中</string>

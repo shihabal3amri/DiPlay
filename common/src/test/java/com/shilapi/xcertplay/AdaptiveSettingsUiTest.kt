@@ -910,6 +910,8 @@ class AdaptiveSettingsUiTest {
         assertTrue(connection.any { it.startsWith(text(R.string.settings_usb_charging)) })
         assertTrue(text(R.string.settings_ask_which_iphone) in connection)
         assertFalse(text(R.string.settings_ask_which_iphone) in advanced)
+        assertTrue(text(R.string.settings_bluetooth_auto_on) in connection)
+        assertFalse(text(R.string.settings_bluetooth_auto_on) in advanced)
         assertFalse(advanced.any { it.startsWith(text(R.string.settings_usb_charging)) })
         assertTrue(audio.any { it.startsWith(text(R.string.settings_navigation_attenuation)) })
         assertFalse(advanced.any { it.startsWith(text(R.string.settings_navigation_attenuation)) })

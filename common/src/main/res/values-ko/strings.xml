@@ -183,6 +183,8 @@
     <string name="connect_when_diplay_opens">DiPlay를 열 때 연결</string>
     <string name="connect_when_iphone_bluetooth_connects">선택한 iPhone이 다시 연결되면 연결</string>
     <string name="connect_when_iphone_bluetooth_connects_description">차량이 깨어난 후 DiPlay를 열고, 선택한 iPhone이 Bluetooth로 연결되면 무선 CarPlay를 시작합니다. 일부 헤드 유닛은 백그라운드 실행을 제한합니다.</string>
+    <string name="settings_bluetooth_auto_on">Bluetooth 자동으로 켜기</string>
+    <string name="settings_bluetooth_auto_on_description">차량이 절전 상태일 때 Android Bluetooth를 끄는 헤드 유닛용입니다. DiPlay를 열거나 무선 CarPlay를 시작할 때 Bluetooth가 꺼져 있으면 DiPlay가 켭니다. DiPlay가 실행 중일 때 Bluetooth를 끄면 차량이 절전 상태에서 깨어나거나 DiPlay가 다시 시작될 때까지 꺼진 상태로 유지됩니다. Android 13 이상에서는 ADB가 필요합니다.</string>
     <string name="connect_with_usb">USB로 연결</string>
     <string name="connect_your_iphone_with_a_usb_cable">USB 케이블로 iPhone 연결</string>
     <string name="connecting_bluetooth">Bluetooth 연결 중</string>

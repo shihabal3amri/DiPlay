@@ -184,6 +184,8 @@
     <string name="connect_when_diplay_opens">Kết nối khi mở DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Kết nối khi iPhone đã chọn kết nối lại</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Sau khi xe khởi động, mở DiPlay và bắt đầu CarPlay không dây khi iPhone đã chọn kết nối qua Bluetooth. Một số hệ thống giải trí hạn chế khởi chạy ở chế độ nền.</string>
+    <string name="settings_bluetooth_auto_on">Tự động bật Bluetooth</string>
+    <string name="settings_bluetooth_auto_on_description">Dành cho hệ thống giải trí tắt Bluetooth của Android khi xe ở chế độ ngủ. Nếu Bluetooth đang tắt khi mở DiPlay hoặc khi bắt đầu CarPlay không dây, DiPlay sẽ bật Bluetooth. Nếu bạn tắt Bluetooth trong khi DiPlay đang chạy, Bluetooth vẫn tắt cho đến khi xe thoát khỏi chế độ ngủ hoặc DiPlay khởi động lại. Trên Android 13 trở lên cần ADB.</string>
     <string name="connect_with_usb">Kết nối bằng USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Kết nối iPhone bằng cáp USB</string>
     <string name="connecting_bluetooth">Đang kết nối Bluetooth</string>
