@@ -721,6 +721,9 @@ open class CarPlayHostActivity : ComponentActivity() {
     // composes nothing and reads nothing.
     private var sidePanelCompose: androidx.compose.ui.platform.ComposeView? = null
     private var sidePanelModel: com.shilapi.xcertplay.panel.SidePanelModel? = null
+    // The tiles' colours as Compose state, so a day/night change repaints the composed tiles, not only the card.
+    private val sidePanelTilePalette =
+        androidx.compose.runtime.mutableStateOf<com.shilapi.xcertplay.panel.TilePalette?>(null)
     // The side panel's whole screen in window pixels and the panel edge that faces CarPlay (Gravity.START when
     // the panel is right of CarPlay, END when left of it, TOP when below it), for dragging that edge.
     private var sidePanelScreen: RectF? = null
@@ -2349,10 +2352,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         val panel = sidePanel ?: return
         val model = com.shilapi.xcertplay.panel.SidePanelModel(com.shilapi.xcertplay.panel.SidePanelLayoutStore.load(this))
             .also { it.context = applicationContext }
+        sidePanelTilePalette.value = sidePanelPalette()
         val compose = androidx.compose.ui.platform.ComposeView(this).apply {
             setViewViewTreeOwners()
             setContent {
-                com.shilapi.xcertplay.panel.SidePanelPanel(model, sidePanelPalette())
+                sidePanelTilePalette.value?.let { com.shilapi.xcertplay.panel.SidePanelPanel(model, it) }
             }
         }
         sidePanelModel = model
@@ -2994,11 +2998,16 @@ open class CarPlayHostActivity : ComponentActivity() {
                 (group.getChildAt(1) as? TextView)?.setTextColor(MENU_PRIMARY)
             }
         }
-        sidePanel?.let { panel ->
-            panel.background = sidePanelBackground()
-            sidePanelModel?.refreshTheme()
-        }
+        repaintSidePanel()
         (picturePanel as? CarPlayPicturePanel)?.applyPalette(overlayPalette)
+    }
+
+    // The card and, once composed, the tiles follow the app theme.
+    private fun repaintSidePanel() {
+        val panel = sidePanel ?: return
+        panel.background = sidePanelBackground()
+        if (sidePanelCompose != null) sidePanelTilePalette.value = sidePanelPalette()
+        sidePanelModel?.refreshTheme()
     }
 
     private inline fun <reified T : View> findDescendant(root: View): T? =
