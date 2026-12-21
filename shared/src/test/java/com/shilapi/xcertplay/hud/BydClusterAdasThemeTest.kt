@@ -527,6 +527,30 @@ class BydClusterAdasThemeTest {
         assertEquals(emptyList<String>(), translate.list()!!.toList())
     }
 
+    @Test fun aKeptFileGoesOnlyAfterTheCarsOwnWasSelectedAgain() {
+        // The file a failed install kept: the read-back says the car's own, and the selection may still land.
+        for (reload in listOf(true, false)) for (reported in listOf("default", DEFAULT, "$TRANSLATE/")) {
+            translate.deleteRecursively()
+            val channel = car(reported).apply { followsSelection = false }
+            assertEquals("rollback", tool(channel).install(30)["code"])
+            val name = translate.list()!!.single()
+
+            channel.calls.clear()
+            channel.confirm = false
+            assertEquals("select", tool(channel).remove(30, reload)["code"])
+            assertEquals(listOf("select default"), channel.calls)
+            assertTrue(File(translate, name).isFile)
+
+            channel.calls.clear()
+            channel.confirm = true
+            val result = tool(channel).remove(30, reload)
+            assertEquals(Status.REMOVED, result.status)
+            assertEquals(reload.toString(), result["reloaded"])
+            assertEquals(listOf("select default") + if (reload) listOf("refresh 30") else emptyList(), channel.calls)
+            assertEquals(emptyList<String>(), translate.list()!!.toList())
+        }
+    }
+
     @Test fun removingNeverSwitchesAwayFromAnotherAppsResource() {
         translate.mkdirs()
         val own = BydClusterAdasTheme.packName("0123456789abcdef")

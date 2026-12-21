@@ -144,21 +144,24 @@ internal class BydClusterAdasTheme(
      * Gives the cluster its own resource back, reloads it, and deletes DiPlay's files. With [reload] false the cluster
      * is not reloaded: it keeps what it has loaded and uses its own resource the next time it starts, which is what
      * to do while the car is not parked.
+     *
+     * A file that [rollBack] kept is given up in the same way although the read-back says the car's own: its
+     * selection may still land, and the file must not be gone by then.
      */
     fun remove(refreshCode: Int, reload: Boolean = true): Result {
         if (refreshCode != REFRESH_12_3) return unsupported("refresh-code")
         val active = channel.active() ?: return Result(Status.NO_CLUSTER)
         // A reply that does not say what is selected: DiPlay's file may be, so nothing is deleted.
         if (active.path.isEmpty()) return Result(Status.FAILED, mapOf("code" to "reply"))
-        val selected = ownName(active.path) != null
-        if (selected) {
+        val inUse = ownName(active.path) != null || (isDefault(active.path) && ownPacks().isNotEmpty())
+        if (inUse) {
             if (!channel.select(null) || channel.active()?.path?.let(::isDefault) != true) {
                 return Result(Status.FAILED, mapOf("code" to "select"))
             }
         }
         ownPacks().forEach { it.delete() }
         channelFiles().forEach { it.delete() }
-        val reloaded = selected && reload
+        val reloaded = inUse && reload
         if (reloaded) {
             pause(RELOAD_DELAY_MILLIS)
             channel.refresh(refreshCode)
