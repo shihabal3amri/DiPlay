@@ -942,6 +942,7 @@
     <string name="update_install">%1$sをインストール</string>
     <string name="update_failed">更新に失敗しました</string>
     <string name="update_available_home">更新が利用できます</string>
+    <string name="update_available_dialog_message">DiPlay %1$s を利用できます。今すぐダウンロードするか、「設定 → アプリ情報」から後でインストールできます。</string>
     <string name="update_saved_to">%1$sに保存しました</string>
     <string name="update_installed_version">インストール済みバージョン: %1$s</string>
     <string name="update_latest_version">利用可能な最新バージョン: %1$s</string>
@@ -960,6 +961,8 @@
     <string name="backup_import_invalid">DiPlayの設定バックアップファイルではありません。</string>
     <string name="settings_background_update_checks">バックグラウンドで更新を確認</string>
     <string name="settings_background_update_checks_description">1日1回GitHubで新しいバージョンを確認し、あればホーム画面に表示します。タップしない限りダウンロードしません。</string>
+    <string name="settings_update_offer_dialog">更新が見つかったらダイアログを表示</string>
+    <string name="settings_update_offer_dialog_description">1日1回の確認で新しいバージョンが見つかると、DiPlayのホーム画面でダウンロードするかどうかを一度だけ尋ねます。CarPlayの動作中や起動中には尋ねません。車が走行中かどうかは確認しません。</string>
     <string name="setup_guide">初期設定ガイド</string>
     <string name="setup_guide_description">DiLinkのバージョンを確認し、接続方法と車に合う機能を選択します。</string>
     <string name="setup_step_of">ステップ %1$d／%2$d</string>

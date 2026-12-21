@@ -781,6 +781,7 @@
     <string name="update_install">Instalar %1$s</string>
     <string name="update_failed">Error de actualización</string>
     <string name="update_available_home">Actualización disponible</string>
+    <string name="update_available_dialog_message">DiPlay %1$s ya está disponible. Descárgalo ahora o instálalo más tarde en Ajustes → Acerca de.</string>
     <string name="update_saved_to">Guardado en %1$s</string>
     <string name="update_installed_version">Versión instalada: %1$s</string>
     <string name="update_latest_version">Última versión disponible: %1$s</string>
@@ -799,6 +800,8 @@
     <string name="backup_import_invalid">Este archivo no es una copia de seguridad de ajustes de DiPlay.</string>
     <string name="settings_background_update_checks">Buscar actualizaciones en segundo plano</string>
     <string name="settings_background_update_checks_description">Una vez al día, DiPlay busca una versión nueva en GitHub y la muestra en la pantalla de inicio. Nunca descarga sin que lo toques.</string>
+    <string name="settings_update_offer_dialog">Mostrar un diálogo cuando se encuentre una actualización</string>
+    <string name="settings_update_offer_dialog_description">Cuando la búsqueda diaria encuentra una versión nueva, DiPlay también pregunta una vez en su pantalla de inicio si quieres descargarla. No pregunta mientras CarPlay está en marcha o se está iniciando. No comprueba si el coche está en movimiento.</string>
     <string name="setup_guide">Guía de configuración</string>
     <string name="setup_guide_description">Detecta tu versión de DiLink, elige una conexión y activa las funciones adecuadas para tu coche.</string>
     <string name="setup_step_of">PASO %1$d DE %2$d</string>
