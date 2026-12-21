@@ -2,6 +2,7 @@ package com.shilapi.xcertplay.airplay
 
 import android.util.Log
 import java.io.Closeable
+import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -19,7 +20,11 @@ enum class VideoCodec { H264, H265 }
  * (avcC/hvcC) or a ChaCha20-Poly1305 sealed VideoFrame. The key is the DataStream output key
  * and the per-frame nonce is an 8-byte little-endian counter.
  */
-class ScreenStream(private val key: ByteArray, private val onDiagnostic: (String) -> Unit = {}) : Closeable {
+class ScreenStream(
+    private val key: ByteArray,
+    private val expectedPeer: InetAddress,
+    private val onDiagnostic: (String) -> Unit = {},
+) : Closeable {
     interface Listener {
         fun onCodec(codec: VideoCodec) {}
         fun onConfig(codecData: ByteArray) {}
@@ -40,6 +45,13 @@ class ScreenStream(private val key: ByteArray, private val onDiagnostic: (String
     private var thread: Thread? = null
     @Volatile private var listener: Listener = object : Listener {}
 
+    /**
+     * Why the stream ended, for the diagnostic report: one of the [StreamEndDiagnostics] screen
+     * reasons. Set just before [Listener.onClosed]; null while the stream runs and when DiPlay closed it.
+     */
+    @Volatile var endReason: String? = null
+        private set
+
     fun listen(listener: Listener): Int {
         this.listener = listener
         val bound = ServerSocket()
@@ -59,53 +71,87 @@ class ScreenStream(private val key: ByteArray, private val onDiagnostic: (String
 
     private fun accept(bound: ServerSocket) {
         try {
-            val accepted = bound.accept()
+            val accepted = bound.acceptFrom(expectedPeer) { onDiagnostic("Video: rejected sender outside the control session") }
             socket = accepted
             run(accepted)
         } catch (error: Exception) {
-            if (!closed.get()) listener.onClosed(error)
+            if (!closed.get()) {
+                // run() has already given the reason when this is its own onClosed call throwing.
+                if (endReason == null) endReason = StreamEndDiagnostics.screenAcceptFailed(error)
+                listener.onClosed(error)
+            }
         }
     }
 
     private fun run(sock: Socket) {
         var failure: Throwable? = null
+        var reason = StreamEndDiagnostics.screenPeerEof()
         val stats = StreamReceiveStats("video", onDiagnostic)
         try {
             val input = sock.getInputStream()
             while (!closed.get()) {
                 stats.reading()
-                val header = readFully(input, HEADER_LEN) ?: break
+                val header = ByteArray(HEADER_LEN)
+                val headerBytes = readFully(input, header)
+                if (headerBytes < HEADER_LEN) {
+                    if (headerBytes > 0) reason = StreamEndDiagnostics.screenPeerEofInside("header", headerBytes, HEADER_LEN)
+                    break
+                }
                 val bodySize = readU32Le(header, 0)
-                if (bodySize > MAX_BODY) break
-                val body = readFully(input, bodySize) ?: break
+                // A size of 2 GiB or more reads as negative.
+                if (bodySize < 0 || bodySize > MAX_BODY) {
+                    reason = StreamEndDiagnostics.screenBodySizeOutOfRange(bodySize, MAX_BODY)
+                    break
+                }
+                val body = ByteArray(bodySize)
+                val bodyBytes = readFully(input, body)
+                if (bodyBytes < bodySize) {
+                    reason = StreamEndDiagnostics.screenPeerEofInside("body", bodyBytes, bodySize)
+                    break
+                }
                 val arrivalNanos = System.nanoTime()
                 stats.received(HEADER_LEN + bodySize)
                 onMessage(header, body, stats, arrivalNanos)
                 stats.processed()
             }
+        } catch (error: FrameDecryptException) {
+            failure = error.error
+            reason = StreamEndDiagnostics.screenDecryptFailed(error.frame, error.bodySize, error.error)
+        } catch (error: IOException) {
+            failure = error
+            reason = StreamEndDiagnostics.screenSocketError(error)
         } catch (error: Exception) {
             failure = error
+            reason = StreamEndDiagnostics.screenReceiveError(error)
+        } catch (error: Throwable) {
+            // An Error (out of memory for a large body, or one thrown inside the sink) is not the iPhone's EOF.
+            failure = error
+            reason = StreamEndDiagnostics.screenReceiveError(error)
+            throw error
         } finally {
             stats.flush(ended = true)
             if (socket === sock) socket = null
             safeClose(sock)
-            if (!closed.get()) listener.onClosed(failure)
+            if (!closed.get()) {
+                endReason = reason
+                listener.onClosed(failure)
+            }
         }
     }
 
     private fun onMessage(header: ByteArray, body: ByteArray, stats: StreamReceiveStats, arrivalNanos: Long) {
         when (header[OPCODE_OFFSET].toInt() and 0xff) {
             OP_VIDEO_FRAME -> {
-                val payload = if (body.size >= ScreenCodec.TAG_SIZE) {
-                    val start = System.nanoTime()
-                    ScreenCodec.decryptFrame(key, frameCounter.get(), header, body)
-                        .also {
-                            stats.decrypted(System.nanoTime() - start, body.size)
-                            frameCounter.incrementAndGet()
-                        }
-                } else {
-                    body
+                if (body.size < ScreenCodec.TAG_SIZE) return
+                val start = System.nanoTime()
+                val counter = frameCounter.get()
+                val payload = try {
+                    ScreenCodec.decryptFrame(key, counter, header, body)
+                } catch (error: Exception) {
+                    throw FrameDecryptException(counter, body.size, error)
                 }
+                stats.decrypted(System.nanoTime() - start, body.size)
+                frameCounter.incrementAndGet()
                 if (firstFrameLogged.compareAndSet(false, true)) {
                     Log.i(
                         TAG,
@@ -124,17 +170,19 @@ class ScreenStream(private val key: ByteArray, private val onDiagnostic: (String
         }
     }
 
-    private fun readFully(input: InputStream, length: Int): ByteArray? {
-        if (length < 0) return null
-        val output = ByteArray(length)
+    /** Fills [output]; returns how many bytes arrived, fewer than its size when the peer closed the stream. */
+    private fun readFully(input: InputStream, output: ByteArray): Int {
         var offset = 0
-        while (offset < length) {
-            val read = input.read(output, offset, length - offset)
-            if (read < 0) return null
+        while (offset < output.size) {
+            val read = input.read(output, offset, output.size - offset)
+            if (read < 0) break
             offset += read
         }
-        return output
+        return offset
     }
+
+    /** A sealed frame that did not open, with what the report may show about it: no contents. */
+    private class FrameDecryptException(val frame: Long, val bodySize: Int, val error: Exception) : Exception(error)
 
     private companion object {
         const val TAG = "xcertplay-usb"
@@ -166,8 +214,7 @@ object ScreenCodec {
     private const val SENDER_TIME_OFFSET = 8
 
     fun decryptFrame(key: ByteArray, counter: Long, header: ByteArray, body: ByteArray): ByteArray =
-        if (body.size < TAG_SIZE) body
-        else AirPlayCrypto.chachaOpen(key, AirPlayCrypto.nonce64(counter), body, header)
+        AirPlayCrypto.chachaOpen(key, AirPlayCrypto.nonce64(counter), body, header)
 
     /**
      * Replaces each four-byte NAL length with an Annex B start code in place.
@@ -179,21 +226,24 @@ object ScreenCodec {
         if (payload.size < 4 || payload.startsWithStartCode()) return payload
 
         var offset = 0
-        while (offset + 4 <= payload.size) {
+        while (offset <= payload.size - 4) {
             val length = readU32Be(payload, offset)
             offset += 4
-            if (length <= 0 || offset + length > payload.size) return payload
+            // Subtraction avoids Int overflow: `offset + length` wraps for lengths like 0x7FFFFFFF.
+            // A valid length also keeps offset + length (and 4 + length later) within payload.size.
+            if (length <= 0 || length > payload.size - offset) return payload
             offset += length
         }
         if (offset != payload.size) return payload
 
         offset = 0
-        while (offset + 4 <= payload.size) {
+        while (offset <= payload.size - 4) {
             val length = readU32Be(payload, offset)
             payload[offset] = 0
             payload[offset + 1] = 0
             payload[offset + 2] = 0
             payload[offset + 3] = 1
+            // 4 + length <= payload.size - offset after validation, so this addition is safe.
             offset += 4 + length
         }
         return payload

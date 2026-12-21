@@ -101,6 +101,17 @@ class IphoneUsbHost(
     fun discover(): List<UsbDevice> =
         usbManager.deviceList.values.filter { matcher.matches(it.vendorId, it.productId) }
 
+    /**
+     * Every USB device Android lists, as `vid:pid node` like [Ch341UsbHost.describe], sorted. When no iPhone is
+     * listed, this shows whether Android sees anything on the head unit's port at all.
+     */
+    fun listedDevices(): List<String> =
+        usbManager.deviceList.values.map(Ch341UsbHost::describe).sorted()
+
+    fun listsNonHubDevice(): Boolean = usbManager.deviceList.values.any { device ->
+        !isHub(device.deviceClass, (0 until device.interfaceCount).map { device.getInterface(it).interfaceClass })
+    }
+
     @Throws(IphoneUsbException::class)
     fun requestPermission(device: UsbDevice, allowAdbFallback: Boolean = true): PermissionRequest {
         requireConfiguredDevice(device)
@@ -143,12 +154,25 @@ class IphoneUsbHost(
 
     /** Register once for this host instance and close the returned handle to unregister it. */
     fun registerPermissionReceiver(onResult: (PermissionResult) -> Unit): Closeable =
-        registerReceiver(IntentFilter(permissionAction)) { parsePermissionResult(it)?.let(onResult) }
+        registerReceiver(IntentFilter(permissionAction), guarded = true) { parsePermissionResult(it)?.let(onResult) }
 
     /** Register once for this host instance and close the returned handle to unregister it. */
     fun registerAttachReceiver(onAttached: (UsbDevice) -> Unit): Closeable =
         registerReceiver(IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED)) {
             parseAttachedDevice(it)?.let(onAttached)
+        }
+
+    /** The matching iPhone that Android reports as gone, or null for other broadcasts and devices. */
+    fun parseDetachedDevice(intent: Intent): UsbDevice? {
+        if (intent.action != UsbManager.ACTION_USB_DEVICE_DETACHED) return null
+        val device = intent.usbDevice() ?: return null
+        return device.takeIf { matcher.matches(it.vendorId, it.productId) }
+    }
+
+    /** Register once for this host instance and close the returned handle to unregister it. */
+    fun registerDetachReceiver(onDetached: (UsbDevice) -> Unit): Closeable =
+        registerReceiver(IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED)) {
+            parseDetachedDevice(it)?.let(onDetached)
         }
 
     /**
@@ -255,7 +279,7 @@ class IphoneUsbHost(
         if (!usbManager.hasPermission(device)) {
             throw IphoneUsbException.PermissionDenied("USB permission has not been granted")
         }
-        val connection = usbManager.openDevice(device)
+        var connection = usbManager.openDevice(device)
             ?: throw IphoneUsbException.DeviceUnavailable("UsbManager could not open the iPhone")
         var claimedInterface: UsbInterface? = null
         try {
@@ -263,7 +287,7 @@ class IphoneUsbHost(
                 ?: throw IphoneUsbException.Protocol(
                     "Re-enumerated iPhone exposes no USBMUX CarPlay configuration",
                 )
-            selectConfiguration(connection, device, configuration)
+            connection = selectConfiguration(connection, device, configuration)
             val usbMux = IphoneCarPlayConfiguration.usbMuxInterface(configuration)
                 ?: throw IphoneUsbException.Protocol("CarPlay configuration exposes no USBMUX interface")
             val endpoints = IphoneCarPlayConfiguration.usbMuxEndpoints(usbMux)
@@ -288,31 +312,49 @@ class IphoneUsbHost(
         }
     }
 
-    /** Selects [configuration], detaching head-unit drivers that block the switch (#518). */
-    private fun selectConfiguration(connection: UsbDeviceConnection, device: UsbDevice, configuration: UsbConfiguration) {
+    /**
+     * Selects [configuration], detaching head-unit drivers that block the switch (#518). Returns
+     * the connection to use from now on: the detach replaces [connection] with a new one.
+     */
+    private fun selectConfiguration(
+        connection: UsbDeviceConnection,
+        device: UsbDevice,
+        configuration: UsbConfiguration,
+    ): UsbDeviceConnection {
         val interfaces = (0 until device.configurationCount).map(device::getConfiguration)
             .flatMap { config -> (0 until config.interfaceCount).map(config::getInterface) }
             .associateBy { it.id }
-        val outcome = UsbConfigurationSelection.select(
-            target = configuration.id,
-            interfaceIds = interfaces.keys.toList(),
-            setConfiguration = { connection.setConfiguration(configuration) },
-            activeConfiguration = { activeConfiguration(connection) },
-            // A forced claim detaches the kernel driver; the release leaves the interface unbound.
-            detach = { id ->
-                val usbInterface = interfaces.getValue(id)
-                connection.claimInterface(usbInterface, true).also { if (it) connection.releaseInterface(usbInterface) }
-            },
-        ) ?: return
-        runCatching { onDiagnostic(outcome.diagnostic()) }
-        if (outcome.wrongConfiguration) {
-            throw IphoneUsbException.DeviceUnavailable(
-                "Android could not switch the iPhone to USB configuration ${configuration.id} " +
-                    "(still ${outcome.after}); a head-unit driver may hold it",
-            )
-        }
-        if (!outcome.selected) {
-            Log.w(IphoneCarPlayConfiguration.TAG, "setConfiguration ${configuration.id} reported failure; claiming anyway")
+        var current = connection
+        try {
+            val outcome = UsbConfigurationSelection.select(
+                target = configuration.id,
+                interfaceIds = interfaces.keys.toList(),
+                setConfiguration = { current.setConfiguration(configuration) },
+                activeConfiguration = { activeConfiguration(current) },
+                // A forced claim detaches the kernel driver. It stays claimed until the reopen.
+                detach = { id -> current.claimInterface(interfaces.getValue(id), true) },
+                // Closing drops the claims without the driver reattach that releaseInterface() requests.
+                reopen = {
+                    current.close()
+                    current = usbManager.openDevice(device)
+                        ?: throw IphoneUsbException.DeviceUnavailable("UsbManager could not reopen the iPhone")
+                },
+            ) ?: return current
+            runCatching { onDiagnostic(outcome.diagnostic()) }
+            if (outcome.wrongConfiguration) {
+                throw IphoneUsbException.DeviceUnavailable(
+                    "Android could not switch the iPhone to USB configuration ${configuration.id} " +
+                        "(still ${outcome.after}); a head-unit driver may hold it",
+                )
+            }
+            if (!outcome.selected) {
+                Log.w(IphoneCarPlayConfiguration.TAG, "setConfiguration ${configuration.id} reported failure; claiming anyway")
+            }
+            return current
+        } catch (error: Throwable) {
+            // The caller closes the connection it passed in; a replacement is closed here.
+            if (current !== connection) current.close()
+            throw error
         }
     }
 
@@ -341,11 +383,13 @@ class IphoneUsbHost(
         )
     }
 
-    private fun registerReceiver(filter: IntentFilter, onReceive: (Intent) -> Unit): Closeable {
+    private fun registerReceiver(filter: IntentFilter, guarded: Boolean = false, onReceive: (Intent) -> Unit): Closeable {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = onReceive(intent)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (guarded) {
+            UsbPermissionBroadcast.register(appContext, receiver, filter)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             appContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             appContext.registerReceiver(receiver, filter)
@@ -396,6 +440,10 @@ class IphoneUsbHost(
             return "CarPlay USB mode request rejected; current mode=$current " +
                 "usbVersion=${deviceVersion ?: "unknown"} configurations=$configurations"
         }
+
+        internal fun isHub(deviceClass: Int, interfaceClasses: List<Int>): Boolean =
+            deviceClass == UsbConstants.USB_CLASS_HUB ||
+                interfaceClasses.isNotEmpty() && interfaceClasses.all { it == UsbConstants.USB_CLASS_HUB }
     }
 
 }

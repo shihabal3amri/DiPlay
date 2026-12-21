@@ -27,13 +27,22 @@ internal object BydDiLink3ClusterOutput {
     }
 
     fun setDesired(appContext: Context, mapShown: Boolean, guidanceActive: Boolean) {
-        desiredMode = when {
-            mapShown -> BydDiLink3ClusterMode.Mode.PROJECTION
+        desiredMode = requestedMode(appContext, mapShown, guidanceActive)
+        initialize(appContext)
+        requestApply()
+    }
+
+    /** Both pages respect the driver's saved projection shape. */
+    internal fun requestedMode(appContext: Context, mapShown: Boolean, guidanceActive: Boolean): BydDiLink3ClusterMode.Mode? {
+        return when {
+            mapShown -> if (BydOutputSettings.clusterProjectionShape(appContext) == BydClusterProjectionShape.FULL) {
+                BydDiLink3ClusterMode.Mode.FULL_PROJECTION
+            } else {
+                BydDiLink3ClusterMode.Mode.PROJECTION
+            }
             guidanceActive -> BydDiLink3ClusterMode.Mode.SIMPLE_NAVIGATION
             else -> null
         }
-        initialize(appContext)
-        requestApply()
     }
 
     fun prepareDisplay(appContext: Context, displayPresent: () -> Boolean) {
@@ -95,7 +104,7 @@ internal object BydDiLink3ClusterOutput {
             loadRecovery = { journal.pending },
             saveRecovery = journal::save,
             projectionStillWanted = {
-                desiredMode == BydDiLink3ClusterMode.Mode.PROJECTION && !adbClusterRouteSelected(app)
+                desiredMode?.showsMap == true && !adbClusterRouteSelected(app)
             },
         ).also { session = it }
     }
