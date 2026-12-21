@@ -3,8 +3,6 @@ package com.shilapi.xcertplay.hud
 import android.os.Binder
 import android.os.IBinder
 import android.os.Parcel
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 
 /**
  * The cluster's resource channel on the AutoContainer binder, spoken from the shell user. The service takes
@@ -20,14 +18,19 @@ internal class BydClusterThemeLink private constructor(
     private val registerCallback: Int,
     private val receivedInfo2: Int,
 ) : BydClusterThemeChannel {
-    private val replies = LinkedBlockingQueue<BydClusterThemeMessage.Reply>()
+    private val replies = BydClusterThemeReplies()
     private var activeReply: BydClusterThemeMessage.Reply? = null
     private var selectReply: BydClusterThemeMessage.Reply? = null
     private var selectSent = false
 
-    /** The last answers as the cluster sent them, for the log and the report. [active] and [select] keep only their sense. */
+    /**
+     * The last answers as the cluster sent them, for the log and the report; [active] and [select] keep only their
+     * sense. `none` is no answer in time, and `other` is what came instead.
+     */
     val heard: String
-        get() = "active[${activeReply?.text() ?: "none"}]" + if (selectSent) " select[${selectReply?.text() ?: "none"}]" else ""
+        get() = "active[${activeReply?.text() ?: "none"}]" +
+            (if (selectSent) " select[${selectReply?.text() ?: "none"}]" else "") +
+            replies.others.let { if (it.isEmpty()) "" else " other$it" }
 
     private val callback: Binder = object : Binder() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
@@ -35,7 +38,7 @@ internal class BydClusterThemeLink private constructor(
             data.enforceInterface(CALLBACK)
             val type = data.readInt()
             val bytes = data.createByteArray()
-            if (type == BydClusterThemeMessage.TYPE && bytes != null) BydClusterThemeMessage.parse(bytes)?.let(replies::offer)
+            if (type == BydClusterThemeMessage.TYPE) replies.offer(bytes)
             reply?.writeNoException()
             return true
         }
@@ -44,7 +47,7 @@ internal class BydClusterThemeLink private constructor(
     override fun active(): BydClusterThemeChannel.Active? {
         replies.clear()
         send(BydClusterThemeMessage.queryActive())
-        activeReply = await(BydClusterThemeMessage.QUERY_REPLY, BydClusterThemeMessage.QUERY_ACTIVE)
+        activeReply = replies.await(BydClusterThemeMessage.QUERY_REPLY, BydClusterThemeMessage.QUERY_ACTIVE, REPLY_WAIT_MILLIS)
         return activeReply?.active()
     }
 
@@ -52,7 +55,7 @@ internal class BydClusterThemeLink private constructor(
         replies.clear()
         send(if (name == null) BydClusterThemeMessage.selectDefault() else BydClusterThemeMessage.select(name))
         selectSent = true
-        selectReply = await(BydClusterThemeMessage.SELECT_REPLY, ANY_SUB)
+        selectReply = replies.await(BydClusterThemeMessage.SELECT_REPLY, null, REPLY_WAIT_MILLIS)
         return selectReply != null
     }
 
@@ -95,21 +98,10 @@ internal class BydClusterThemeLink private constructor(
         }
     }
 
-    private fun await(cmd: Int, sub: Int): BydClusterThemeMessage.Reply? {
-        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REPLY_WAIT_MILLIS)
-        while (true) {
-            val left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
-            if (left <= 0) return null
-            val reply = replies.poll(left, TimeUnit.MILLISECONDS) ?: return null
-            if (reply.cmd == cmd && (sub == ANY_SUB || reply.sub == sub)) return reply
-        }
-    }
-
     companion object {
         private const val SERVICE = "android.os.IAutoContainer"
         private const val CALLBACK = "android.os.IContainerCallback"
         private const val REFRESH_TYPE = 1000
-        private const val ANY_SUB = -1
         private const val REPLY_WAIT_MILLIS = 6_000L
 
         /** Connects and registers for replies; null when the head unit has no such service or interface. */
