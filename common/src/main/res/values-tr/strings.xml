@@ -902,6 +902,11 @@
     <string name="update_failed">Güncelleme başarısız oldu</string>
     <string name="update_available_home">Güncelleme mevcut</string>
     <string name="update_saved_to">%1$s konumuna kaydedildi</string>
+    <string name="update_installed_version">Yüklü sürüm: %1$s</string>
+    <string name="update_latest_version">Mevcut en son sürüm: %1$s</string>
+    <string name="update_release_notes">Sürüm notları:</string>
+    <string name="update_no_release_notes">Sürüm notu yok.</string>
+    <string name="update_no_internet">DiPlay GitHub\'a ulaşamadı. İnternet bağlantısını kontrol edip tekrar deneyin.</string>
     <string name="backup_title">Ayarları yedekle</string>
     <string name="backup_open">Bir telefonda yedekle veya geri yükle</string>
     <string name="backup_open_description">Aynı ağdaki bir telefon tarayıcısının DiPlay ayarlarını dışa veya içe aktarabilmesi için bir QR kodu gösterin. Sayfadan ayrıldığınızda hizmet durur.</string>

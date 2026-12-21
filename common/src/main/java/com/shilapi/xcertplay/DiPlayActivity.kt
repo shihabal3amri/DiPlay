@@ -101,6 +101,7 @@ import com.shilapi.xcertplay.setup.DiLinkGeneration
 import com.shilapi.xcertplay.setup.SetupGuide
 import com.shilapi.xcertplay.transport.EvChargingConnectors
 import com.shilapi.xcertplay.update.BackgroundUpdateScheduler
+import com.shilapi.xcertplay.update.NoNewerReleaseException
 import com.shilapi.xcertplay.update.UpdateApkExport
 import com.shilapi.xcertplay.update.UpdateAvailability
 import com.shilapi.xcertplay.update.UpdateCatalog
@@ -2812,7 +2813,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
     }
 
-    private enum class UpdateStage { IDLE, CHECKING, AVAILABLE, DOWNLOADING, VERIFYING, READY, FAILED }
+    private enum class UpdateStage { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, DOWNLOADING, VERIFYING, READY, FAILED }
 
     private fun openBackup(from: SettingsCategory = SettingsCategory.ABOUT) {
         backupOpenedFrom = from
@@ -2923,29 +2924,64 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun backupPageHtml(): ByteArray = assets.open("settings-backup.html").use { it.readBytes() }
 
     private fun updateRow(): View {
+        // Building the row changes no state: the Settings search builds every page as well, detached.
+        // availableUpdate is what the last check found, here or in the background. updateRelease can be older: it
+        // is the release this activity downloads or has downloaded.
+        val release = availableUpdate
+        val stage = when (updateStage) {
+            // A saved release is offered from here without another check.
+            UpdateStage.IDLE, UpdateStage.UP_TO_DATE, UpdateStage.AVAILABLE -> when {
+                release != null -> UpdateStage.AVAILABLE
+                updateStage == UpdateStage.AVAILABLE -> UpdateStage.IDLE
+                else -> updateStage
+            }
+            else -> updateStage
+        }
         val container = column().apply { setPadding(0, dp(12), 0, 0) }
-        updateMessage?.let { container.addView(label(it, 14, MUTED)) }
-        when (updateStage) {
-            UpdateStage.IDLE, UpdateStage.FAILED ->
+        container.addView(label(getString(R.string.update_installed_version, version()), 15, TEXT))
+        if (release != null) {
+            container.addView(label(getString(R.string.update_latest_version, release.tagName), 15, TEXT))
+            if (stage != UpdateStage.CHECKING && stage != UpdateStage.FAILED) {
+                container.addView(label(getString(R.string.update_release_notes), 14, TEXT, true))
+                container.addView(label(
+                    release.releaseNotes.ifEmpty { getString(R.string.update_no_release_notes) }, 14, MUTED))
+            }
+        }
+        // The text is read here, not when the check ended, so it follows a language change.
+        val message = if (stage == UpdateStage.UP_TO_DATE) getString(R.string.update_up_to_date) else updateMessage
+        message?.let { container.addView(label(it, 14, if (stage == UpdateStage.FAILED) WARNING else MUTED)) }
+        when (stage) {
+            UpdateStage.IDLE, UpdateStage.UP_TO_DATE, UpdateStage.FAILED ->
                 container.addView(button(getString(R.string.update_check), false) { checkForUpdates() },
                     settingsButtonLayout())
             UpdateStage.CHECKING -> container.addView(label(getString(R.string.update_checking), 14, MUTED))
-            UpdateStage.AVAILABLE -> container.addView(
-                button(getString(R.string.update_download), true) { downloadUpdate() },
-                settingsButtonLayout())
+            UpdateStage.AVAILABLE -> {
+                container.addView(button(getString(R.string.update_download), true) {
+                    // The row may be offering a saved release that no check in this activity has set.
+                    updateRelease = release
+                    downloadUpdate()
+                }, settingsButtonLayout())
+                container.addView(button(getString(R.string.update_check), false) { checkForUpdates() },
+                    settingsButtonLayout())
+            }
             UpdateStage.DOWNLOADING -> container.addView(label(getString(R.string.update_downloading, updateProgress ?: 0), 14, MUTED))
             UpdateStage.VERIFYING -> container.addView(label(getString(R.string.update_verifying), 14, MUTED))
             UpdateStage.READY -> {
+                // The downloaded version. The background check may have found a newer one or none since.
                 container.addView(
                     button(getString(R.string.update_install, updateRelease?.tagName.orEmpty()), true) { installUpdate() },
                     settingsButtonLayout())
                 updateSavedPath?.let { container.addView(label(getString(R.string.update_saved_to, it), 13, MUTED).apply { setPadding(0, dp(10), 0, 0) }) }
+                container.addView(button(getString(R.string.update_check), false) { checkForUpdates() },
+                    settingsButtonLayout())
             }
         }
         return container
     }
 
     private fun checkForUpdates() {
+        // A download that is verified and ready stays installable when the check fails or finds the same release.
+        val ready = updateRelease?.takeIf { updateStage == UpdateStage.READY }
         updateStage = UpdateStage.CHECKING
         updateMessage = null
         val generation = ++updateGeneration
@@ -2958,21 +2994,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     { release ->
                         UpdateAvailability.recordAttempt(this, System.currentTimeMillis())
                         availableUpdate = release
+                        updateRelease = release
+                        val keepsDownload = ready != null && release?.tagName == ready.tagName
+                        // Another release replaces the download, also for an install that is still being prepared.
+                        if (!keepsDownload) updateFile = null
                         if (release == null) {
                             UpdateAvailability.clear(this)
-                            updateMessage = getString(R.string.update_up_to_date)
-                            updateStage = UpdateStage.IDLE
+                            updateStage = UpdateStage.UP_TO_DATE
                         } else {
                             UpdateAvailability.save(this, release)
-                            updateRelease = release
-                            updateStage = UpdateStage.AVAILABLE
+                            updateStage = if (keepsDownload) UpdateStage.READY else UpdateStage.AVAILABLE
                         }
                         render()
                     },
                     { failure ->
                         Log.w("DiPlay-Update", "update check failed", failure)
-                        updateMessage = failure.message ?: getString(R.string.update_failed)
-                        updateStage = UpdateStage.FAILED
+                        updateMessage = formatUpdateError(failure)
+                        updateStage = if (ready != null) UpdateStage.READY else UpdateStage.FAILED
                         render()
                     },
                 )
@@ -2980,9 +3018,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }, "diplay-update-check").start()
     }
 
-    private fun latestRelease(): UpdateRelease? {
-        return UpdateReleaseLookup.latest(version(), userAgent())
-    }
+    /** Looks up the newest release on the worker thread; tests replace it so that no request is sent. */
+    @Volatile internal var latestReleaseSupplier: () -> UpdateRelease? = { UpdateReleaseLookup.latest(version(), userAgent()) }
+
+    private fun latestRelease(): UpdateRelease? = latestReleaseSupplier()
 
     private fun openAvailableUpdate(release: UpdateRelease) {
         updateRelease = release
@@ -3002,6 +3041,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (updateRelease == null) return
         lateinit var release: UpdateRelease
         updateStage = UpdateStage.DOWNLOADING
+        updateFile = null
         updateSavedPath = null
         updateSavedUri = null
         updateProgress = null
@@ -3013,7 +3053,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             val directory = File(cacheDir, "update/${java.util.UUID.randomUUID()}")
             val outcome = runCatching {
                 // The cached release can be a day old. Download the newest one.
-                release = latestRelease() ?: throw IOException(getString(R.string.update_up_to_date))
+                val newest = latestRelease() ?: throw NoNewerReleaseException()
+                release = newest
+                runOnUiThread {
+                    if (generation != updateGeneration || isFinishing || isDestroyed) return@runOnUiThread
+                    // This lookup is a check as well: the row and Home name the release that is downloading.
+                    updateRelease = newest
+                    availableUpdate = newest
+                    UpdateAvailability.save(this, newest)
+                }
+                refreshUpdateUi(generation)
                 val checksumsFile = File(directory, UpdateCatalog.CHECKSUMS_FILE)
                 UpdateClient.download(release.checksumsUrl, checksumsFile) { _, _ -> }
                 val apkFile = File(directory, release.apkName)
@@ -3024,7 +3073,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                         refreshUpdateUi(generation)
                     }
                 }
-                updateStage = UpdateStage.VERIFYING
+                // Set on the main thread, where a newer check or download takes the row over: a replaced
+                // download must not leave the row on "verifying" with no button.
+                runOnUiThread { if (generation == updateGeneration) updateStage = UpdateStage.VERIFYING }
                 refreshUpdateUi(generation)
                 val expected = UpdateChecksums.parse(checksumsFile.readText())
                 val actual = UpdateChecksums.sha256Hex(apkFile)
@@ -3050,8 +3101,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     },
                     { failure ->
                         Log.w("DiPlay-Update", "update download failed", failure)
-                        updateMessage = failure.message ?: getString(R.string.update_failed)
-                        updateStage = UpdateStage.FAILED
+                        if (failure is NoNewerReleaseException) {
+                            // The offered release is gone. That is the result of a check, not a failed download.
+                            UpdateAvailability.clear(this)
+                            availableUpdate = null
+                            updateRelease = null
+                            updateStage = UpdateStage.UP_TO_DATE
+                        } else {
+                            updateMessage = formatUpdateError(failure)
+                            updateStage = UpdateStage.FAILED
+                        }
                         render()
                     },
                 )
@@ -3070,12 +3129,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // including when the driver deleted the public copy.
         // The public copy is outside the app's control, so it must still match the verified file. Hashing two
         // APKs takes seconds on a slow head unit, so it runs off the main thread.
+        // A check meanwhile leaves the download in place, so it must not swallow the tap on Install.
         val savedUri = updateSavedUri
-        val generation = updateGeneration
         updateInstallWorker(Runnable {
             val publicUri = savedUri?.takeIf { sameContent(it, file) }
             runOnUiThread {
-                if (generation == updateGeneration && !isFinishing && !isDestroyed) startInstaller(file, publicUri)
+                if (updateFile === file && !isFinishing && !isDestroyed) startInstaller(file, publicUri)
             }
         })
     }
@@ -3112,6 +3171,20 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             if (generation != updateGeneration || isFinishing || isDestroyed || !(page == "settings" && settingsCategory == SettingsCategory.ABOUT)) return@runOnUiThread
             render()
         }
+    }
+
+    /** A network that blocks GitHub fails like a missing one, so the text says only that GitHub was not reached. */
+    private fun formatUpdateError(failure: Throwable): String {
+        val unreachable = when (failure) {
+            is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.SocketException -> true
+            // Cut off while the secure connection was set up. A refused certificate is another matter, for
+            // example a wrong car clock, and keeps its own reason.
+            is javax.net.ssl.SSLException ->
+                generateSequence(failure.cause) { it.cause }.none { it is java.security.cert.CertificateException }
+            else -> false
+        }
+        return if (unreachable) getString(R.string.update_no_internet)
+        else failure.message?.takeIf { it.isNotBlank() } ?: getString(R.string.update_failed)
     }
 
     private fun userAgent() = "DiPlay/${version()}"

@@ -918,6 +918,11 @@
     <string name="update_failed">Aggiornamento non riuscito</string>
     <string name="update_available_home">Aggiornamento disponibile</string>
     <string name="update_saved_to">Salvato in %1$s</string>
+    <string name="update_installed_version">Versione installata: %1$s</string>
+    <string name="update_latest_version">Ultima versione disponibile: %1$s</string>
+    <string name="update_release_notes">Note di rilascio:</string>
+    <string name="update_no_release_notes">Nessuna nota di rilascio disponibile.</string>
+    <string name="update_no_internet">DiPlay non è riuscito a raggiungere GitHub. Controlla la connessione a Internet e riprova.</string>
     <string name="backup_title">Backup delle impostazioni</string>
     <string name="backup_open">Backup o ripristino su un telefono</string>
     <string name="backup_open_description">Mostra un codice QR così il browser di un telefono sulla stessa rete può esportare o importare le impostazioni di DiPlay. Il servizio si ferma quando lasci la pagina.</string>

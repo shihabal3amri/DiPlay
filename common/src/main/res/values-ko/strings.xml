@@ -933,6 +933,11 @@
     <string name="update_failed">업데이트 실패</string>
     <string name="update_available_home">업데이트 사용 가능</string>
     <string name="update_saved_to">%1$s에 저장됨</string>
+    <string name="update_installed_version">설치된 버전: %1$s</string>
+    <string name="update_latest_version">사용 가능한 최신 버전: %1$s</string>
+    <string name="update_release_notes">릴리스 노트:</string>
+    <string name="update_no_release_notes">릴리스 노트가 없습니다.</string>
+    <string name="update_no_internet">GitHub에 연결하지 못했습니다. 인터넷 연결을 확인한 후 다시 시도하세요.</string>
     <string name="backup_title">설정 백업</string>
     <string name="backup_open">휴대전화에서 백업 또는 복원</string>
     <string name="backup_open_description">같은 네트워크에 연결된 휴대전화 브라우저에서 DiPlay 설정을 내보내거나 가져올 수 있도록 QR 코드를 표시합니다. 페이지를 나가면 서비스가 중지됩니다.</string>
