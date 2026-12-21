@@ -13,6 +13,7 @@ import com.shilapi.xcertplay.media.AndroidMediaSink
 import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import com.shilapi.xcertplay.orchestration.CarPlayController
 import java.nio.file.Files
+import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import org.junit.After
@@ -28,6 +29,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowDisplayManager
+import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
@@ -88,8 +90,9 @@ class CarPlayHostClusterStartupTest {
         }
     }
 
-    // #301: "name=" and the "token" in BadTokenException made the report drop both lines, so it never said
-    // which cluster layer DiPlay drew on, or that the head unit refused the window.
+    // #301: "name=" made the report drop the line that says which layer got the window, except on the builds with
+    // their own cluster profile, which log "retained layer". The "token" in BadTokenException made it drop the
+    // refused-window line on every path.
     @Test fun theSavedLogNamesTheLayerThatGotTheWindow() {
         val id = display()
         val saved = savedLog {
@@ -113,6 +116,56 @@ class CarPlayHostClusterStartupTest {
         display(DiLink51ClusterLayout.SIDE, "w2560dp-h720dp-mdpi")
         val n9 = saved()
         assertTrue(n9, n9.contains("  Cluster map: presentation failed BadTokenException: $refusal\n"))
+    }
+
+    // The monitor reports every 500 ms, changed or not. A head unit that keeps refusing the window must not get a new
+    // window and a new report line for each of them.
+    @Test fun theClusterMonitorBacksOffWhileTheWindowIsRefusedAndRecoversByItself() {
+        display()
+        repeatedReportsAfterARefusal(ClusterActivityState.Snapshot(null, false))
+
+        ShadowBuild.setFingerprint(DiLink51ClusterLayout.DENZA_N9_2609152_FINGERPRINT)
+        DiLink51ClusterLayout.saveAutomatic(activity, true)
+        display(DiLink51ClusterLayout.SIDE, "w2560dp-h720dp-mdpi")
+        repeatedReportsAfterARefusal(ClusterActivityState.Snapshot(DiLink51ClusterLayout.Theme.SCENARIO, true))
+    }
+
+    private fun repeatedReportsAfterARefusal(state: ClusterActivityState.Snapshot) {
+        var refuse = true
+        set("detectedCluster", state)
+        set("clusterWindowRefusals", 0)
+        val saved = savedLog {
+            mockConstruction(ClusterMapPresentation::class.java) { window, _ ->
+                doAnswer { if (refuse) throw WindowManager.BadTokenException("refused") else null }.`when`(window).show()
+            }.use { windows ->
+                fun tries(block: () -> Unit) = windows.constructed().size.let { before ->
+                    block()
+                    windows.constructed().size - before
+                }
+                fun report(times: Int) = repeat(times) {
+                    ShadowSystemClock.advanceBy(Duration.ofMillis(500))
+                    monitorReports(state)
+                }
+                assertEquals(1, tries { firstFrame() })
+                // 1, 3, 7, 15, 31, 63, 127, 255 and 511 s after the first try, then every 256 s.
+                assertEquals(1, tries { report(2) })
+                assertEquals(0, tries { report(3) })
+                assertEquals(8, tries { report(1_195) })
+                assertEquals(1, tries { report(512) })
+                // Something that did change is worth a try at once.
+                assertEquals(1, tries { monitorReports(state.copy(smallWindow = true)) })
+                assertEquals(1, tries { monitorReports(state) })
+                assertEquals(1, tries { firstFrame() })
+
+                refuse = false
+                assertEquals(1, tries { report(512) })
+                assertEquals(0, tries { report(512) })
+                assertNotNull(get("clusterPresentation"))
+                assertEquals(0, get("clusterWindowRefusals"))
+            }
+            set("clusterPresentation", null)
+        }
+        assertEquals(saved, 14, saved.lines().count { it.endsWith("presentation failed BadTokenException: refused") })
     }
 
     @Test fun aLateMagicSentryDisplayReconnectsToReplaceTheVirtualStream() {
@@ -384,6 +437,9 @@ class CarPlayHostClusterStartupTest {
         .apply { isAccessible = true }.invoke(activity, generation) as AirPlaySessionListener
     private fun invoke(name: String): Any? = activity.javaClass.getDeclaredMethod(name)
         .apply { isAccessible = true }.invoke(activity)
+    private fun monitorReports(state: ClusterActivityState.Snapshot) = activity.javaClass
+        .getDeclaredMethod("onClusterActivityState", ClusterActivityState.Snapshot::class.java)
+        .apply { isAccessible = true }.invoke(activity, state)
     private fun invokeSurface(name: String, surface: Surface) = activity.javaClass.getDeclaredMethod(name, Surface::class.java)
         .apply { isAccessible = true }.invoke(activity, surface)
     private fun get(name: String): Any? = activity.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(activity)

@@ -472,6 +472,9 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var detectedCluster = ClusterActivityState.Snapshot(null, false)
     // Keep one surface per layer alive, including while its map card is hidden.
     private val clusterLayers = mutableMapOf<Boolean, ClusterMapPresentation>()
+    // How often in a row the head unit refused DiPlay's cluster window, and when the cluster monitor may ask again.
+    private var clusterWindowRefusals = 0
+    private var clusterWindowRetryAt = 0L
     private var clusterTurnGuidance: com.shilapi.xcertplay.hud.ClusterTurnGuidance? = null
     private val clusterTurnOverlayListener: (com.shilapi.xcertplay.hud.ClusterTurnGuidance?) -> Unit = { guidance ->
         runOnUiThread {
@@ -1316,6 +1319,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (!menuOpen) gestureFingerCount = AirPlayPersistence.loadSettingsGestureFingers(this)
         if (!menuOpen) temporarySystemBarsEnabled = AirPlayPersistence.loadTemporarySystemBars(this)
         settingsGestureHint?.text = settingsGestureHintText()
+        clusterWindowRefusals = 0
         ensureClusterPresentation()
         AirPlayPersistence.overlaySettingsListener = { runOnUiThread { applyClusterTurnOverlay() } }
         com.shilapi.xcertplay.hud.BydNavigationOutputs.setTurnOverlayListener(clusterTurnOverlayListener)
@@ -1378,7 +1382,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (state != previous) appendLog("Cluster map: detected theme=${state.theme} mapVisible=${state.mapVisible} smallWindow=${state.smallWindow}")
         detectedCluster = state
         if (!AirPlayPersistence.loadClusterMapEnabled(this)) { dismissClusterPresentation(); return }
-        ensureClusterPresentation()
+        if (state != previous || clusterWindowRefusals == 0 ||
+            SystemClock.uptimeMillis() >= clusterWindowRetryAt) ensureClusterPresentation()
         if (AirPlayPersistence.loadClusterSmallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO &&
             adbNaviMode == null &&
             (previous.smallWindow != state.smallWindow || previous.mapVisible != state.mapVisible)) {
@@ -1454,6 +1459,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         try {
             presentation.show()
+            clusterWindowRefusals = 0
             clusterPresentation = presentation
             updateClusterMapShown()
             presentation.setStreamActive(SCREEN_TYPE_ALT in activeScreenStreamTypes)
@@ -1463,8 +1469,19 @@ open class CarPlayHostActivity : ComponentActivity() {
             appendLog("Cluster map: presentation shown display=${display.displayId} layer=${display.name}")
         } catch (error: RuntimeException) {
             Log.w(ClusterMapPresentation.TAG, "cluster presentation failed", error)
-            appendLog("Cluster map: presentation failed ${error.javaClass.simpleName}: ${error.message}")
+            onClusterWindowRefused(error)
         }
+    }
+
+    /**
+     * The cluster monitor reports twice a second, changed or not, and each try builds a whole window and writes a
+     * report line (#301). After a refusal its unchanged reports wait 1 s, then twice as long after each further one,
+     * up to about four minutes. A resume, a new session, a new display or a changed cluster still tries at once.
+     */
+    private fun onClusterWindowRefused(error: RuntimeException) {
+        clusterWindowRefusals++
+        clusterWindowRetryAt = SystemClock.uptimeMillis() + (500L shl clusterWindowRefusals.coerceAtMost(9))
+        appendLog("Cluster map: presentation failed ${error.javaClass.simpleName}: ${error.message}")
     }
 
     // DiLink 4 (#536): launched before this window's first focus, the cluster window kept the system bars on
@@ -1527,10 +1544,11 @@ open class CarPlayHostActivity : ComponentActivity() {
             } catch (error: RuntimeException) {
                 clusterLayers.remove(fullMap)
                 clusterPresentation = null
-                appendLog("Cluster map: presentation failed ${error.javaClass.simpleName}: ${error.message}")
+                onClusterWindowRefused(error)
                 return
             }
         }
+        clusterWindowRefusals = 0
         clusterPresentation = target
         target.outputSurface?.let(::onClusterSurface)
         target.setStreamActive(SCREEN_TYPE_ALT in activeScreenStreamTypes)

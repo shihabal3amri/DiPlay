@@ -100,6 +100,21 @@ class ClusterMapPresentationTest {
         }
     }
 
+    @Test @Config(sdk = [29, 33])
+    fun aRefusedWindowLeavesNoDisplayListenerBehind() = withPresentation { presentation ->
+        val global: Any = org.robolectric.util.ReflectionHelpers.callStaticMethod(
+            Class.forName("android.hardware.display.DisplayManagerGlobal"), "getInstance")
+        fun listeners() = org.robolectric.util.ReflectionHelpers.getField<List<*>>(global, "mDisplayListeners").size
+        // Android refuses to add the same view twice, after onStart() like any other refusal.
+        val window = presentation.window!!
+        window.windowManager.addView(window.decorView, window.attributes)
+        try {
+            val before = listeners()
+            org.junit.Assert.assertThrows(IllegalStateException::class.java) { presentation.show() }
+            assertEquals(before, listeners())
+        } finally { window.windowManager.removeViewImmediate(window.decorView) }
+    }
+
     private fun spinner(view: android.view.View): android.widget.ProgressBar =
         (view as android.view.ViewGroup).getChildAt(0) as android.widget.ProgressBar
 
