@@ -92,7 +92,7 @@ class DiagnosticReportEvidenceTest {
     }
 
     @Test fun callAudioAndPopupLinesSurviveTheSavedLog() {
-        // The exact text MicrophoneUplink and BydCallPopupGuard write; their own tests pin it there.
+        // The exact text MicrophoneUplink, AndroidMediaSink and BydCallPopupGuard write; their own tests pin it there.
         val lines = listOf(
             "Microphone: type=telephony platform effect=AEC enabled=false",
             "Microphone: type=telephony platform effect=NS could not be disabled status=-5",
@@ -100,6 +100,8 @@ class DiagnosticReportEvidenceTest {
             "Microphone: type=telephony echo canceller skipped rate=48000 channels=1",
             "Microphone: type=telephony effects left to the car's phone audio state",
             "Microphone: type=telephony echo canceller stopped; platform AEC restored",
+            "Audio: call microphone silent, communication mode left=true stream=AudioStreamId(type=100, audioType=telephony)",
+            "Audio: slow microphone stop elapsedMs=13376 recorderMs=11242 modeMs=2134 stream=AudioStreamId(type=100, audioType=telephony)",
             "BYD call popup: hide requested",
             "BYD call popup: status=HIDDEN previous=OFF",
             "BYD call popup: status=UNAVAILABLE_OR_RESTORE_UNCONFIRMED previous=HIDDEN reason=HELPER_TIMEOUT",

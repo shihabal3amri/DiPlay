@@ -323,6 +323,7 @@ class AndroidMediaSink(
     private val microphoneUplinks = ConcurrentHashMap<AudioStreamId, MicrophoneUplink>()
     private val audioModeLock = Any()
     private var communicationModeStream: AudioStreamId? = null
+    private var mayLeaveCommunicationMode = false // guarded by audioModeLock; see leaveCommunicationMode
     private var callSpeaker: CallSpeaker? = null // guarded by audioModeLock
     private var earpieceFallbackTried = false // guarded by audioModeLock
     private val pendingVideoCodec = ConcurrentHashMap<Int, VideoCodec>()
@@ -622,6 +623,7 @@ class AndroidMediaSink(
             val uplink = microphoneUplinks.computeIfAbsent(id) {
                 MicrophoneUplink(config, onAudioDiagnostic,
                     speakerphoneCall = speakerphoneCall,
+                    leaveCommunicationMode = { stillRecording -> leaveCommunicationMode(id, stillRecording) },
                     echoReference = if (config.audioType == TELEPHONY_AUDIO_TYPE) callEchoReferences[id] else null,
                     audioManager = audioManager)
             }
@@ -637,11 +639,26 @@ class AndroidMediaSink(
     }
 
     override fun onMicrophoneStopped(id: AudioStreamId) {
+        val startNs = System.nanoTime()
         try {
             microphoneUplinks.remove(id)?.close()
         } finally {
+            val recorderNs = System.nanoTime()
             restoreAudioMode(id)
+            reportSlowMicrophoneStop(id, startNs, recorderNs, System.nanoTime())
         }
+    }
+
+    /**
+     * TEARDOWN is answered only after the microphone stopped. On #1172 that took about 13 s once, and the iPhone
+     * closed the session after 10; the report says how long the recorder and the audio mode each took.
+     */
+    private fun reportSlowMicrophoneStop(id: AudioStreamId, startNs: Long, recorderNs: Long, endNs: Long) {
+        if (endNs - startNs < SLOW_MICROPHONE_STOP_NS) return
+        val line = "Audio: slow microphone stop elapsedMs=${(endNs - startNs) / 1_000_000} " +
+            "recorderMs=${(recorderNs - startNs) / 1_000_000} modeMs=${(endNs - recorderNs) / 1_000_000} stream=$id"
+        Log.w("xcertplay-usb", line)
+        runCatching { onAudioDiagnostic(line) }
     }
 
     /**
@@ -664,6 +681,7 @@ class AndroidMediaSink(
             earpieceFallbackTried = false
             val speakerRequested = runCatching(callSpeakerphone).getOrDefault(false)
             if (speakerRequested) callSpeaker = CallSpeaker.on(manager)
+            mayLeaveCommunicationMode = before == AudioManager.MODE_NORMAL && !speakerRequested
             Log.i("xcertplay-usb", "audio mode $before -> ${manager.mode} for telephony stream=$id")
             // The report, not just logcat: a head unit left in the voice path plays no media,
             // and that cannot be diagnosed from a car without adb. A failing report must not
@@ -687,10 +705,33 @@ class AndroidMediaSink(
         val line = synchronized(audioModeLock) {
             if (communicationModeStream != id || callSpeaker != null || earpieceFallbackTried) return
             earpieceFallbackTried = true
+            mayLeaveCommunicationMode = false
             callSpeaker = CallSpeaker.on(manager)
             "Audio: call routed to the earpiece; loudspeaker=${callSpeaker != null} stream=$id"
         }
         runCatching { onAudioDiagnostic(line) }
+    }
+
+    /**
+     * Ends communication mode in the middle of the call [id], whose microphone only records silence in it (#1172), and
+     * returns whether the mode read back is normal. Only this call's own mode: not one that was already on when the
+     * call began, such as for a call on the car's own phone, and not on a device that needs the mode to play the call
+     * on its loudspeaker. [stillRecording] is false once the call's stream ended: its capture thread can outlive it,
+     * and by then the mode can belong to the next call, which has the same [id].
+     */
+    private fun leaveCommunicationMode(id: AudioStreamId, stillRecording: () -> Boolean): Boolean {
+        val manager = audioManager ?: return false
+        val left = synchronized(audioModeLock) {
+            if (communicationModeStream != id || !mayLeaveCommunicationMode || !stillRecording()) return false
+            // Reports the mode it reads back.
+            restoreAudioMode(id)
+            val normal = runCatching { manager.mode == AudioManager.MODE_NORMAL }.getOrDefault(false)
+            // Another process holds the mode, or Android refused the change: try again when the call ends.
+            if (!normal) communicationModeStream = id
+            normal
+        }
+        runCatching { onAudioDiagnostic("Audio: call microphone silent, communication mode left=$left stream=$id") }
+        return left
     }
 
     private fun restoreAudioMode(id: AudioStreamId?) {
@@ -842,6 +883,7 @@ class AndroidMediaSink(
 
     private companion object {
         const val TELEPHONY_AUDIO_TYPE = "telephony"
+        const val SLOW_MICROPHONE_STOP_NS = 1_000_000_000L
     }
 }
 
