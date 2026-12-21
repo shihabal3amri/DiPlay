@@ -193,6 +193,8 @@
     <string name="diagnostics">Teşhis</string>
     <string name="discard_changes_and_exit_settings">Değişiklikleri iptal et ve ayarlardan çık</string>
     <string name="disconnect">Bağlantıyı kes</string>
+    <string name="session_notification_channel">CarPlay bağlantısı</string>
+    <string name="session_notification_running">CarPlay bağlantısı çalışıyor</string>
     <string name="discovering_iphone">iPhone aranıyor</string>
     <string name="display_and_performance">Ekran ve performans</string>
     <string name="done">Bitti</string>

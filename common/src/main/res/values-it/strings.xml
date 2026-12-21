@@ -197,6 +197,8 @@
     <string name="diagnostics">Diagnostica</string>
     <string name="discard_changes_and_exit_settings">Annulla le modifiche ed esci dalle impostazioni</string>
     <string name="disconnect">Disconnetti</string>
+    <string name="session_notification_channel">Connessione CarPlay</string>
+    <string name="session_notification_running">Connessione CarPlay attiva</string>
     <string name="discovering_iphone">Ricerca dell’iPhone</string>
     <string name="display_and_performance">Schermo e prestazioni</string>
     <string name="done">Fine</string>

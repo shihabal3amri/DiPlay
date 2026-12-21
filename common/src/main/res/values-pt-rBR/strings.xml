@@ -201,6 +201,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">Descartar mudanças e sair das configurações</string>
     <string name="disconnect">Desconectar</string>
+    <string name="session_notification_channel">Conexão do CarPlay</string>
+    <string name="session_notification_running">Conexão do CarPlay em andamento</string>
     <string name="discovering_iphone">Procurando o iPhone</string>
     <string name="display_and_performance">Tela e desempenho</string>
     <string name="done">Concluído</string>

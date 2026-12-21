@@ -201,6 +201,8 @@
     <string name="diplay">DiPlay</string>
     <string name="discard_changes_and_exit_settings">Bỏ thay đổi và thoát cài đặt</string>
     <string name="disconnect">Ngắt kết nối</string>
+    <string name="session_notification_channel">Kết nối CarPlay</string>
+    <string name="session_notification_running">Kết nối CarPlay đang chạy</string>
     <string name="discovering_iphone">Đang tìm iPhone</string>
     <string name="display_and_performance">Hiển thị và hiệu năng</string>
     <string name="done">Xong</string>
