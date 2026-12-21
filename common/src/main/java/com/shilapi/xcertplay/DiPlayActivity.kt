@@ -2924,7 +2924,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                         refreshUpdateUi(generation)
                     }
                 }
-                updateStage = UpdateStage.VERIFYING
+                // Set on the main thread, where a newer check or download takes the row over: a replaced
+                // download must not leave the row on "verifying" with no button.
+                runOnUiThread { if (generation == updateGeneration) updateStage = UpdateStage.VERIFYING }
                 refreshUpdateUi(generation)
                 val expected = UpdateChecksums.parse(checksumsFile.readText())
                 val actual = UpdateChecksums.sha256Hex(apkFile)

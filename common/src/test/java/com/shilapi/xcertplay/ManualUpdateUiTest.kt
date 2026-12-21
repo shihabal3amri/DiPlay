@@ -7,7 +7,9 @@ import android.widget.Button
 import android.widget.TextView
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.update.UpdateAvailability
+import com.shilapi.xcertplay.update.UpdateChecksums
 import com.shilapi.xcertplay.update.UpdateRelease
+import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +23,12 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.UnknownHostException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w900dp-h600dp-land")
@@ -266,6 +273,84 @@ class ManualUpdateUiTest {
         controller.pause().stop().destroy()
     }
 
+    @Test fun aDownloadIsInstallableOnlyWhenItsChecksumMatches() {
+        for (matches in listOf(true, false)) serveUpdate(matchingChecksum = matches) { served ->
+            UpdateAvailability.save(application, served)
+            val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+            val activity = controller.get()
+            activity.latestReleaseSupplier = { served }
+            openAboutCategory(activity)
+
+            button(activity, R.string.update_download).performClick()
+            waitForUpdateThreads()
+
+            assertEquals(if (matches) "READY" else "FAILED", stage(activity))
+            assertEquals(matches, shows(activity, activity.getString(R.string.update_install, "v99.0.0")))
+            assertEquals(matches, ReflectionHelpers.getField<File?>(activity, "updateFile")?.isFile == true)
+
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test fun aDownloadThatACheckReplacedDoesNotMoveTheRowWhenItEnds() {
+        val requested = CountDownLatch(1)
+        val deliver = CountDownLatch(1)
+        serveUpdate(beforeApk = { requested.countDown(); deliver.await(10, TimeUnit.SECONDS) }) { served ->
+            UpdateAvailability.save(application, served)
+            val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+            val activity = controller.get()
+            activity.latestReleaseSupplier = { served }
+            openAboutCategory(activity)
+            button(activity, R.string.update_download).performClick()
+            assertTrue(requested.await(10, TimeUnit.SECONDS))
+
+            // Back on Home, "Update available" opens the row again, now with a check next to the download.
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "openAvailableUpdate",
+                ReflectionHelpers.ClassParameter.from(UpdateRelease::class.java, served))
+            button(activity, R.string.update_check).performClick()
+            waitForUpdateThreads("diplay-update-check")
+            assertEquals("AVAILABLE", stage(activity))
+
+            deliver.countDown()
+            waitForUpdateThreads()
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+
+            assertEquals("AVAILABLE", stage(activity))
+            assertTrue(shows(activity, activity.getString(R.string.update_download)))
+            assertTrue(shows(activity, activity.getString(R.string.update_check)))
+
+            controller.pause().stop().destroy()
+        }
+    }
+
+    /** Serves an APK and its checksum file on the loopback address while [test] runs. */
+    private fun serveUpdate(
+        matchingChecksum: Boolean = true,
+        beforeApk: () -> Unit = {},
+        test: (UpdateRelease) -> Unit,
+    ) {
+        val apk = ByteArray(100 * 1024) { (it % 251).toByte() }
+        val hash = if (matchingChecksum) UpdateChecksums.sha256Hex(apk.inputStream()) else "0".repeat(64)
+        val workers = Executors.newCachedThreadPool()
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        fun serve(path: String, bytes: ByteArray, before: () -> Unit) = server.createContext(path) { exchange ->
+            before()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        serve("/apk", apk, beforeApk)
+        serve("/sums", "$hash  DiPlay-99.0.0.apk\n".toByteArray()) {}
+        server.executor = workers
+        server.start()
+        try {
+            val root = "http://${server.address.hostString}:${server.address.port}"
+            test(release().copy(apkUrl = "$root/apk", checksumsUrl = "$root/sums"))
+        } finally {
+            server.stop(0)
+            workers.shutdownNow()
+        }
+    }
+
     private fun release(notes: String = "") = UpdateRelease(
         tagName = "v99.0.0",
         apkName = "DiPlay-99.0.0.apk",
@@ -296,10 +381,10 @@ class ManualUpdateUiTest {
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
     }
 
-    private fun waitForUpdateThreads() {
+    private fun waitForUpdateThreads(name: String = "diplay-update-") {
         Thread.getAllStackTraces().keys
-            .filter { it.name.startsWith("diplay-update-") }
-            .forEach { runCatching { it.join(3000) } }
+            .filter { it.name.startsWith(name) }
+            .forEach { runCatching { it.join(10_000) } }
         org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
     }
 
