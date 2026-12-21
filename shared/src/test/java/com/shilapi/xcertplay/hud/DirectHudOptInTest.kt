@@ -97,6 +97,47 @@ class DirectHudOptInTest {
         bridge.clear()
     }
 
+    @Test fun turningItOnDuringASessionWaitsForTheNextConnection() {
+        ShadowBuild.setFingerprint(DiLink51Firmware.TANG_L_FINGERPRINT)
+        BydNavigationOutputs.start(app) // A session on the usual outputs, guidance showing.
+        BydOutputSettings.setDirectHud(app, true)
+        // Settings opened again while CarPlay runs: the route the iPhone already sent stays where it is.
+        BydNavigationOutputs.onAppOpened(app)
+        assertFalse(useStandalone())
+        assertTrue(worker("hud").running)
+        assertTrue(worker("cluster").running)
+        BydNavigationOutputs.endNow()
+
+        // With no session, opening the app still starts the receiver, which clears what a crash left on it.
+        BydNavigationOutputs.onAppOpened(app)
+        assertTrue(useStandalone())
+        BydNavigationOutputs.endNow()
+        assertTrue(standaloneAfterStart())
+    }
+
+    @Test fun aRouteChangeStopsTheOutputsLeftBehind() {
+        ShadowBuild.setFingerprint(DiLink51Firmware.TANG_L_FINGERPRINT)
+        BydNavigationOutputs.start(app)
+        assertTrue(worker("hud").running)
+        assertTrue(worker("cluster").running)
+
+        BydOutputSettings.setDirectHud(app, true)
+        BydNavigationOutputs.start(app)
+        assertFalse(worker("hud").running)
+        assertFalse(worker("cluster").running)
+        assertTrue(worker("standalone").running)
+
+        BydOutputSettings.setDirectHud(app, false)
+        BydNavigationOutputs.start(app)
+        assertFalse(worker("standalone").running)
+        assertTrue(worker("hud").running)
+        BydNavigationOutputs.endNow()
+    }
+
+    private fun useStandalone(): Boolean = ReflectionHelpers.getField(BydNavigationOutputs, "useStandalone")
+
+    private fun worker(name: String): NavigationOutputWorker = ReflectionHelpers.getField(BydNavigationOutputs, name)
+
     /** What a new CarPlay connection picks. The workers are stopped again, so nothing keeps running. */
     private fun standaloneAfterStart(): Boolean {
         BydNavigationOutputs.start(app)
