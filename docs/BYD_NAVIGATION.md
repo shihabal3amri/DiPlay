@@ -4,13 +4,15 @@ Phone navigation arrows, next-turn distance and street names can appear on suppo
 
 ## Validated windshield path
 
-Live guidance and street names were physically confirmed in both DiAuto and DiPlay on DiLink5.1 / Android13, firmware `BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260722.221155:user/release-keys`. Standalone output is gated to that build and the BYD Tang L build `eng.build20260423.233011`; both must also have the verified stock receiver version10601004/signing certificate. The Tang L receiver and cluster layers are reported by DiPlay 0.2.21 diagnostics; on-car acceptance of the new layout/HUD path is pending. Other firmware is not implicitly enabled. Existing cluster/SOME-IP outputs remain available on supported factory services; the DiPlay contributor independently reported DiLink5.0 cluster/HUD operation.
+Live guidance and street names were physically confirmed in both DiAuto and DiPlay on DiLink5.1 / Android13, firmware `BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260722.221155:user/release-keys`. The standalone output is restricted to that firmware and, as an opt-in, the BYD Tang L firmware `…/eng.build20260423.233011`; both must also have the verified stock receiver version10601004/signing certificate. Other firmware is not implicitly enabled by this result. Existing cluster/SOME-IP outputs remain available on supported factory services; the DiPlay contributor independently reported DiLink5.0 cluster/HUD operation.
 
 The app sends navigation-only broadcasts to the stock ClusterDebug receiver as its normal Android UID. Vendor output runs outside phone control callbacks. Street text uses the installed HAL's UTF-16LE chunk protocol, capped at48 UTF-16 units without splitting a surrogate pair. Output logs exclude street text.
 
 Normal route end, disconnect, disabling navigation output and stale guidance trigger cleanup. Force-stop/process kill may leave the last instruction visible until the app opens again; a recovery journal handles that next launch. There is no guaranteed process-independent expiry. Run only one projection app at a time.
 
 Enable BYD navigation in settings. In DiAuto it is opt-in under Navigation; in DiPlay it is enabled by default when available. Debug-only receivers/demos require Android's DUMP permission and are absent from release manifests. Development starter and vendor-access experiments are not part of the production navigation path.
+
+On the BYD Tang L the standalone output is off until **Settings → Navigation → BYD navigation → Direct HUD guidance (experimental)** is turned on. It then replaces the SOME/IP HUD and AMap cluster outputs that the car uses otherwise, so the turn arrows on the dashboard depend on it too. The contributor reports that it works on their Tang L ([#1320](https://github.com/shihabal3amri/DiPlay/pull/1320)); no report or photo of a drive has been attached yet, and a DiPlay 0.2.21 report is the source for the receiver version and certificate. The switch applies at the next connection. Turning it off clears the HUD at once, and the usual outputs return at the next connection. A saved report shows the switch and the receiver check as `directHud=… receiverVerified=…`.
 
 ## Arrival time on the Denza N9 HUD (untested)
 
@@ -67,7 +69,7 @@ The optional centre-screen map card mirrors that same dashboard stream. **Keep t
 
 The exact Android 13 firmware `BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260722.221155:user/release-keys` has a separate profile for its measured 1920×720 cluster. The Leopard 5 Ultra firmware `…/eng.build20260705.021352` and the BYD Tang L firmware `…/eng.build20260423.233011` use it unchanged, and the Denza N9 firmware (OTA V1.8 `…/eng.build20260705.011226` and V1.9 `…/eng.build20260902.221210`) uses it on a 2560×720 cluster with a 2560×720 stream (see [compatibility](COMPATIBILITY.md)). Other firmware retains the original PR display selection, renderer and settings.
 
-The profile matches these exact builds. An OTA changes the build, and until DiPlay lists the new one the car gets the original path: the plain layer, a stream sized for it and no Instrument theme settings. The N9 did with V1.9 (its report requested 2136×600 on the 2560×720 plain layer), and the Leopard 5 entry can do the same.
+The profile matches these exact builds. An OTA changes the build, and until DiPlay lists the new one the car gets the original path: the plain layer, a stream sized for it and no Instrument theme settings. The N9 did with V1.9 (its report requested 2136×600 on the 2560×720 plain layer), and the Leopard 5 and Tang L entries can do the same.
 
 - Map uses shared display `_0`, with a 1920×480 viewport at y=144 and contrast bands behind the instrument readouts. On the N9 it is scaled by 4/3 across, 2560×480 at y=144 (inferred from photos, not measured).
 - Scenario and Simple use shared display `_1`, with a 600×720 side viewport at x=1320. Everything outside the side map is transparent. No white mini-map shading is added.
