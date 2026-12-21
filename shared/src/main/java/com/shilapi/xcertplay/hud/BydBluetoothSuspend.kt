@@ -176,6 +176,11 @@ object BydBluetoothSuspend {
         val sleptBefore = sleptWhenRadioWasOn
         // Only the first of the two clocks runs on while the head unit sleeps.
         val slept = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
+        // Coming on already, often from the call DiPlay made as it opened: wait for it, ask for nothing.
+        if (radioState(app) == BluetoothAdapter.STATE_TURNING_ON) {
+            if (awaitRadio(app, true, stillNeeded)) sleptWhenRadioWasOn = slept
+            return
+        }
         val radio = radioEnabled(app)
         if (radio == true) sleptWhenRadioWasOn = slept
         if (radio != false || isSuspendedByUs(app)) return
@@ -274,15 +279,15 @@ object BydBluetoothSuspend {
         if (enabled) adapter.enable() else adapter.disable()
     }.getOrDefault(false)
 
-    private fun radioEnabled(context: Context): Boolean? = runCatching {
-        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-            ?: BluetoothAdapter.getDefaultAdapter() ?: return@runCatching null
-        when (adapter.state) {
-            BluetoothAdapter.STATE_ON -> true
-            BluetoothAdapter.STATE_OFF -> false
-            else -> null
-        }
+    private fun radioState(context: Context): Int? = runCatching {
+        (context.getSystemService(BluetoothManager::class.java)?.adapter ?: BluetoothAdapter.getDefaultAdapter())?.state
     }.getOrNull()
+
+    private fun radioEnabled(context: Context): Boolean? = when (radioState(context)) {
+        BluetoothAdapter.STATE_ON -> true
+        BluetoothAdapter.STATE_OFF -> false
+        else -> null
+    }
 
     private fun awaitRadio(context: Context, enabled: Boolean, stillNeeded: () -> Boolean = { true }): Boolean {
         val deadline = SystemClock.elapsedRealtime() + STATE_TIMEOUT_MILLIS

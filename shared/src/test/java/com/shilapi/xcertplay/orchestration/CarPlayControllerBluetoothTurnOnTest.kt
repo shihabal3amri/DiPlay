@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Looper
+import android.os.SystemClock
 import com.shilapi.xcertplay.airplay.*
 import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import com.shilapi.xcertplay.mfi.MfiAuthenticator
@@ -13,6 +14,7 @@ import com.shilapi.xcertplay.network.WirelessStartupFailure
 import com.shilapi.xcertplay.transport.BluetoothRadioCheck
 import com.shilapi.xcertplay.transport.Iap2IdentificationConfig
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -81,6 +83,23 @@ class CarPlayControllerBluetoothTurnOnTest {
         startWireless()
         assertEquals(BluetoothAdapter.STATE_OFF, adapter.state)
         assertEquals(BluetoothRadioCheck.RADIO_OFF, failures.single().message)
+    }
+
+    // A display change or a tap on Reconnect while the radio is still coming on.
+    @Config(sdk = [33])
+    @Test fun aNewerAttemptEndsTheWaitAndTheOldOneStopsThere() {
+        preferences.edit().putBoolean("bluetooth_auto_on", true).commit()
+        BydBluetoothSuspend.runShell = { _, command ->
+            commands += command
+            shadowOf(adapter).setState(BluetoothAdapter.STATE_TURNING_ON)
+            ReflectionHelpers.getField<AtomicInteger>(controller, "wirelessGeneration").incrementAndGet()
+            ""
+        }
+        val before = SystemClock.uptimeMillis()
+        startWireless()
+        assertEquals(listOf("svc bluetooth enable"), commands)
+        assertEquals(before, SystemClock.uptimeMillis())
+        assertTrue(failures.toString(), failures.isEmpty())
     }
 
     private val noWifiDirect = object : ContextWrapper(RuntimeEnvironment.getApplication()) {

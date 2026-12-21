@@ -111,6 +111,24 @@ class BluetoothTurnOnTest {
         assertEquals(BluetoothAdapter.STATE_OFF, adapter.state)
     }
 
+    // DiPlay asks as it opens, and the wireless connection starts while the radio is still coming on.
+    @Test fun aRadioThatIsComingOnIsWaitedForAndRemembered() {
+        radio(BluetoothAdapter.STATE_TURNING_ON)
+        val before = SystemClock.uptimeMillis()
+        var looks = 0
+        BydBluetoothSuspend.turnOnIfOff(app, { lines += it }) {
+            if (++looks == 50) radio(BluetoothAdapter.STATE_ON)
+            true
+        }
+        assertEquals(4_900L, SystemClock.uptimeMillis() - before)
+        assertTrue(lines.isEmpty())
+
+        radio(BluetoothAdapter.STATE_OFF) // the driver turns it off during the session
+        turnOn()
+        assertEquals(BluetoothAdapter.STATE_OFF, adapter.state)
+        assertTrue(commands.isEmpty())
+    }
+
     // Issue 918's unit: on during the drive, switched off by the firmware for the night, process kept.
     @Test fun everyWakeTurnsTheRadioOnAgain() {
         repeat(3) {
