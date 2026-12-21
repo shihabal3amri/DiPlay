@@ -129,6 +129,8 @@ DiPlay then loads no identity files.
 Before step 4, a build without identity files reports that CarPlay authentication could not be loaded.
 If the adapter is absent, DiPlay waits for it and does not change to **Local offline**.
 The head unit must let an app open the adapter over USB.
+On one head unit, Android stopped listing the adapter after the first session until it was replugged ([#792](https://github.com/shihabal3amri/DiPlay/issues/792)).
+These steps follow the code. They have not been tried with a source build.
 
 ## Build a standalone car-test APK
 

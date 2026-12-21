@@ -86,7 +86,7 @@ $env:DIPLAY_TEST_SHELL = 'C:\path\to\Git\bin\sh.exe'
 4. 將 **MFi 憑證與簽署目標** 設為 **USB/CH341**。
 5. 連接 iPhone，並允許 Android 對轉接器的 USB 權限要求。
 
-之後 DiPlay 不會載入認證檔案。完成第 4 步之前，不含認證檔案的建置會顯示無法載入 CarPlay 認證。若未接上轉接器，DiPlay 會等待，不會改用 **本機離線**。車機必須允許應用程式開啟該 USB 裝置。
+之後 DiPlay 不會載入認證檔案。完成第 4 步之前，不含認證檔案的建置會顯示無法載入 CarPlay 認證。若未接上轉接器，DiPlay 會等待，不會改用 **本機離線**。車機必須允許應用程式開啟該 USB 裝置。曾有一台車機在第一次連線後，Android 不再列出轉接器，直到重新插拔（[#792](https://github.com/shihabal3amri/DiPlay/issues/792)）。以上步驟依程式碼整理，尚未以原始碼建置實測。
 
 ## 獨立實車測試 APK
 
