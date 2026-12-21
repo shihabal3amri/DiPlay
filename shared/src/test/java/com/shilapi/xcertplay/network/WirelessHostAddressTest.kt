@@ -46,5 +46,37 @@ class WirelessHostAddressTest {
         assertEquals(7, (existingWifiHostAddresses(listOf(ip("fe80::1")), 7).single() as Inet6Address).scopeId)
     }
 
+    @Test fun startSessionOffersThePublishedAddressFirstThenTheOtherServedOnes() {
+        val ipv4 = ip("192.168.43.1")
+        val linkLocal = scoped("fe80::1234", 7)
+        assertEquals(listOf(ipv4, linkLocal), startSessionHostAddresses(ipv4, listOf(ipv4, linkLocal)))
+        // After a family flip the IPv6 address is published, so it leads whatever the served order is.
+        assertEquals(listOf(linkLocal, ipv4), startSessionHostAddresses(linkLocal, listOf(ipv4, linkLocal)))
+        assertEquals(listOf(linkLocal, ipv4), startSessionHostAddresses(linkLocal, listOf(linkLocal, ipv4)))
+        assertEquals(listOf(ipv4), startSessionHostAddresses(ipv4, listOf(ipv4)))
+    }
+
+    @Test fun startSessionNeverOffersAnAddressWithoutAListener() {
+        // The kernel refused the link-local address (#1356): it is not served, so it is not offered.
+        val ipv4 = ip("192.168.43.1")
+        assertEquals(listOf(ipv4), startSessionHostAddresses(ipv4, listOf(ipv4)))
+        assertEquals(listOf(ipv4), startSessionHostAddresses(ipv4, emptyList()))
+    }
+
+    @Test fun startSessionCollapsesScopedAndUnscopedCopiesOfOneAddress() {
+        val ipv4 = ip("192.168.43.1")
+        val linkLocal = scoped("fe80::1234", 7)
+        val offered = startSessionHostAddresses(linkLocal, listOf(ip("fe80::1234"), scoped("fe80::1234", 9), ipv4))
+        assertEquals(listOf(linkLocal, ipv4), offered)
+        assertEquals(7, (offered.first() as Inet6Address).scopeId)
+    }
+
+    @Test fun startSessionLeavesOutServedAddressesAnIphoneCannotReach() {
+        val ipv4 = ip("192.168.43.1")
+        assertEquals(listOf(ipv4), startSessionHostAddresses(ipv4, listOf(
+            ipv4, ip("127.0.0.1"), ip("169.254.1.2"), ip("fe80::1234"), ip("2001:db8::1"), ip("::1"))))
+    }
+
     private fun ip(value: String) = InetAddress.getByName(value)
+    private fun scoped(value: String, scope: Int) = Inet6Address.getByAddress(null, ip(value).address, scope)
 }

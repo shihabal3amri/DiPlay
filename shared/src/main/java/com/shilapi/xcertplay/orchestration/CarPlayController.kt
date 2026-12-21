@@ -66,6 +66,7 @@ import com.shilapi.xcertplay.network.WirelessStartupPolicy
 import com.shilapi.xcertplay.network.WirelessStartupException
 import com.shilapi.xcertplay.network.WirelessStartupFailure
 import com.shilapi.xcertplay.network.WirelessStartupDiagnostics
+import com.shilapi.xcertplay.network.startSessionHostAddresses
 import com.shilapi.xcertplay.transport.BlockingDuplexByteStream
 import com.shilapi.xcertplay.transport.BluetoothAdapterProof
 import com.shilapi.xcertplay.transport.BluetoothLinkCheck
@@ -1765,15 +1766,13 @@ class CarPlayController(
                 wirelessIdentification,
             )
             // Only addresses that have a listener are offered, the published one first (#1356).
-            val endpointAddresses = (listOf(publishedHost) + servedAddresses.filter { it != publishedHost })
-                .map { hostAddressText(it) }
-                .distinct()
+            val endpointHosts = startSessionHostAddresses(publishedHost, servedAddresses)
             val endpoint = Iap2WirelessCarPlayEndpoint(
                 ssid = hotspotInfo.ssid,
                 passphrase = hotspotInfo.passphrase,
                 channel = hotspotInfo.channel,
                 security = hotspotInfo.security,
-                ipAddresses = endpointAddresses,
+                ipAddresses = endpointHosts.map(::hostAddressText),
                 airPlayPort = listenerPort,
                 deviceIdentifier = deviceIdentifier,
                 publicKey = identity.publicKeyHex,
@@ -1785,6 +1784,7 @@ class CarPlayController(
             debugLog(
                 "wireless endpoint addressCount=${endpoint.ipAddresses.size} " +
                     "family=${if (publishedHost is Inet6Address) "IPv6" else "IPv4"} " +
+                    "families=${endpointHosts.joinToString(",") { if (it is Inet6Address) "IPv6" else "IPv4" }} " +
                     "port=${endpoint.airPlayPort} channel=${endpoint.channel} security=${endpoint.security}",
             )
             media.setIapTunnelHandler(::startWirelessTunnelControl)
