@@ -1,5 +1,7 @@
 package com.shilapi.xcertplay
 
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.net.Uri
 import android.os.Looper
 import android.view.Surface
@@ -75,6 +77,24 @@ class DiagnosticReportEvidenceTest {
         assertTrue(lines[2], lines[2].contains(" lastWrite="))
         assertTrue(lines[3], lines[3].startsWith("Startup iPhone question: ask_which_iphone=false; since app start: last="))
         lines.forEach(::assertKept)
+    }
+
+    @Test fun onlyADiLink3HeadUnitReportsTheClusterAdasScene() {
+        assertTrue(DiagnosticSettingsReport.lines(context).none { it.startsWith("Cluster ADAS scene:") })
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = "com.example.amapservice"
+            applicationInfo = ApplicationInfo().apply {
+                packageName = "com.example.amapservice"
+                flags = ApplicationInfo.FLAG_SYSTEM
+            }
+        })
+        val line = DiagnosticSettingsReport.lines(context).first { it.startsWith("Cluster ADAS scene:") }
+        assertTrue(line, "adas_scene_beside_map=false adas_pack_installed=false adas_pack_retired=false" in line)
+        assertKept(line)
+        // An answer with a file selected, as BydClusterAdasPlacement writes it: the redactor must keep all of it.
+        val file = "/data/cells/cell2-rw/data/media/0/.cluster/translate/Di3F_DynastyOceanTranslate_V0001_Translate_DiPlay37d919857.rcc"
+        assertKept("Cluster ADAS scene: 12-05 09:41:07 remove: FAILED code=select reply=active[sub=4 ints=1,0,0,0,0 " +
+            "strings=Di3F_DynastyOceanTranslate_V0001;;$file;;_DiPlay37d9] select[sub=0 ints=0,0,0,0,0 strings=;;;;] -> FAILED")
     }
 
     @Test fun aFailedBluetoothPauseKeepsItsEvidenceInTheReport() {
