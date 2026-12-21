@@ -31,6 +31,8 @@ class AirPlayConnectionLimitsSwitchTest {
     private val accepted = CopyOnWriteArrayList<AirPlayTcpAccepted>()
     private val report = CopyOnWriteArrayList<String>()
     private val clients = CopyOnWriteArrayList<Socket>()
+    private val active = CopyOnWriteArrayList<AirPlaySession>()
+    private val ended = CopyOnWriteArrayList<AirPlaySession>()
     private val accessory = AirPlayIdentity.generate()
     private val pairings = PairingStore()
     private val service = Robolectric.buildService(CarPlayVpnService::class.java).create().get()
@@ -40,7 +42,8 @@ class AirPlayConnectionLimitsSwitchTest {
         service.detach()
     }
 
-    private fun attach(limited: Boolean) {
+    /** With an owner the loopback clients count as DiPlay's own probes, and the app is not told about their sessions. */
+    private fun attach(limited: Boolean, owner: AirPlayListenerIdentity? = AirPlayListenerIdentity(1)) {
         // Without the argument this is the configuration of a driver who never opens Settings.
         val default = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0)
         val config = if (limited) default.copy(limitControlConnections = true) else default
@@ -49,7 +52,9 @@ class AirPlayConnectionLimitsSwitchTest {
             object : AirPlaySessionListener {
                 override fun onTcpAccepted(event: AirPlayTcpAccepted) { accepted.add(event) }
                 override fun onDebugLog(message: String) { report.add(message) }
-            }, object : AirPlayMediaHandler {}, listenerIdentity = AirPlayListenerIdentity(1)))
+                override fun onSessionActive(session: AirPlaySession) { active.add(session) }
+                override fun onSessionEnded(session: AirPlaySession) { ended.add(session) }
+            }, object : AirPlayMediaHandler {}, listenerIdentity = owner))
     }
 
     private fun connect(count: Int) = repeat(count) {
@@ -130,8 +135,66 @@ class AirPlayConnectionLimitsSwitchTest {
             listOf("airplay connection dropped reason=connection_limit limitEvents=1"), limitLines())
     }
 
-    /** The iPhone's half of pair-verify, sent in the clear as on every new control connection. */
-    private fun pairVerify(socket: Socket, controller: AirPlayCrypto.Ed25519KeyPair) {
+    // While no session is active, the app takes the end of any connection for a lost session and starts CarPlay
+    // over. A stranger's idle connection must not cause that while the iPhone is still connecting on another one.
+    @Test fun onAConnectionThatALimitEndedIsNotReportedWhileAnotherOneIsOpen() {
+        attach(limited = true, owner = null)
+        connect(2)
+        waitFor { watchdog().queue.size == 2 }
+        (watchdog().queue.peek() as Runnable).run()
+        waitFor { heldSlots() == 1 }
+        assertEquals("connections the watchdog kept", 1, heldSlots())
+        assertEquals("connections reported as ended by the watchdog", 0, ended.size)
+
+        connect(AirPlayConnectionLimits.MAX_PER_PEER - 1)
+        waitFor { heldSlots() == AirPlayConnectionLimits.MAX_PER_PEER }
+        Thread.sleep(AirPlayConnectionLimits.GRACE_MILLIS + 500)
+        connect(1)
+        waitFor { report.any { "dropped reason=connection_limit" in it } }
+        assertTrue(report.toString(), report.any { "dropped reason=connection_limit" in it })
+
+        // A connection that its peer closes is still reported, as without the limits, and it is the only one.
+        clients.last().close()
+        waitFor { ended.isNotEmpty() }
+        assertEquals("connections reported as ended", 1, ended.size)
+    }
+
+    // A start whose only connection stalls before pair-verify has no other time limit left: the first TCP connection
+    // ended that one. The app has to hear that the connection is gone, or it would wait for ever.
+    @Test fun onTheOnlyConnectionIsReportedWhenTheWatchdogEndsIt() {
+        attach(limited = true, owner = null)
+        connect(1)
+        waitFor { watchdog().queue.size == 1 }
+        (watchdog().queue.peek() as Runnable).run()
+        waitFor { ended.isNotEmpty() }
+        assertEquals("connections reported as ended", 1, ended.size)
+    }
+
+    @Test fun onAnActiveSessionThatALimitEndedIsStillReported() {
+        attach(limited = true, owner = null)
+        val controller = AirPlayCrypto.ed25519Generate()
+        pairings.save(CONTROLLER_ID, controller.publicKey)
+        // The iPhone vanished without a reset: its connections are paired, and the oldest one is the session.
+        val shared = Socket(loopback, service.boundPort()!!).also { clients.add(it) }.let { pairVerify(it, controller) }
+        val toAccessory = AirPlayCrypto.hkdfSha512(shared, "Control-Salt".toByteArray(), "Control-Write-Encryption-Key".toByteArray())
+        val toIphone = AirPlayCrypto.hkdfSha512(shared, "Control-Salt".toByteArray(), "Control-Read-Encryption-Key".toByteArray())
+        clients.single().getOutputStream().apply {
+            write(ControlCipher(readKey = toIphone, writeKey = toAccessory).encrypt("RECORD * RTSP/1.0\r\nCSeq: 3\r\n\r\n".toByteArray()))
+            flush()
+        }
+        waitFor { active.isNotEmpty() }
+        assertEquals("sessions active", 1, active.size)
+        repeat(AirPlayConnectionLimits.MAX_PER_PEER - 1) {
+            pairVerify(Socket(loopback, service.boundPort()!!).also { clients.add(it) }, controller)
+        }
+
+        connect(1)
+        waitFor { ended.isNotEmpty() }
+        assertEquals(active.toList(), ended.toList())
+    }
+
+    /** The iPhone's half of pair-verify, sent in the clear as on every new control connection. Returns the shared secret. */
+    private fun pairVerify(socket: Socket, controller: AirPlayCrypto.Ed25519KeyPair): ByteArray {
         val ephemeral = AirPlayCrypto.x25519Generate()
         val m2 = Tlv8Codec.decode(post(socket, 1, Tlv8Codec.encode(listOf(
             Tlv8Item(TLV_STATE, byteArrayOf(1)), Tlv8Item(TLV_PUBLIC_KEY, ephemeral.publicKey)))))
@@ -147,6 +210,7 @@ class AirPlayConnectionLimitsSwitchTest {
             Tlv8Item(TLV_STATE, byteArrayOf(3)), Tlv8Item(TLV_ENCRYPTED_DATA, sealed)))))
         assertNull("pair-verify was refused", m4[TLV_ERROR])
         assertEquals("pair-verify M4 state", 4, m4.getValue(TLV_STATE).single().toInt())
+        return shared
     }
 
     /** One pair-verify request and the body of its response. */

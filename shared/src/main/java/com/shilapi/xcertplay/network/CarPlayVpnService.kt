@@ -309,6 +309,8 @@ class CarPlayVpnService : VpnService() {
             // Opt-in (AirPlayConfig.limitControlConnections). Off, no connection is counted, refused, dropped or timed out.
             val limited = attachment?.config?.limitControlConnections == true
             val evicted = AtomicBoolean()
+            val timedOut = AtomicBoolean()
+            val becameActive = AtomicBoolean()
             if (limited) {
                 val acquired = connectionLimits.tryAcquire(socket.inetAddress) {
                     evicted.set(true)
@@ -372,6 +374,7 @@ class CarPlayVpnService : VpnService() {
                             current.listener.onVideoResourceRejected(session, streamId, reason, bodyBytes)
 
                         override fun onSessionActive(session: AirPlaySession) {
+                            becameActive.set(true)
                             if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionActive(session)
                         }
 
@@ -393,6 +396,12 @@ class CarPlayVpnService : VpnService() {
                             watchdog.get()?.cancel(false)
                             if (evicted.get()) reportLimit("dropped reason=connection_limit")
                             removeSession(session)
+                            // While no session is active, the app takes the end of any connection for a lost session and
+                            // starts over. A connection that the limits ended before it became the session must not do
+                            // that while another one is open: the iPhone may be connecting there right now. Without
+                            // another one it is reported, or a start whose only connection stalled would wait for ever.
+                            val endedByLimit = (evicted.get() || timedOut.get()) && !becameActive.get()
+                            if (endedByLimit && hasOpenSession()) return
                             if (current.listenerIdentity == null || !internalPeer) current.listener.onSessionEnded(session)
                         }
                     },
@@ -408,6 +417,7 @@ class CarPlayVpnService : VpnService() {
                 val future = prePairWatchdog.schedule(
                     Runnable {
                         if (session.controllerId == null) {
+                            timedOut.set(true)
                             reportLimit("closed reason=no_pair_verify afterMs=${AirPlayConnectionLimits.PRE_PAIR_VERIFY_TIMEOUT_MILLIS}")
                             session.close()
                         }
@@ -445,6 +455,8 @@ class CarPlayVpnService : VpnService() {
     private fun addSession(session: AirPlaySession) {
         synchronized(sessionsLock) { sessions.add(session) }
     }
+
+    private fun hasOpenSession(): Boolean = synchronized(sessionsLock) { sessions.isNotEmpty() }
 
     private fun removeSession(session: AirPlaySession?) {
         if (session == null) return
