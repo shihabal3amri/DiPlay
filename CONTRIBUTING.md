@@ -2,82 +2,44 @@
 
 Thanks for helping. One idea per pull request keeps review fast.
 
-**Quick path:** search → branch from `main` → code & test → commit → open PR → wait for CI.
+**Quick path:** search → branch from `main` → code and test → open a pull request → wait for CI and review.
 
-Discuss in Chinese or English. Use **English** for commits, PR titles, and PR descriptions.
+Write issues and comments in the language you are comfortable with. Commits and pull request titles are in **English**, so that everyone can search them.
 
-DiPlay targets **BYD** cars. Other brands are unsupported (see the README).
-
----
+DiPlay focuses on **BYD** cars. Other head units may work, but they are not a supported target (see the [README](README.md)). A change for one head unit must not change anything for the others.
 
 ## 1. Before you code
 
-1. Search [issues](https://github.com/shihabal3amri/DiPlay/issues) and [open PRs](https://github.com/shihabal3amri/DiPlay/pulls). Prefer an existing thread over a duplicate.
-2. Bugs: [Connection problem](https://github.com/shihabal3amri/DiPlay/issues/new?template=connection.yml) (logs required) or [Other bug](https://github.com/shihabal3amri/DiPlay/issues/new?template=bug.yml).
-3. Test while parked. Strip passwords and personal data before uploading diagnostics ([SECURITY.md](SECURITY.md), [docs/PRIVACY.md](docs/PRIVACY.md)).
+1. Search the [issues](https://github.com/shihabal3amri/DiPlay/issues) and the [open pull requests](https://github.com/shihabal3amri/DiPlay/pulls). Join an existing thread instead of opening a duplicate.
+2. Report bugs with the [connection problem](https://github.com/shihabal3amri/DiPlay/issues/new?template=connection.yml) form or the [other bug](https://github.com/shihabal3amri/DiPlay/issues/new?template=bug.yml) form. Attach the diagnostic report as a file; pasted text gets cut off.
+3. For a large feature or a redesign, open an issue first. A pull request of a few hundred lines can be reviewed; one of several thousand usually has to be split.
+4. Test while parked. Remove passwords and personal data from a report before you upload it ([SECURITY.md](SECURITY.md), [docs/PRIVACY.md](docs/PRIVACY.md)).
 
-| Need | Where |
+| Topic | Where |
 |------|--------|
-| Build (`mobile`) | [docs/BUILD.md](docs/BUILD.md) |
-| Settings / strings | [AGENTS.md](AGENTS.md) |
-| Manual checks | [docs/TESTING.md](docs/TESTING.md) |
-| CI (tests / lint / build) | [`.github/workflows/android.yml`](.github/workflows/android.yml) |
+| Build the app (`mobile`) | [docs/BUILD.md](docs/BUILD.md) |
+| Settings, strings, layout and the check command | [AGENTS.md](AGENTS.md) |
+| Manual checks on a head unit | [docs/TESTING.md](docs/TESTING.md) |
+| CI (tests, lint, debug builds) | [`.github/workflows/android.yml`](.github/workflows/android.yml) |
 
-Set `ANDROID_HOME` or `local.properties` if Gradle cannot find the SDK.
+## 2. Branch and commits
 
----
+Branch from the latest `main` in your fork. A name such as `fix/wifi-reconnect` or `feat/settings-search` is enough.
 
-## 2. Create a branch
+- Say in the subject what changes, and in the body why. A prefix such as `fix:` is fine but not required.
+- Refer to an issue with `Refs #123`. Issues stay open until the fix is released and confirmed, so please do not write `Fixes #123`: GitHub would close the issue at the merge.
+- Do not commit secrets, diagnostic reports, APKs, planning notes or large images.
 
-From latest `main` (never commit on `main`):
+## 3. What makes a change easy to merge
 
-```sh
-git fetch origin && git checkout main && git pull origin main
-git checkout -b fix/short-description
-```
-
-Pattern: `type/what-you-change` — e.g. `feat/settings-search`, `fix/wifi-reconnect-412`, `docs/contributing`.  
-Prefixes: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`, `contrib/`.
-
----
-
-## 3. Commit
-
-Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
-
-```text
-type: short description
-
-Optional body: why this change exists. Fixes #123
-```
-
-| Type | When |
-|------|------|
-| `feat` | new capability |
-| `fix` | bug fix |
-| `docs` | docs only |
-| `refactor` | no intended behavior change |
-| `test` | tests only |
-| `chore` | housekeeping |
-| `build` / `ci` | build or GitHub Actions |
-| `perf` / `style` / `revert` | perf, formatting-only, or revert |
-
-Examples: `feat: add inline settings search` · `fix(wifi): pause scans during Wi-Fi Direct` · `docs: explain pull requests`
-
-Keep the description short, lowercase, no trailing period. Optional scope: `fix(audio): …`. One logical change per commit. Never commit secrets or unreviewed diagnostics.
-
----
+- **Checks:** run the command from [AGENTS.md](AGENTS.md) before you open the pull request. Add a test that fails without your change.
+- **Defaults:** nobody should see a difference unless they turn it on, or the change is plainly a bug fix. A feature that depends on specific firmware is off by default or limited to that head unit, and is marked experimental.
+- **Settings:** every new `settings_*` string needs a translation in every locale folder; a test checks this. If you cannot translate, say so in the pull request.
+- **Build files:** changes to Gradle files, workflows, scripts, the manifest, permissions or dependencies need a reason in the description, and are reviewed more strictly.
+- **Evidence:** say what you ran, on which car and head unit, and in which connection mode. "Not tested on a car" is a perfectly good answer; a test you did not run is not.
 
 ## 4. Open a pull request
 
-```sh
-git push -u origin HEAD
-```
+Open it against `main` and fill in the template. Leave **Allow edits by maintainers** on, so that small fixes and merges with `main` can be made on your branch.
 
-Open against **`main`** (GitHub **Compare & pull request**, or `gh pr create`).
-
-PR title must use the same Conventional Commits form — [`.github/workflows/pr.yml`](.github/workflows/pr.yml) checks it.
-
-Fill the template (Background, Summary, How to verify, Risk notes, checklist). Mark unused checklist items **N/A**; do not claim vehicle tests you did not run.
-
-Wait for CI to pass, fix on the same branch, and reply on that PR. Maintainers merge when ready.
+CI for a first contribution starts after a maintainer has approved the run. Fix problems on the same branch and answer review comments on the pull request. There is no fixed time for a review or for the next release.
