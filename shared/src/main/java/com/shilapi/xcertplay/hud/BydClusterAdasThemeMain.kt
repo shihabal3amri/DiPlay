@@ -19,6 +19,9 @@ object BydClusterAdasThemeMain {
     internal const val INSTALL = "install"
     internal const val REMOVE = "remove"
     internal const val RETIRE = "retire"
+
+    /** The field with the cluster's own last answers, see [BydClusterThemeLink.heard]; only the log and the report use it. */
+    internal const val REPLY = "reply"
     private const val DEADLINE_MS = 28_000L
     private const val ROOT_UID = 0
     private const val SHELL_UID = 2000
@@ -65,11 +68,12 @@ object BydClusterAdasThemeMain {
             File(BydClusterAdasTheme.TRANSLATE_PATH),
             link,
         )
-        return when (args[0]) {
+        val result = when (args[0]) {
             PROBE -> theme.probe()
             INSTALL -> theme.install(code)
             RETIRE -> theme.remove(code, reload = false)
             else -> theme.remove(code)
-        }.line()
+        }
+        return BydClusterAdasTheme.Result(result.status, result.fields + (REPLY to link.heard)).line()
     }
 }

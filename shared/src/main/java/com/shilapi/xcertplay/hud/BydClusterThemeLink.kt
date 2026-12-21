@@ -21,6 +21,13 @@ internal class BydClusterThemeLink private constructor(
     private val receivedInfo2: Int,
 ) : BydClusterThemeChannel {
     private val replies = LinkedBlockingQueue<BydClusterThemeMessage.Reply>()
+    private var activeReply: BydClusterThemeMessage.Reply? = null
+    private var selectReply: BydClusterThemeMessage.Reply? = null
+    private var selectSent = false
+
+    /** The last answers as the cluster sent them, for the log and the report. [active] and [select] keep only their sense. */
+    val heard: String
+        get() = "active[${activeReply?.text() ?: "none"}]" + if (selectSent) " select[${selectReply?.text() ?: "none"}]" else ""
 
     private val callback: Binder = object : Binder() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
@@ -37,14 +44,16 @@ internal class BydClusterThemeLink private constructor(
     override fun active(): BydClusterThemeChannel.Active? {
         replies.clear()
         send(BydClusterThemeMessage.queryActive())
-        val reply = await(BydClusterThemeMessage.QUERY_REPLY, BydClusterThemeMessage.QUERY_ACTIVE)
-        return reply?.active()
+        activeReply = await(BydClusterThemeMessage.QUERY_REPLY, BydClusterThemeMessage.QUERY_ACTIVE)
+        return activeReply?.active()
     }
 
     override fun select(name: String?): Boolean {
         replies.clear()
         send(if (name == null) BydClusterThemeMessage.selectDefault() else BydClusterThemeMessage.select(name))
-        return await(BydClusterThemeMessage.SELECT_REPLY, ANY_SUB) != null
+        selectSent = true
+        selectReply = await(BydClusterThemeMessage.SELECT_REPLY, ANY_SUB)
+        return selectReply != null
     }
 
     override fun refresh(code: Int): Boolean {

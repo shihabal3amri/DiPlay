@@ -5,6 +5,7 @@ import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.hud.BydClusterAdasPlacement.Outcome
 import com.shilapi.xcertplay.hud.BydClusterAdasPlacement.State
 import com.shilapi.xcertplay.hud.BydClusterAdasTheme.Status
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
@@ -484,5 +486,54 @@ class BydClusterAdasPlacementTest {
         assertEquals(1, helperCommands("remove").size)
         assertTrue(BydOutputSettings.adasPackInstalled(context))
         assertFalse(BydOutputSettings.adasPackRetired(context))
+    }
+
+    @Test fun theReportHoldsTheSettingsAndTheClustersOwnReplies() {
+        BydOutputSettings.setAdasPackInstalled(context, true)
+        val heard = "active[sub=4 ints=1,0,0,0,0 strings=Di3F_DynastyOceanTranslate_V0001;;default;;default] select[sub=0 ints=0,0,0,0,0 strings=;;;;]"
+        helper = { command ->
+            if (" probe " in command) {
+                line(Status.READY, "state" to "STALE", "expected" to "e", "installed" to "i", "digest" to "d", "reply" to "active[none]")
+            } else line(Status.FAILED, "code" to "select", "reply" to heard)
+        }
+        BydClusterAdasPlacement.refresh(context)
+        BydClusterAdasPlacement.remove(context) {}
+        val lines = BydClusterAdasPlacement.diagnosticReport(context)
+        assertEquals(
+            "Cluster ADAS scene: adas_scene_beside_map=false adas_pack_installed=true adas_pack_retired=false; " +
+                "since app start: status=STALE mapOnCluster=true heartbeat=false",
+            lines[0],
+        )
+        val probe = "probe: READY state=STALE installed=i reply=active[none] -> STALE"
+        assertEquals(4, lines.size)
+        assertTrue(lines[1], lines[1].endsWith(" $probe"))
+        assertTrue(lines[2], lines[2].endsWith(" remove: FAILED code=select reply=$heard -> FAILED"))
+        assertTrue(lines[3], lines[3].endsWith(" $probe"))
+        assertTrue(lines[1], Regex("Cluster ADAS scene: \\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d probe: .*").matches(lines[1]))
+    }
+
+    @Test fun aProbeThatSaysTheSameAgainTakesNoNewLineAndTheReportStaysShort() {
+        helper = { null }
+        repeat(5) { BydClusterAdasPlacement.refresh(context) }
+        val quiet = BydClusterAdasPlacement.diagnosticReport(context)
+        assertEquals(2, quiet.size)
+        assertTrue(quiet[1], quiet[1].endsWith(" probe: no answer (adb READY) -> UNKNOWN"))
+        repeat(20) { index ->
+            helper = { probeReply(if (index % 2 == 0) "NONE" else "CURRENT") }
+            BydClusterAdasPlacement.refresh(context)
+        }
+        assertEquals(1 + 12, BydClusterAdasPlacement.diagnosticReport(context).size)
+    }
+
+    @Test fun aHeadUnitThatIsNotOfferedTheCardGetsNoTick() {
+        assertFalse(BydOutputSettings.projectionShapeAvailable(context))
+        val started = ReflectionHelpers.getField<AtomicBoolean>(BydClusterAdasPlacement, "started")
+        val before = started.getAndSet(false)
+        try {
+            BydClusterAdasPlacement.initialize(context)
+            assertFalse(started.get())
+        } finally {
+            started.set(before)
+        }
     }
 }

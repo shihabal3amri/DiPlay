@@ -3,6 +3,9 @@ package com.shilapi.xcertplay.hud
 import android.content.Context
 import android.util.Log
 import com.shilapi.xcertplay.adb.LocalAdb
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -46,6 +49,7 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
     private const val HELPER_TIMEOUT_MILLIS = 30_000
     private const val PROBE_RETRY_MILLIS = 60_000L
     private const val STALE_MILLIS = 30_000L
+    private const val MAX_ANSWERS = 12
 
     /** The states that say nothing about what the cluster uses: the head unit or the cluster did not answer. */
     private val UNANSWERED = setOf(State.UNKNOWN, State.NO_ADB, State.NO_CLUSTER)
@@ -73,7 +77,7 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
     }
     private val shell = BydAdbShell(TAG)
     private val started = AtomicBoolean(false)
-    private var leaseHeld = false
+    @Volatile private var leaseHeld = false
     private var nextProbeAtMillis = 0L
     private var nextCheckAtMillis = 0L
     private var installedChecked = false
@@ -82,6 +86,12 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
     private var installUnsettled = false
     private var probedAtMillis = 0L
     @Volatile private var context: Context? = null
+
+    /** One answer of the helper's, as [diagnosticReport] shows it. */
+    private class Answer(val atMillis: Long, val action: String, val text: String)
+
+    /** The helper's latest answers, oldest first; written by the worker and read when a report is saved. */
+    private val answers = ArrayDeque<Answer>()
 
     @Volatile internal var submit: (() -> Unit) -> Unit = ::submitToWorker
     @Volatile internal var run: (Context, String) -> String? = ::runInShell
@@ -94,8 +104,12 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
 
     private fun runInShell(app: Context, command: String): String? = shell.run(app, command, HELPER_TIMEOUT_MILLIS)
 
-    /** Starts the tick once: it checks an installed file at start and keeps the heartbeat while the setting is on and the map is on the cluster. */
+    /**
+     * Starts the tick once: it checks an installed file at start and keeps the heartbeat while the setting is on and
+     * the map is on the cluster. Head units that are not offered the card get no tick at all.
+     */
     fun initialize(appContext: Context) {
+        if (!BydOutputSettings.projectionShapeAvailable(appContext)) return
         context = appContext.applicationContext
         if (started.compareAndSet(false, true)) {
             worker.scheduleWithFixedDelay({ context?.let(::tick) }, TICK_SECONDS, TICK_SECONDS, TimeUnit.SECONDS)
@@ -155,7 +169,9 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
     private fun probe(app: Context) {
         val result = execute(app, BydClusterAdasThemeMain.PROBE)
         probedAtMillis = nowMillis()
-        publish(statusOf(result, access()))
+        val seen = statusOf(result, access())
+        note(BydClusterAdasThemeMain.PROBE, result, seen.state.name)
+        publish(seen)
         // Remember what the cluster showed, so a file DiPlay installed is found again at the next start.
         when (status.state) {
             State.CURRENT, State.STALE -> BydOutputSettings.setAdasPackInstalled(app, true)
@@ -177,7 +193,7 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
             if (action != BydClusterAdasThemeMain.INSTALL) stopBeat(app)
             val result = execute(app, action)
             val outcome = outcomeOf(result)
-            Log.i(TAG, "$action: ${result?.status ?: "no answer"} -> $outcome")
+            note(action, result, outcome.name)
             when (outcome) {
                 Outcome.INSTALLED, Outcome.ALREADY -> {
                     remember(app, installed = true)
@@ -208,6 +224,36 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
             busy = false
             onChange?.invoke()
         }
+    }
+
+    /** Keeps the helper's answer for the log and the report. A probe that says the same again only moves its time. */
+    private fun note(action: String, result: BydClusterAdasTheme.Result?, outcome: String) {
+        val fields = result?.fields.orEmpty().filterKeys { it != "expected" && it != "digest" }
+        val said = result?.status?.name ?: "no answer (adb ${access() ?: "not asked"})"
+        val text = (listOf(said) + fields.map { (key, value) -> "$key=$value" }).joinToString(" ") + " -> $outcome"
+        val repeated = synchronized(answers) {
+            val same = answers.lastOrNull()?.let { it.action == action && it.text == text } == true
+            if (same) answers.removeLast()
+            answers.addLast(Answer(nowMillis(), action, text))
+            if (answers.size > MAX_ANSWERS) answers.removeFirst()
+            same
+        }
+        if (!repeated) Log.i(TAG, "$action: $text")
+    }
+
+    /**
+     * The lines of the diagnostic report: the settings under their preference keys, then what the helper answered
+     * since DiPlay started, with the cluster's own replies. File names of cluster themes are the only text in them.
+     */
+    fun diagnosticReport(app: Context): List<String> {
+        val time = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
+        val said = synchronized(answers) { answers.toList() }
+        return listOf(
+            "Cluster ADAS scene: adas_scene_beside_map=${BydOutputSettings.adasSceneBesideMap(app)} " +
+                "adas_pack_installed=${BydOutputSettings.adasPackInstalled(app)} " +
+                "adas_pack_retired=${BydOutputSettings.adasPackRetired(app)}; " +
+                "since app start: status=${status.state} mapOnCluster=${mapShown()} heartbeat=$leaseHeld",
+        ) + said.map { "Cluster ADAS scene: ${time.format(Date(it.atMillis))} ${it.action}: ${it.text}" }
     }
 
     private fun remember(app: Context, installed: Boolean) {
@@ -302,6 +348,7 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
         installedChecked = false
         installUnsettled = false
         probedAtMillis = 0L
+        synchronized(answers) { answers.clear() }
         onChange = null
         submit = ::submitToWorker
         run = ::runInShell

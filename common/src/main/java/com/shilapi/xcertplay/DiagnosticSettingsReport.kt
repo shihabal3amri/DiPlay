@@ -2,12 +2,13 @@ package com.shilapi.xcertplay
 
 import android.content.Context
 import com.shilapi.xcertplay.hud.BydCallPopupGuard
+import com.shilapi.xcertplay.hud.BydClusterAdasPlacement
 import com.shilapi.xcertplay.hud.BydOutputSettings
 
 /**
  * Settings lines for the diagnostic report header that issues needed and reports lacked: call audio
  * and the BYD call popup (#1237), multi-window resolution (#1219), the dashboard song (#1110) and
- * the start-up iPhone question (#1357).
+ * the start-up iPhone question (#1357). Head units that are offered the ADAS scene card add its lines (#1055).
  * Settings appear under their preference keys, so a report line maps straight to a backup entry.
  * Values after "since app start:" live in memory only: a report saved after a restart shows them reset.
  */
@@ -17,7 +18,7 @@ internal object DiagnosticSettingsReport {
         "Multi-window resolution: adapt_pip_resolution=${AirPlayPersistence.loadAdaptPipResolution(context)}",
         BydOutputSettings.clusterSongDiagnosticReport(context),
         StartupPhonePicker.diagnosticLine(DiPlayPreferences.askWhichIphone(context)),
-    )
+    ) + if (BydOutputSettings.projectionShapeAvailable(context)) BydClusterAdasPlacement.diagnosticReport(context) else emptyList()
 
     fun callSettings(context: Context): String =
         "Call settings: call_echo_cancellation=${AirPlayPersistence.loadCallEchoCancellation(context)} " +

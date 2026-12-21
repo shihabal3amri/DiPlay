@@ -26,6 +26,7 @@ internal object BydClusterThemeMessage {
     private const val FAMILY_AT = 0
     private const val ACTIVE_PATH_AT = 2
     private const val MAX_TEXT = 65_536
+    private const val MAX_LOGGED_TEXT = 160
 
     /** What a Han always names the resource family as, in the first string of a query reply. */
     private const val RESOURCE_FAMILY = "Di3F_DynastyOceanTranslate_V0001"
@@ -50,6 +51,10 @@ internal object BydClusterThemeMessage {
         /** What the cluster has selected, or null when the reply does not say: such a reply counts as no answer. */
         fun active(): BydClusterThemeChannel.Active? =
             activePath.takeIf { it.isNotEmpty() }?.let { BydClusterThemeChannel.Active(ints[0], it) }
+
+        /** The whole reply on one line, for the log and the diagnostic report. */
+        fun text(): String = "sub=$sub ints=${ints.joinToString(",")} strings=" +
+            strings.joinToString(";") { string -> string.filter { it >= ' ' }.take(MAX_LOGGED_TEXT) }
     }
 
     /** Asks which language resource is active: the reply holds its kind in the first integer and its path in [Reply.activePath]. */

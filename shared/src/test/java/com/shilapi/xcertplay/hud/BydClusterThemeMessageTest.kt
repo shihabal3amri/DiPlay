@@ -113,6 +113,17 @@ class BydClusterThemeMessageTest {
         assertNull(BydClusterThemeMessage.parse(bytes(selectDefault))!!.active())
     }
 
+    @Test fun aReplyIsShownWholeOnOneLineForTheLog() {
+        val file = "/data/cells/cell2-rw/data/media/0/.cluster/translate/Di3F_DynastyOceanTranslate_V0001_Translate_DiPlay37d919857.rcc"
+        val reply = BydClusterThemeMessage.parse(
+            BydClusterThemeMessage.packet(1001, 4, 1, listOf("Di3F_DynastyOceanTranslate_V0001", "", file, "", "_DiPlay37d9")),
+        )!!
+        assertEquals("sub=4 ints=1,0,0,0,0 strings=Di3F_DynastyOceanTranslate_V0001;;$file;;_DiPlay37d9", reply.text())
+        // Whatever a cluster sends stays one line of a bounded length.
+        val odd = BydClusterThemeMessage.parse(BydClusterThemeMessage.packet(1001, 4, 0, listOf("a\nb\u0000c", "x".repeat(5_000))))!!
+        assertEquals("sub=4 ints=0,0,0,0,0 strings=abc;${"x".repeat(160)};;;", odd.text())
+    }
+
     @Test fun textThatIsNotAscii() {
         val reply = BydClusterThemeMessage.parse(bytes(unicodeReply))!!
         assertEquals(BydClusterThemeMessage.SELECT_REPLY, reply.cmd)
