@@ -79,9 +79,12 @@ class SidePanelModel(initial: List<SidePanelWidget>) {
     }
 
     fun cycleSize(kind: String) {
-        val widget = widgets.firstOrNull { it.kind == kind } ?: return
+        val index = widgets.indexOfFirst { it.kind == kind }
+        if (index < 0) return
+        val widget = widgets[index]
         val order = TileSize.entries
-        widget.size = order[(order.indexOf(widget.size) + 1) % order.size]
+        // A new element, not a changed field: the state list then tells Compose, so the grid re-packs at once.
+        widgets[index] = widget.copy(size = order[(order.indexOf(widget.size) + 1) % order.size])
         persist()
     }
 
