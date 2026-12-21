@@ -47,6 +47,27 @@ class CarPlayBonjourDualStackTest {
         `when`(lock.isHeld).thenReturn(true)
     }
 
+    @Test fun localHostNamesAreAvailableBeforeJmDnsStartsForBothFamilies() {
+        setup()
+        val hostName = "carplay-020000000002"
+        val received = mutableListOf<InetAddress>()
+        mockStatic(JmDNS::class.java).use { factory ->
+            factory.`when`<JmDNS> { JmDNS.create(any(InetAddress::class.java), eq(hostName)) }
+                .thenAnswer { invocation ->
+                    val address = invocation.getArgument<InetAddress>(0)
+                    // toString does not query DNS; check the cached name before reading hostName.
+                    assertEquals("$hostName/${address.hostAddress}", address.toString())
+                    assertEquals(hostName, address.hostName)
+                    received.add(address)
+                    mock(JmDNS::class.java)
+                }
+            CarPlayBonjour(context, config, identity, ipv4.hostAddress, true,
+                additionalAddresses = listOf(ipv6)).use { it.start() }
+        }
+        assertEquals(listOf(ipv4, ipv6), received)
+        assertEquals(ipv6.scopeId, (received[1] as Inet6Address).scopeId)
+    }
+
     @Test fun publishesAndBrowsesBothFamiliesAndClosesBothRegistries() {
         setup()
         val v4 = mock(JmDNS::class.java)
@@ -70,6 +91,25 @@ class CarPlayBonjourDualStackTest {
             verify(v4).close()
             verify(lock).release()
         }
+    }
+
+    // #294: an Android without a Wi-Fi service has no multicast lock to take, and discovery still has to start.
+    @Test fun publishesWithoutAWifiService() {
+        `when`(context.applicationContext).thenReturn(context)
+        assertNull(context.getSystemService(WifiManager::class.java))
+        val dns = mock(JmDNS::class.java)
+        `when`(dns.inetAddress).thenReturn(ipv4)
+        mockStatic(JmDNS::class.java).use { factory ->
+            factory.`when`<JmDNS> { JmDNS.create(ipv4, "carplay-020000000002") }.thenReturn(dns)
+            val bonjour = CarPlayBonjour(context, config, identity, ipv4.hostAddress, true)
+            bonjour.start()
+            assertTrue(bonjour.diagnosticSnapshot().contains("mdnsFamilies=IPv4"))
+            verify(dns).registerService(any(ServiceInfo::class.java))
+            verify(dns).addServiceListener(eq("_carplay-ctrl._tcp.local."), any(ServiceListener::class.java))
+            bonjour.close()
+            verify(dns).close()
+        }
+        verifyNoInteractions(wifi, lock)
     }
 
     @Test fun registryAddressControlsFamilyEvenWhenDeprecatedInterfaceReturnsTheOtherFamily() {

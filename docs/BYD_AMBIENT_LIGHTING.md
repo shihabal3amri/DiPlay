@@ -29,6 +29,21 @@ Colors are picked from a grid of the car's 31 colors, drawn with the 31-color OE
 
 The controller samples every 50 ms and limits lamp submissions to one per 200 ms. Lamp calls run outside audio writes through a token-bound, bounded stdin worker. The worker accepts only interior-lamp operations. It holds a process lock, reads back writes, keeps one original-state snapshot and restores on normal stop or EOF. A five-second heartbeat and fifteen-second lease attempt restoration after a lost connection. Recovery uses bounded retry delays and retains the original snapshot when a stop is unconfirmed.
 
+Before each write the worker reads the lamp again. If it shows values DiPlay did not leave there, something else changed the lamp. DiPlay then writes nothing and does not restore, so the car keeps its own colour. While the lamp stays changed, DiPlay asks again about every 2 s for the same value, and at once for a new one. This is always on and has no switch.
+
+A pause ends in one of these ways:
+
+- The lamp reads DiPlay's last values again, or the values it had before DiPlay's session, and no other value has been read for 2.5 s. A flashing change keeps the pause going.
+- The driver changes any DiPlay ambient setting. DiPlay takes the lamp as it reads then as its new starting point, so the new choice is written.
+- A new CarPlay session starts. The lamp is taken as it reads then, in the same way.
+- Ambient lighting is turned off in DiPlay, or the lamp session stops for another reason. The stop restores the original lamp values once.
+
+A change that stays, such as a colour picked in the car's own menu, therefore pauses DiPlay until one of the last three happens.
+
+The diagnostic report gets one line when writes pause, with the lamp values read, and one when the pause ends and how. A pause that a new CarPlay session ends is reported in that session's report.
+
+This was added for [#1332](https://github.com/shihabal3amri/DiPlay/issues/1332): on a 2023 Frigate 07 with **Follow music** on, the car's blind-spot warning turned the driver-side or passenger-side lamp red, and DiPlay's next music colour replaced it. It probably does not fix that. DiPlay reads only the front and back setting values, and the warning is on the left or right side. It most likely does not show in these values, and then this check never fires. Nothing in DiPlay reads the blind-spot, lane-change or turn-signal state.
+
 Restoration is best effort. Power loss, forced process death, a permanently blocked vehicle service or repeated failed readback can prevent restoration. The worker's final failed restore is reported before it exits. This patch does not guarantee recovery under those conditions.
 
 ## Follow album artwork colors
@@ -60,6 +75,14 @@ How it works, as seen on a 2024 Tang (DiLink 5, Android 12):
   - While on, DiPlay starts the rhythm when CarPlay's media track plays and stops it when it pauses, stops or the session ends. It makes the direct call first and opens the helper only when that fails. A rhythm is stopped the same way it was started: on the Tang the head unit keeps each session under its token. The direct call uses one token for DiPlay's whole process.
   - If DiPlay's process ends, the head unit drops its token, which ends a rhythm started directly. If DiPlay goes away while the helper runs, the helper's stdin closes and it stops. If the helper dies, the head unit drops its token.
 - **What else drives the lamps.** While started, everything on the output mix drives the rhythm, including navigation prompts during music.
+
+### Head units that make no spectrum of their own (2023 Han, DiLink 3.0, Android 10)
+
+The Han's `AudioService` has no visualizer for this. Its `AtmosphereLampControl.startAudioOutput` only tells the lamp controller that media audio is working in music mode (`AUDIO_MEDIA_AUDIO_WORKING_MODE_SET` 2, `AUDIO_MEDIA_AUDIO_WORKING_STATE_SET` 1; stop sets the state to 2), and only for the media centre, Kuwo, Kugou and the karaoke app. The spectrum comes from elsewhere: the media centre builds it itself, and the framework's `AudioDataHandler` does it for Kuwo and Kugou, then calls `BYDAutoAudioDevice.setAmbientLightFreq`, 16 values from 1 to 15 at about 40, 80, 120, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1200, 1600, 1800 and 3500 Hz (feature ids 774897672 to 774897732, 4 apart). On the Han, `startAudioOutput` alone left every lamp dark.
+
+**Send music data to the car's rhythm** (Settings, Ambient light, off by default) fills that gap. While the car's own music rhythm runs, DiPlay reduces the PCM it plays to the same 16 bands (Goertzel filters over the last 2048 frames, in dB below the loudest recent band) and the ADB helper writes them about eleven times a second. The car's own rhythm modes then drive all lamps, including the passenger dash, which the front and rear lamp zones cannot reach.
+
+Observed on a 2023 Han (GCC): with the car's Rhythm Ambient Light on and DiPlay's own lamp control off, writing the "working" state alone switched every lamp off; writing the state and synthetic bands at about 12 Hz for 12 seconds made every lamp, including the passenger dash, follow a beat pattern; the matching stop returned the lamps to normal. This setting has not been installed on a car; the data path was verified with that synthetic input.
 
 ## Evidence and verification
 
