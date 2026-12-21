@@ -925,7 +925,7 @@
     <string name="update_latest_version">Dernière version disponible : %1$s</string>
     <string name="update_release_notes">Notes de version :</string>
     <string name="update_no_release_notes">Aucune note de version disponible.</string>
-    <string name="update_no_internet">Pas de connexion Internet. Vérifiez votre réseau et réessayez.</string>
+    <string name="update_no_internet">DiPlay n’a pas pu joindre GitHub. Vérifiez la connexion Internet et réessayez.</string>
     <string name="backup_title">Sauvegarder les paramètres</string>
     <string name="backup_open">Sauvegarder ou restaurer sur un téléphone</string>
     <string name="backup_open_description">Affiche un code QR pour qu’un navigateur de téléphone sur le même réseau puisse exporter ou importer les paramètres de DiPlay. Le service s’arrête quand vous quittez la page.</string>

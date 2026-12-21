@@ -3024,8 +3024,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
     }
 
+    /** A network that blocks GitHub fails like a missing one, so the text says only that GitHub was not reached. */
     private fun formatUpdateError(failure: Throwable): String = when (failure) {
-        is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.ConnectException ->
+        is java.net.UnknownHostException, is java.net.SocketTimeoutException, is java.net.SocketException ->
             getString(R.string.update_no_internet)
         else -> failure.message?.takeIf { it.isNotBlank() } ?: getString(R.string.update_failed)
     }

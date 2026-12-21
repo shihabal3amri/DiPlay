@@ -25,6 +25,8 @@ import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -269,6 +271,23 @@ class ManualUpdateUiTest {
         assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.1")))
         assertTrue(shows(activity, activity.getString(R.string.update_download)))
         assertFalse(shows(activity, activity.getString(R.string.update_install, "v99.0.0")))
+
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun aHostThatCannotBeReachedIsNamedInPlainWords() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        openAboutCategory(activity)
+
+        for (failure in listOf(SocketTimeoutException("timeout"), NoRouteToHostException("Host unreachable"))) {
+            activity.latestReleaseSupplier = { throw failure }
+            button(activity, R.string.update_check).performClick()
+            waitForUpdateThreads()
+
+            assertEquals("FAILED", stage(activity))
+            assertTrue(shows(activity, activity.getString(R.string.update_no_internet)))
+        }
 
         controller.pause().stop().destroy()
     }

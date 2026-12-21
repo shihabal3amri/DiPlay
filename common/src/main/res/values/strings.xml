@@ -935,7 +935,7 @@
     <string name="update_latest_version">Latest available version: %1$s</string>
     <string name="update_release_notes">Release notes:</string>
     <string name="update_no_release_notes">No release notes available.</string>
-    <string name="update_no_internet">No internet connection. Please check your network and try again.</string>
+    <string name="update_no_internet">DiPlay could not reach GitHub. Check the internet connection and try again.</string>
     <string name="backup_title">Back up settings</string>
     <string name="backup_open">Back up or restore on a phone</string>
     <string name="backup_open_description">Show a QR code so a phone browser on the same network can export or import DiPlay settings. The service stops when you leave the page.</string>
