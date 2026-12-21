@@ -28,6 +28,19 @@ class BydPanelFieldsTest {
         assertTrue(panel.containsAll(vehicle))
     }
 
+    @Test fun aBatchIsSplitPerField() {
+        val output = "###soc###\nResult: Parcel(00000000 41c80000   '.......A')\n" +
+            "###evRange###\nResult: Parcel(ffffffec 00000000   '........')\n"
+        assertEquals(mapOf("soc" to 0x41c80000, "evRange" to null), BydPanelRepository.splitBatch(output, listOf("soc", "evRange")))
+    }
+
+    @Test fun aHeadUnitWithoutAutoserviceCountsAsAnEmptyBatch() {
+        // Markers echo, but no call answers a Parcel: the no-service latch must see this, or it polls forever.
+        val output = "###soc###\nService autoservice does not exist.\n###evRange###\nService autoservice does not exist.\n"
+        assertTrue(BydPanelRepository.splitBatch(output, listOf("soc", "evRange")).isEmpty())
+        assertTrue(BydPanelRepository.splitBatch(null, listOf("soc")).isEmpty())
+    }
+
     @Test fun thePanelReaderAsksTheProbeForItsSymbols() = assertEquals(
         "CLASSPATH='/data/app/diplay/base.apk' app_process /system/bin " +
             "com.shilapi.xcertplay.hud.Byd13CatalogProbeMain --panel",

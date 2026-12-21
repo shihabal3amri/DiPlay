@@ -170,28 +170,33 @@ object BydPanelRepository {
         }
     }
 
-    /**
-     * One shell round-trip for the tier's fields. The output is split on the markers echoed before each
-     * `service call`, and each field's word parsed from its own segment. An empty result means the shell
-     * itself failed (a genuine transport break, not one field not answering); a segment with no `Parcel(`
-     * leaves that field's word null, which the decoder drops while its neighbours still stand.
-     */
+    /** One shell round-trip for the tier's fields (a marker echoed before each `service call`). */
     private fun readBatch(context: Context, fields: List<BydPanelField>): Map<String, Int?> {
-        val markers = fields.map { marker(it.id) }
-        val joined = fields.indices.joinToString("; ") { index ->
-            val field = fields[index]
+        val joined = fields.joinToString("; ") { field ->
             val (device, fid) = addresses[field] ?: field.defaultDevice to field.defaultFid
-            "echo '${markers[index]}'; ${field.command(device, fid)}"
+            "echo '${marker(field.id)}'; ${field.command(device, fid)}"
         }
-        val output = shell.run(context, joined, BATCH_READ_TIMEOUT) ?: return emptyMap()
+        return splitBatch(shell.run(context, joined, BATCH_READ_TIMEOUT), fields.map { it.id })
+    }
+
+    /**
+     * Splits a batch's output on its markers and parses each field's word from its own segment. An empty
+     * result means the shell failed (a genuine transport break, not one field not answering) or the head
+     * unit has no autoservice at all: then every call answers "Service autoservice does not exist." and no
+     * `Parcel(` appears, which counts towards the no-service latch. A segment with no `Parcel(` leaves that
+     * field's word null, which the decoder drops while its neighbours still stand.
+     */
+    internal fun splitBatch(output: String?, ids: List<String>): Map<String, Int?> {
+        if (output == null || BydTyres.noService(output)) return emptyMap()
+        val markers = ids.map(::marker)
         val starts = markers.map { output.indexOf(it) }
         if (starts.none { it >= 0 }) return emptyMap()
-        return fields.indices.mapNotNull { index ->
+        return ids.indices.mapNotNull { index ->
             if (starts[index] < 0) return@mapNotNull null
             val start = starts[index] + markers[index].length
             val end = starts.drop(index + 1).firstOrNull { it >= 0 } ?: output.length
             val segment = output.substring(start, end)
-            fields[index].id to BydParcel.value(segment.takeIf { "Parcel(" in segment })
+            ids[index] to BydParcel.value(segment.takeIf { "Parcel(" in segment })
         }.toMap()
     }
 
