@@ -573,6 +573,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     override fun onResume() {
         super.onResume()
         WheelKeyService.restoreIfNeeded(this)
+        // onCreate asks too, but a head unit that only sleeps keeps this screen, and the car's Bluetooth may
+        // have been off when the last session ended.
+        com.shilapi.xcertplay.hud.CarMusicLinkDrop.restoreIfNeeded(this)
         applyFullscreenMode()
         // Returning from another activity can bring the head unit's own density back.
         if (enforceInterfaceSize()) render()

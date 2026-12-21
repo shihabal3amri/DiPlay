@@ -6621,7 +6621,11 @@ open class CarPlayHostActivity : ComponentActivity() {
             applicationContext.stopService(Intent(applicationContext, DiPlaySessionService::class.java))
             teardownExecutor.shutdown()
             mainHandler.post { completion() }
-            if (terminateProcess) Process.killProcess(Process.myPid())
+            if (terminateProcess) {
+                // The car's Bluetooth music setting is given back 20 s after a session; this process ends now.
+                com.shilapi.xcertplay.hud.CarMusicLinkDrop.restoreBeforeExit(applicationContext)
+                Process.killProcess(Process.myPid())
+            }
         }
     }
 
