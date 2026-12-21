@@ -102,8 +102,20 @@ class VideoPlaybackCompletionTest {
         assertFalse(p.listener.keepsLiveSession)
     }
 
-    @Test fun unfinishedAndEventHlsPlaylistsDoNotAutoClose() {
-        for ((type, end) in listOf(null to false, null to true, "VOD" to false, "EVENT" to true)) {
+    // The PLAYLIST-TYPE tag is optional, and many on-demand playlists carry only ENDLIST.
+    @Test fun aPlaylistFinishedOnItsFirstLoadIsOnDemandWhateverItsType() {
+        for (type in listOf(null, "EVENT")) {
+            val p = Playback()
+            p.hls(type, end = true)
+            p.state(Player.STATE_READY)
+            assertFalse(p.listener.keepsLiveSession)
+            p.state(Player.STATE_ENDED)
+            assertEquals(1, p.calls)
+        }
+    }
+
+    @Test fun unfinishedHlsPlaylistsDoNotAutoClose() {
+        for ((type, end) in listOf(null to false, "VOD" to false, "EVENT" to false)) {
             val p = Playback()
             p.hls(type, end)
             p.state(Player.STATE_READY)

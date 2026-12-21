@@ -221,26 +221,25 @@ class CarPlayVideoNavigationTest {
         assertNull(shadowOf(host).nextStartedActivity)
     }
 
-    @Test fun backBeforeHlsPreparationRetiresTheSourceAndRejectsLaterReplay() {
+    // Whether an HLS item is live is only known once its playlist has loaded. Until then Back keeps it paused.
+    @Test fun backBeforeHlsPreparationKeepsTheItemPausedForALaterPlay() {
         message(mapOf("type" to "insertPlayQueueItem", "item" to mapOf(
-            "uuid" to "pending-live", "clientBundleID" to "example.live", "mediaType" to "streaming",
-            "Content-Location" to "https://example.com/live.m3u8")))
+            "uuid" to "pending", "clientBundleID" to "example.app", "mediaType" to "streaming",
+            "Content-Location" to "https://example.com/video.m3u8", "Start-Position-Seconds" to 90.0)))
         rate()
         val screen = Robolectric.buildActivity(CarPlayVideoActivity::class.java, shadowOf(host).nextStartedActivity).get()
         assertFalse(screen.isLiveItem()) // No manifest or timeline has loaded.
         ReflectionHelpers.callInstanceMethod<Void>(screen, "returnToCarPlay")
         shadowOf(screen).nextStartedActivity
-        assertNull(CarPlayVideo.url)
-        repeat(3) {
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
-            rate()
-            message(mapOf("type" to "insertPlayQueueItem", "item" to mapOf(
-                "uuid" to "retry-$it", "mediaType" to "streaming",
-                "Content-Location" to "https://example.com/live.m3u8")))
-            assertNull(CarPlayVideo.url)
-            assertFalse(CarPlayVideo.playing)
-            assertNull(shadowOf(host).nextStartedActivity)
-        }
+        rate()
+        assertFalse(CarPlayVideo.playing)
+        assertNull(shadowOf(host).nextStartedActivity)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        rate()
+        assertEquals("https://example.com/video.m3u8", CarPlayVideo.url)
+        assertEquals(90_000, CarPlayVideo.startMillis)
+        assertTrue(CarPlayVideo.playing)
+        assertNotNull(shadowOf(host).nextStartedActivity)
     }
 
     @Test fun backFromPreparedOnDemandHlsPreservesItsPositionAndResume() {

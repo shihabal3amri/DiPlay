@@ -6,13 +6,11 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.hls.HlsManifest
-import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 
 /** Completion needs explicit end-of-media evidence, never the end of the buffered range. */
 @OptIn(UnstableApi::class)
 internal class VideoPlaybackCompletion(private val completed: () -> Unit) : Player.Listener {
     private var wasReady = false
-    private var wasLive = false
     var keepsLiveSession = false
         private set
     private var notified = false
@@ -20,7 +18,6 @@ internal class VideoPlaybackCompletion(private val completed: () -> Unit) : Play
 
     fun reset() {
         wasReady = false
-        wasLive = false
         keepsLiveSession = false
         notified = false
     }
@@ -35,15 +32,12 @@ internal class VideoPlaybackCompletion(private val completed: () -> Unit) : Play
         timeline.getWindow(player.currentMediaItemIndex, window)
         if (window.isPlaceholder) return
         val hls = (player.currentManifest as? HlsManifest)?.mediaPlaylist
-        if (window.isLive || window.isDynamic || hls?.hasEndTag == false ||
-            hls?.playlistType == HlsMediaPlaylist.PLAYLIST_TYPE_EVENT) wasLive = true
-        keepsLiveSession = wasLive || hls != null && hls.playlistType != HlsMediaPlaylist.PLAYLIST_TYPE_VOD
+        // A playlist that has ENDLIST on its first load is on-demand, as for Media3 and Apple's receiver: the
+        // PLAYLIST-TYPE tag is optional. A live playlist that gets its ENDLIST later stays live.
+        if (window.isLive || window.isDynamic || hls?.hasEndTag == false) keepsLiveSession = true
 
-        // A live playlist becoming static after ENDLIST must not turn it into an on-demand item.
-        // ENDLIST alone can also describe a snapshot; unclassified HLS is intentionally left open.
-        if (notified || wasLive || !wasReady || player.playbackState != Player.STATE_ENDED ||
-            player.playerError != null || player.duration == C.TIME_UNSET || player.duration <= 0 ||
-            (hls != null && (!hls.hasEndTag || hls.playlistType != HlsMediaPlaylist.PLAYLIST_TYPE_VOD))) return
+        if (notified || keepsLiveSession || !wasReady || player.playbackState != Player.STATE_ENDED ||
+            player.playerError != null || player.duration == C.TIME_UNSET || player.duration <= 0) return
         notified = true
         completed()
     }

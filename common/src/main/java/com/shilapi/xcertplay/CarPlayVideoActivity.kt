@@ -320,8 +320,8 @@ class CarPlayVideoActivity : ComponentActivity() {
 
     private fun returnToCarPlay() {
         if (isFinishing) return
-        // A failed or pending HLS load has no timeline yet; Back must still retire its source.
-        val isLive = isLiveItem() || (!prepared && CarPlayVideo.streaming)
+        // Until the playlist has loaded, the item stays paused like a video; only a known live channel is dropped.
+        val isLive = isLiveItem()
         CarPlayVideo.dismissPlayer(if (prepared && !isLive) player.currentPosition.toInt() else null, isLive)
         // The player may have been opened from the app task; finish alone can expose the start page.
         OwnScreenStart.start(this, CarPlayScreen.intent(this))
