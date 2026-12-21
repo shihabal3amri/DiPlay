@@ -36,6 +36,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBuild
+import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 
@@ -137,6 +138,8 @@ class PermissionsPageTest {
         answerAdbApproval(screen)
         assertTrue(texts(screen).any { it.text == screen.getString(R.string.adb_access_ready) })
         assertTrue(texts(screen).none { it.text == screen.getString(R.string.adb_not_approved) })
+        // Automatic connection, this card and the help card each lead to the Permissions page.
+        assertEquals(3, texts(screen).count { it.text == screen.getString(R.string.settings_permission_open) })
     }
 
     // Drawn again during the wait, for example after a size change, the page still says that the car is asked.
@@ -274,6 +277,33 @@ class PermissionsPageTest {
             assertTrue(asked())
         } finally {
             CarHotspotSettings.setEnabled(context, false)
+        }
+    }
+
+    // Before Android 10 an app may open itself from the background, so opening after the car starts needs no grant.
+    @Test
+    @Config(sdk = [28])
+    fun openingAfterTheCarStartsNeedsNoOverlayGrantOnOlderAndroid() {
+        ShadowSettings.setCanDrawOverlays(false)
+        AirPlayPersistence.saveAutoStartOnBoot(context, true)
+        val screen = openSettings()
+        openCategory(screen, SettingsCategory.PERMISSIONS)
+        val overlay = screen.getString(R.string.settings_permission_overlay_missing)
+        assertEquals(DiPlayPalette.DARK.secondaryText, texts(screen).single { it.text == overlay }.currentTextColor)
+    }
+
+    // The floating map warns about Usage Access only while it is told to hide outside the home screen.
+    @Test fun usageAccessIsNoWarningForAMapThatStaysOnEveryScreen() {
+        shadowOf(context.getSystemService(AppOpsManager::class.java)).setMode(
+            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName, AppOpsManager.MODE_IGNORED)
+        AirPlayPersistence.saveCenterMapOverlay(context, true)
+        val screen = openSettings()
+        for (hides in listOf(true, false)) {
+            AirPlayPersistence.saveCenterMapAutoHide(context, hides)
+            openCategory(screen, SettingsCategory.PERMISSIONS)
+            val usage = screen.getString(R.string.center_map_auto_hide_needed)
+            assertEquals(if (hides) DiPlayPalette.DARK.warning else DiPlayPalette.DARK.secondaryText,
+                texts(screen).single { it.text == usage }.currentTextColor)
         }
     }
 
