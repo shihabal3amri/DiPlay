@@ -1,6 +1,5 @@
 package com.shilapi.xcertplay.network
 
-// 本次增加默认关闭的无线会话性能锁。
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Build

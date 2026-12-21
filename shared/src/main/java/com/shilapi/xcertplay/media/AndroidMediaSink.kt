@@ -247,7 +247,7 @@ class AndroidMediaSink(
     private val mtkDecoderTuningEnabled: Boolean = false,
     /** Opt-in (#946): navigation prompts request duckable focus while the iPhone ducks audio. Needs [audioFocusEnabled]. */
     navigationPromptAudioFocus: Boolean = false,
-    // 新增当前显示解码器的首帧通知。
+    /** On a decoder thread: the first frame a stream's own decoder shows (never a mirror's), with its output token. */
     private val onScreenFirstFrame: (Int, Any) -> Unit = { _, _ -> },
 ) : MediaSink {
     // Each downlink publishes its own reference; a mic must match that stream and sample rate.

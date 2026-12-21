@@ -322,7 +322,7 @@ class CarPlayController(
 
     @Volatile private var hotspot: WirelessHotspotManager? = null
     @Volatile private var wifiScanPause: WifiScanPause? = null
-    // 本次将可选性能锁归属于无线会话生命周期。
+    // The opt-in Wi-Fi performance hints, held while a wireless session is the active one; under wirelessResourceLock.
     private var wirelessPerformance: com.shilapi.xcertplay.network.WirelessPerformanceLock? = null
     @Volatile private var bonjour: CarPlayBonjour? = null
     private val wirelessResourceLock = Any()

@@ -1,6 +1,5 @@
 package com.shilapi.xcertplay
 
-// 本次合成无线性能开关的大字体布局截图。
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
