@@ -37,6 +37,8 @@ object BydPanelRepository {
     @Volatile private var noService = false
     @Volatile private var noServiceSince = 0L
     @Volatile private var catalogResolved = false
+    /** One catalog probe at a time: the panel ticks every five seconds and a probe can take longer. */
+    private val catalogQueued = java.util.concurrent.atomic.AtomicBoolean(false)
     private var emptyReplies = 0
     private val values = LinkedHashMap<String, Double>()
     private val valueMillis = HashMap<String, Long>()
@@ -85,7 +87,7 @@ object BydPanelRepository {
                 .filter { tier -> needed.any { it.value == tier } && !tasks.containsKey(tier) }
                 .toMutableList()
         }
-        if (!catalogResolved) executor.execute(::resolveCatalog)
+        if (needed.isNotEmpty() && !catalogResolved && catalogQueued.compareAndSet(false, true)) executor.execute(::resolveCatalog)
         start.forEach(::startTier)
     }
 
@@ -124,8 +126,21 @@ object BydPanelRepository {
     }
 
     private fun resolveCatalog() {
+        try {
+            resolveCatalogNow()
+        } finally {
+            catalogQueued.set(false)
+        }
+    }
+
+    private fun resolveCatalogNow() {
         val app = appContext ?: return
-        val catalog = BydFirmwareCatalog.parse(shell.run(app, catalogCommand(app.packageCodePath), BATCH_READ_TIMEOUT))
+        // The panel closed before this queued probe ran: do not reopen the shell stopAll() just closed.
+        if (synchronized(lock) { requested.isEmpty() }) return
+        // No adb answer yet (not approved, adbd restarting): leave it unresolved so a later tick asks again,
+        // rather than reading the compiled DiLink 5 numbers on a DiLink 3 or 4 car for the rest of the open.
+        val output = shell.run(app, catalogCommand(app.packageCodePath), BATCH_READ_TIMEOUT) ?: return
+        val catalog = BydFirmwareCatalog.parse(output)
         if (catalog != null) {
             addresses = BydPanelFields.all.associateWith { field ->
                 // A catalog number equal to the compiled constant says this firmware already uses it;
