@@ -7,6 +7,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Looper
 import android.view.Display
+import android.view.View
 import com.shilapi.xcertplay.airplay.AirPlayDisplayConfig
 import com.shilapi.xcertplay.airplay.AirPlayInsets
 import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
@@ -331,6 +332,26 @@ internal class GenericClusterWindowTest {
         ClusterActivityOutput.stopForSettings()
         assertNull("and so does a settings change", GenericClusterDisplay.misplacedOn)
         assertTrue(AdbClusterRouter.launch(app, "after") { true }.success)
+    }
+
+    @Test fun theWindowCoversTheCarsPictureOnlyWhileTheIPhoneSendsAMap() {
+        val intent = launched()
+        val window = Robolectric.buildActivity(AdbClusterActivity::class.java, intent).create().get()
+        assertTrue(ClusterActivityOutput.confirm(window, intent.getStringExtra("cluster_launch_token"), displayId))
+        val waiting = ReflectionHelpers.getField<View>(window, "waiting")
+        val video = ReflectionHelpers.getField<View>(window, "videoTexture")
+        val region = video.parent as View
+        assertSame(region, waiting.parent)
+
+        assertEquals("no black page over the car's own readouts", 0f, region.alpha, 0f)
+
+        ClusterActivityOutput.setStreamActive(true)
+        assertEquals(1f, region.alpha, 0f)
+        assertEquals(View.GONE, waiting.visibility)
+
+        ClusterActivityOutput.setStreamActive(false)
+        assertEquals("the last frame does not stay there after CarPlay", 0f, region.alpha, 0f)
+        assertEquals("the texture keeps its surface for the next stream", View.VISIBLE, video.visibility)
     }
 
     @Test fun aWindowHandedToTheCentreScreenClosesInsteadOfCoveringCarPlay() {

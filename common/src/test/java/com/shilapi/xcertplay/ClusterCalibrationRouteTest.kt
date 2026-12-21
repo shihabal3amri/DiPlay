@@ -2,6 +2,10 @@ package com.shilapi.xcertplay
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.View
 import com.shilapi.xcertplay.airplay.SafeAreaRect
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -16,6 +20,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE, shadows = [ClusterCalibrationRouteTest.Router::class])
@@ -110,6 +115,18 @@ internal class ClusterCalibrationRouteTest {
 
         assertFalse(window.isFinishing)
         assertTrue(ClusterActivityOutput.hasConfirmedRoute())
+    }
+
+    @Test fun aDiLink4WindowKeepsItsBlackPageWhileItWaitsForTheMap() {
+        val token = preview(Any())
+        val window = Robolectric.buildActivity(AdbClusterActivity::class.java,
+            Intent().putExtra("cluster_launch_token", token)).create().get()
+        assertTrue(ClusterActivityOutput.confirm(window, token, 7))
+
+        val waiting = ReflectionHelpers.getField<View>(window, "waiting")
+        assertEquals(View.VISIBLE, waiting.visibility)
+        assertEquals(Color.BLACK, (waiting.background as ColorDrawable).color)
+        assertEquals(1f, (waiting.parent as View).alpha, 0f)
     }
 
     @Implements(AdbClusterRouter::class, isInAndroidSdk = false)

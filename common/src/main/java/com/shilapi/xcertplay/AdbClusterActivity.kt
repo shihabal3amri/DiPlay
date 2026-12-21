@@ -24,6 +24,10 @@ class AdbClusterActivity : Activity() {
     private var videoTexture: ClusterVideoTexture? = null
     private var turnCard: ClusterTurnCardView? = null
     private var safeAreaPreview: SafeAreaEditorView? = null
+    // The region with the map, set only on the second-display route. BYD's cluster draws its own readouts over
+    // this window, an ordinary second display does not. So there the window covers the car's picture only while
+    // the iPhone sends a map, and is transparent otherwise.
+    private var clearWithoutMap: View? = null
     internal var routeStatus = ""
         private set
 
@@ -47,7 +51,9 @@ class AdbClusterActivity : Activity() {
                 ClusterActivityOutput.attach(this, next)
         }.also { videoTexture = it }
         val legacy = AirPlayPersistence.loadLegacyClusterEnabled(this)
+        val generic = GenericClusterDisplay.isEnabled(this)
         val videoRegion = FrameLayout(this)
+        if (generic) clearWithoutMap = videoRegion
         videoRegion.addView(video, FrameLayout.LayoutParams(-1, -1))
         root.addView(videoRegion, FrameLayout.LayoutParams(-1, -1))
         if (legacy) root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
@@ -80,7 +86,6 @@ class AdbClusterActivity : Activity() {
         }
         root.addView(safeAreaPreview, FrameLayout.LayoutParams(-1, -1))
         setContentView(ClusterDashboardView(this, root, onPlayerShown = { ClusterActivityOutput.presented(this) }, legacyBounds = legacy))
-        val generic = GenericClusterDisplay.isEnabled(this)
         // A window re-created after its display went away says nothing about where a launch lands.
         val freshLaunch = savedInstanceState == null
         root.post {
@@ -104,6 +109,8 @@ class AdbClusterActivity : Activity() {
         waiting?.visibility = if (ClusterActivityOutput.streamActive) View.GONE else View.VISIBLE
         waiting?.text = ""
         updateTurnCard()
+        // Hides the waiting page and the last frame of a stream that ended; with alpha the texture keeps its surface.
+        clearWithoutMap?.alpha = if (ClusterActivityOutput.streamActive) 1f else 0f
     }
 
     internal fun updateTurnCard() {
@@ -138,7 +145,8 @@ class AdbClusterActivity : Activity() {
     internal fun route() { ClusterActivityOutput.retry() }
 
     // Android hands the windows of a public display that goes away to the centre screen. The second-display
-    // route's window must not stay there over CarPlay; the route starts it again when its display is back.
+    // route's window must not stay there over CarPlay. The route starts it again only if the display returns with
+    // the same id, name and size; Android may give it a new id, and then the driver chooses it again in Settings.
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         @Suppress("DEPRECATION")
