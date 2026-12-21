@@ -503,6 +503,7 @@ class AirPlaySession(
         )
         val buffer = ByteArray(READ_CHUNK_BYTES)
         var closeReason = "session closed"
+        var refusalReported = false
         try {
             while (!closed.get()) {
                 val count = input.read(buffer)
@@ -548,11 +549,13 @@ class AirPlaySession(
                         val response = try {
                             // activeCipher, not cipher: a request read together with pair-verify M3 also arrived in clear.
                             if (activeCipher == null && needsPairVerify(request)) {
+                                // The report gets the first one only, so a peer that keeps asking cannot fill it.
                                 debugLog(
                                     AirPlayControlDiagnostics.request(request.method, request.path, request.body.size) +
                                         " refused before pair-verify",
-                                    false,
+                                    !refusalReported,
                                 )
+                                refusalReported = true
                                 RtspMessage.Response(status = STATUS_AUTHORIZATION_REQUIRED)
                             } else {
                                 handle(request)

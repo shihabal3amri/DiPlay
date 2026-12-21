@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,6 +31,8 @@ class AirPlayControlAuthTest {
     private val activations = AtomicInteger()
     private val commands = AtomicInteger()
     private val teardowns = AtomicInteger()
+    /** What the session hands to the diagnostic report. */
+    private val reportLines = CopyOnWriteArrayList<String>()
 
     private lateinit var server: ServerSocket
     private lateinit var client: Socket
@@ -55,6 +58,7 @@ class AirPlayControlAuthTest {
             mfi = null,
             listener = object : AirPlaySessionListener {
                 override fun onSessionActive(session: AirPlaySession) { activations.incrementAndGet() }
+                override fun onDebugLog(message: String) { reportLines += message }
                 override fun onCommand(session: AirPlaySession, type: String, params: Map<String, Any?>) {
                     commands.incrementAndGet()
                 }
@@ -79,6 +83,8 @@ class AirPlayControlAuthTest {
         client.close()
         server.close()
     }
+
+    private fun refusalLines() = reportLines.filter { "refused before pair-verify" in it }
 
     private class Reply(val status: Int, val body: ByteArray)
 
@@ -277,6 +283,15 @@ class AirPlayControlAuthTest {
         assertEquals(1, screenSetups.get())
     }
 
+    @Test fun theReportNamesTheFirstRefusalOfAConnectionOnly() {
+        repeat(5) { assertEquals(470, exchange(request("RECORD", "rtsp://127.0.0.1/1")).status) }
+
+        assertEquals(
+            listOf("airplay control request method=RECORD route=other contentBytes=0 refused before pair-verify"),
+            refusalLines(),
+        )
+    }
+
     @Test fun infoAndThePairingRoutesStillAnswerBeforePairVerify() {
         assertEquals(200, exchange(request("GET", "/info")).status)
         attackerStartsPairVerify() // /pair-verify answered above with 200
@@ -294,5 +309,6 @@ class AirPlayControlAuthTest {
         assertEquals(200, info.status)
         assertTrue(info.body.isNotEmpty())
         assertNotNull(clientCipher)
+        assertEquals("a paired iPhone is never refused", emptyList<String>(), refusalLines())
     }
 }
