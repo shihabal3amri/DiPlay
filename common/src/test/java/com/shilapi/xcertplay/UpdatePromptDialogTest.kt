@@ -16,7 +16,13 @@ import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import com.shilapi.xcertplay.setup.SetupGuide
 import com.shilapi.xcertplay.update.UpdateAvailability
 import com.shilapi.xcertplay.update.UpdateRelease
+import java.io.IOException
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 import java.time.Duration
+import java.util.Collections
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -187,6 +193,28 @@ class UpdatePromptDialogTest {
 
         assertTrue(offer.isShowing)
         assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+    }
+
+    /** Download is an answer: it opens About and starts the one download there, which asks GitHub first. */
+    @Test fun downloadOpensAboutAndStartsTheDownloadThere() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        val activity = openHome().get()
+        val asked = Collections.synchronizedList(mutableListOf<String>())
+
+        // The lookup ends before it opens a connection, so the test sends nothing.
+        withoutNetwork(asked) {
+            offers().single().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            idle()
+            Thread.getAllStackTraces().keys.filter { it.name == "diplay-update-download" }.forEach { it.join(10_000) }
+            idle()
+        }
+
+        assertFalse(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+        assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
+        assertEquals("ABOUT", ReflectionHelpers.getField<Any>(activity, "settingsCategory").toString())
+        // Never the saved address: the newest release is looked up at its source.
+        assertEquals(setOf("api.github.com"), asked.toSet())
+        assertEquals("FAILED", ReflectionHelpers.getField<Any>(activity, "updateStage").toString())
     }
 
     /** A driver on CarPlay is not interrupted: Home can be in front while the session runs behind it. */
@@ -365,6 +393,37 @@ class UpdatePromptDialogTest {
         )
     }
 
+    /** Found while the driver was in Settings: Home's notice was drawn before that and is brought in line. */
+    @Test fun aReleaseFoundInSettingsIsOfferedAndLeavesTheNotice() {
+        val controller = openSettings()
+        UpdateAvailability.save(context, release("v0.2.99"))
+
+        backToHome(controller.get())
+        offers().single().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        idle()
+
+        assertNotNull(homeNotice(controller.get()))
+    }
+
+    /** Leaving the setup guide lands on Home without resuming the activity. Connecting from it does not offer. */
+    @Test fun closingTheSetupGuideOffersUnlessItConnects() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        val activity = openSettings().get()
+        fun close(connectNow: Boolean) {
+            ReflectionHelpers.setField(activity, "page", "setup")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "closeSetupGuide",
+                ClassParameter.from(Boolean::class.java, connectNow))
+            idle()
+        }
+
+        close(connectNow = false)
+        assertTrue(offers().single().isShowing)
+
+        close(connectNow = true)
+        assertFalse(offers().single().isShowing)
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+    }
+
     /** The Settings search builds every page, About included, to index it. That is not a visit to About. */
     @Test fun searchingSettingsDoesNotSpendTheOffer() {
         UpdateAvailability.save(context, release("v0.2.99"))
@@ -377,17 +436,27 @@ class UpdatePromptDialogTest {
         assertEquals(1, offers().size)
     }
 
-    /** A download already under way or ready to install must not be restarted by the offer. */
+    /** A check or download already under way, or an update ready to install, must not be restarted by the offer. */
     @Test fun anUpdateAlreadyUnderWayIsNotOfferedAgain() {
         UpdateAvailability.save(context, release("v0.2.99"))
         val controller = openSettings()
         setUpdateStage(controller.get(), "READY")
-
-        controller.get().onBackPressedDispatcher.onBackPressed()
-        shadowOf(Looper.getMainLooper()).idle()
-
+        backToHome(controller.get())
         assertTrue(offers().isEmpty())
+
+        for (stage in listOf("CHECKING", "DOWNLOADING", "VERIFYING", "READY")) {
+            setUpdateStage(controller.get(), stage)
+            controller.pause().resume()
+            idle()
+            assertTrue(stage, offers().isEmpty())
+        }
         assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+
+        // Only the stage held it back.
+        setUpdateStage(controller.get(), "IDLE")
+        controller.pause().resume()
+        idle()
+        assertEquals(1, offers().size)
     }
 
     /** A visit to About answers for the release it shows, not for one found later in the same run of DiPlay. */
@@ -465,6 +534,25 @@ class UpdatePromptDialogTest {
         assertTrue(prompt.isShowing)
     }
 
+    /** The help for a refused permission is one of Home's dialogs too, and goes with the activity. */
+    @Test fun thePermissionHelpIsNotCoveredAndClosesWithTheActivity() {
+        val controller = openHome()
+        ReflectionHelpers.callInstanceMethod<Unit>(controller.get(), "permissionHelp",
+            ClassParameter.from(String::class.java, "Help"), ClassParameter.from(String::class.java, "Text"))
+        idle()
+        val help = ShadowDialog.getLatestDialog()
+        assertTrue(help.isShowing)
+
+        UpdateAvailability.save(context, release("v0.2.99"))
+        controller.pause().resume()
+        idle()
+        assertTrue(offers().isEmpty())
+        assertTrue(help.isShowing)
+
+        controller.pause().stop().destroy()
+        assertFalse(help.isShowing)
+    }
+
     /** Turning the background check off stops the interruption; the cached notice stays on Home. */
     @Test fun aDisabledBackgroundCheckLeavesOnlyTheNotice() {
         UpdateAvailability.saveBackgroundChecksEnabled(context, false)
@@ -523,6 +611,19 @@ class UpdatePromptDialogTest {
         val texts = descendants(controller.get().window.decorView).filterIsInstance<TextView>().map { it.text.toString() }.toList()
         assertTrue(context.getString(R.string.update_download) in texts)
         assertFalse(context.getString(R.string.update_up_to_date) in texts)
+    }
+
+    /** Refuses every request before a connection is opened, and notes the host that was asked. */
+    private fun withoutNetwork(asked: MutableList<String>, block: () -> Unit) {
+        val before = ProxySelector.getDefault()
+        ProxySelector.setDefault(object : ProxySelector() {
+            override fun select(uri: URI): List<Proxy> {
+                asked += uri.host
+                throw IllegalArgumentException("no network in this test")
+            }
+            override fun connectFailed(uri: URI, address: SocketAddress, failure: IOException) = Unit
+        })
+        try { block() } finally { ProxySelector.setDefault(before) }
     }
 
     private fun choosePhoneDialogs(): List<AlertDialog> {
