@@ -8,6 +8,8 @@ import com.shilapi.xcertplay.airplay.*
 import com.shilapi.xcertplay.orchestration.*
 import com.shilapi.xcertplay.transport.Iap2IdentificationConfig
 import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,21 +26,54 @@ class WirelessPerformanceLifecycleTest {
     @Test fun wiredCarPlayNeverAcquiresTheWirelessHints() {
         exercise(CarPlayTransport.WIRED, expectedAcquisitions = 0)
     }
-    private fun exercise(transport: CarPlayTransport, expectedAcquisitions: Int) {
+    @Test fun withTheHintsOffSessionCallbacksDoNotWaitForTheWirelessLock() {
+        val controller = controller(CarPlayTransport.WIRELESS, hints = false)
+        val lock = CarPlayController::class.java.getDeclaredField("wirelessResourceLock").apply { isAccessible = true }
+            .get(controller)
+        val activeField = CarPlayController::class.java.getDeclaredField("activeSession").apply { isAccessible = true }
+        val listener = CarPlayController::class.java.getDeclaredField("sessionListener").apply { isAccessible = true }
+            .get(controller) as AirPlaySessionListener
+        val current = session()
+        val stale = session()
+        val held = CountDownLatch(1)
+        val letGo = CountDownLatch(1)
+        // Another thread holds the lock, as closeWirelessStack does while it detaches from the VPN service.
+        val holder = Thread { synchronized(lock) { held.countDown(); letGo.await(5, TimeUnit.SECONDS) } }
+        try {
+            holder.start()
+            assertTrue(held.await(2, TimeUnit.SECONDS))
+            activeField.set(controller, current) // a known session: no HUD or cluster startup in this test
+            val done = CountDownLatch(1)
+            Thread { listener.onSessionActive(current); listener.onSessionEnded(stale); done.countDown() }.start()
+            assertTrue("callbacks waited for wirelessResourceLock with the hints off", done.await(2, TimeUnit.SECONDS))
+            assertSame(current, activeField.get(controller))
+        } finally {
+            letGo.countDown(); holder.join(2_000)
+            current.close(); stale.close(); controller.close()
+            assertTrue(controller.awaitClosed(2_000))
+        }
+    }
+    private fun controller(transport: CarPlayTransport, hints: Boolean): CarPlayController {
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("xcertplay_airplay", 0).edit().clear().commit()
-        WirelessPerformanceSettings.save(app, true)
+        WirelessPerformanceSettings.save(app, hints)
         val context = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
             override fun bindService(service: Intent, connection: ServiceConnection, flags: Int) = false
         }
-        val controller = CarPlayController(context, CarPlayRuntimeConfig(
+        return CarPlayController(context, CarPlayRuntimeConfig(
             mfiTarget = MfiTarget.LOCAL, transport = transport,
             identification = Iap2IdentificationConfig(name = "test", modelIdentifier = "test", manufacturer = "test",
                 serialNumber = "test", firmwareVersion = "1", hardwareVersion = "1", carPlayUsbInterfaceNumber = 3),
         ), AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480)),
             AirPlayIdentity(ByteArray(32), ByteArray(32), "test"), PairingStore(),
             object : AirPlaySessionListener {}, object : AirPlayMediaHandler {}, {})
+    }
+    private fun session() = AirPlaySession(Socket(),
+        AirPlayConfig("test", "02:00:00:00:00:02", "02:00:00:00:00:01", "1", AirPlayDisplayConfig(800, 480)),
+        AirPlayIdentity.generate(), PairingStore(), null, object : AirPlaySessionListener {}, object : AirPlayMediaHandler {})
+    private fun exercise(transport: CarPlayTransport, expectedAcquisitions: Int) {
+        val controller = controller(transport, hints = true)
         var acquisitions = 0
         var releases = 0
         val lease = WirelessPerformanceLock(listOf(3), {
@@ -51,9 +86,6 @@ class WirelessPerformanceLifecycleTest {
         val activeField = CarPlayController::class.java.getDeclaredField("activeSession").apply { isAccessible = true }
         val listener = CarPlayController::class.java.getDeclaredField("sessionListener").apply { isAccessible = true }
             .get(controller) as AirPlaySessionListener
-        fun session() = AirPlaySession(Socket(),
-            AirPlayConfig("test", "02:00:00:00:00:02", "02:00:00:00:00:01", "1", AirPlayDisplayConfig(800, 480)),
-            AirPlayIdentity.generate(), PairingStore(), null, object : AirPlaySessionListener {}, object : AirPlayMediaHandler {})
         val first = session()
         val next = session()
         try {
@@ -66,6 +98,10 @@ class WirelessPerformanceLifecycleTest {
             listener.onSessionActive(next)
             listener.onSessionEnded(first)
             assertEquals(0, releases)
+            // The end of the current session releases the hints at once, before the controller closes.
+            listener.onSessionEnded(next)
+            assertEquals(expectedAcquisitions, releases)
+            assertNull(leaseField.get(controller))
             controller.close()
             assertEquals(expectedAcquisitions, releases)
             controller.close()
