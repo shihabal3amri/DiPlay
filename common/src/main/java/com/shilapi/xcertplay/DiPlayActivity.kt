@@ -84,6 +84,7 @@ import com.shilapi.xcertplay.network.CarHotspotConfigRead
 import com.shilapi.xcertplay.network.CarHotspotConfigWrite
 import com.shilapi.xcertplay.network.CarHotspotSavedCredentials
 import com.shilapi.xcertplay.network.CarHotspotSettings
+import com.shilapi.xcertplay.network.CarHotspotStartMain
 import com.shilapi.xcertplay.network.CarHotspotTethering
 import com.shilapi.xcertplay.network.HotspotCredentials
 import com.shilapi.xcertplay.network.WifiChannelRanker
@@ -3028,6 +3029,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             if (CarHotspotTethering.appStartSupported()) {
                 Log.i("DiPlay-Hotspot", "BYD head unit not detected: hotspot control through system settings access")
                 systemHotspotSettings(parent)
+                return
+            }
+            if (!CarHotspotStartMain.supported()) {
+                // Android 7.x: neither the app nor the shell helper can start tethering, so there is no switch.
+                Log.i("DiPlay-Hotspot", "settings hidden: BYD head unit not detected; Android ${Build.VERSION.SDK_INT} has no tethering start for an app or the shell helper")
                 return
             }
             // The shell may start tethering where Android refuses the app; the card shows only if local ADB answers.

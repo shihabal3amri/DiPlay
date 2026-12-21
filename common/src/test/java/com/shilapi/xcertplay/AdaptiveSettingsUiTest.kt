@@ -560,8 +560,28 @@ class AdaptiveSettingsUiTest {
         assertTrue(HotspotSearchProbe.workers.isEmpty())
     }
 
+    // Android 7.x refuses the app's own start and has no call for the shell helper, so local ADB does not help there.
     @Test
-    @Config(sdk = [25, 33], shadows = [HotspotSearchProbe::class])
+    @Config(sdk = [25], shadows = [HotspotSearchProbe::class])
+    fun hotspotSwitchStaysHiddenOffBydUnitsOnAndroid7EvenWithLocalAdb() {
+        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.MANUAL)
+        HotspotSearchProbe.workers.clear()
+        val screen = openSettings()
+        val index = ReflectionHelpers.callInstanceMethod<List<DiPlayActivity.SettingsSearchResult>>(
+            screen, "buildSettingsSearchIndex")
+        assertFalse(index.any { it.title == screen.getString(R.string.auto_car_hotspot_title) })
+        assertFalse(index.any { it.title == screen.getString(R.string.settings_car_hotspot_adb) })
+        openConnection(screen)
+        assertNull("Android 7 has nothing to ask ADB for",
+            ReflectionHelpers.getField<LinearLayout?>(screen, "bydAdbControls"))
+        assertTrue(HotspotSearchProbe.workers.isEmpty())
+        assertFalse(descendants(screen.window.decorView).filterIsInstance<Switch>().any {
+            it.contentDescription == screen.getString(R.string.auto_car_hotspot_title)
+        })
+    }
+
+    @Test
+    @Config(sdk = [30, 33], shadows = [HotspotSearchProbe::class])
     fun hotspotSwitchIsIndexedOffBydUnitsWhereAndroidLetsNoAppStartTethering() {
         AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.MANUAL)
         HotspotSearchProbe.workers.clear()
@@ -1682,6 +1702,10 @@ class AdaptiveSettingsUiTest {
         DiPlayActivity::class.java,
         Intent(context, DiPlayActivity::class.java).putExtra("page", "settings"),
     ).setup().get().also { activity = it }
+
+    private fun openConnection(screen: DiPlayActivity) = descendants(screen.window.decorView)
+        .single { it.contentDescription == screen.getString(R.string.settings_open_category, screen.getString(R.string.connection)) }
+        .performClick()
 
     private fun openConnectionSetupFromSettings(): DiPlayActivity = openSettings().also { screen ->
         descendants(screen.window.decorView)
