@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Point
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
@@ -120,32 +121,35 @@ internal object GenericClusterDisplay {
     }
 
     /**
-     * Launch [AdbClusterActivity] onto the chosen cluster display with no ADB, exactly as an
-     * ordinary app targets a second display. [prepare] is the same gate the ADB route uses: it
-     * records the chosen display id and confirms the launch generation is still current.
-     * Returns a report line pair suitable for the diagnostic log and whether the start was issued.
+     * Starts [AdbClusterActivity] on the chosen display the way any app targets a second screen, with no ADB.
+     * [prepare] is the gate the ADB route uses: it records the display and tells whether this launch is still
+     * the current one. The report goes into the diagnostic report.
      */
     fun launch(context: Context, token: String, prepare: (Int) -> Boolean): AdbClusterRouter.Result {
         val report = StringBuilder("generic cluster launch (no ADB) capturedAt=${java.util.Date()}\n")
+        // ActivityOptions.setLaunchDisplayId is Android 8; below that there is no way to name the display.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return AdbClusterRouter.Result(false, report.append("needs Android 8 (API 26); this is API ${Build.VERSION.SDK_INT}\n").toString())
+        }
         val display = pickDisplayId(context)
         report.append("routeTarget=${if (display > 0) display else "none"}\n")
         if (display <= 0 || !prepare(display)) {
             return AdbClusterRouter.Result(false, report.append("no target display\n").toString())
         }
         return try {
-            // NEW_TASK | SINGLE_TOP, matching the unit's own nav app; AdbClusterActivity is a
-            // singleTask activity with its own taskAffinity, so this lands one cluster instance
-            // on the target display and reuses it on repeat launches.
+            // A new task and a new window for every launch, as the ADB route starts it (-f 0x18000000): each
+            // window reads its own token in onCreate, and ClusterActivityOutput closes the one it replaces.
             val intent = Intent(context, AdbClusterActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 .putExtra("cluster_launch_token", token)
-            val options = ActivityOptions.makeBasic().apply { setLaunchDisplayId(display) }
-            context.startActivity(intent, options.toBundle())
+            context.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle())
             Log.i(TAG, "generic cluster: launched AdbClusterActivity on display $display")
             AdbClusterRouter.Result(true, report.append("launched on display $display\n").toString())
-        } catch (t: Throwable) {
-            Log.w(TAG, "generic cluster launch failed", t)
-            AdbClusterRouter.Result(false, report.append("launch failed: $t\n").toString())
+        } catch (error: RuntimeException) {
+            // A display the app may not use is refused with a SecurityException.
+            Log.w(TAG, "generic cluster launch failed", error)
+            AdbClusterRouter.Result(false, report.append("launch failed: ${error.javaClass.simpleName}" +
+                (error.message?.lineSequence()?.firstOrNull()?.take(120)?.let { ": $it" } ?: "") + "\n").toString())
         }
     }
 }
