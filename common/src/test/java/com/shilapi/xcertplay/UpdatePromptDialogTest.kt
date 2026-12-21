@@ -507,6 +507,24 @@ class UpdatePromptDialogTest {
         )
     }
 
+    /** About said "up to date" earlier; a release the daily check finds later must not appear under that text. */
+    @Test fun aCachedReleaseReplacesAnEarlierUpToDate() {
+        val state = Bundle().apply { putString("settings_category", "ABOUT") }
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java,
+            Intent(context, DiPlayActivity::class.java).putExtra("page", "settings"))
+            .create(state).start().resume().also { home = it }
+        // As the manual check leaves it when nothing newer exists.
+        ReflectionHelpers.setField(controller.get(), "updateMessage", context.getString(R.string.update_up_to_date))
+
+        UpdateAvailability.save(context, release("v0.2.99"))
+        controller.pause().stop().start().resume()
+        idle()
+
+        val texts = descendants(controller.get().window.decorView).filterIsInstance<TextView>().map { it.text.toString() }.toList()
+        assertTrue(context.getString(R.string.update_download) in texts)
+        assertFalse(context.getString(R.string.update_up_to_date) in texts)
+    }
+
     private fun choosePhoneDialogs(): List<AlertDialog> {
         val titles: Set<String?> = setOf(
             context.getString(R.string.wireless_carplay_2),

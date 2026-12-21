@@ -2704,6 +2704,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (searchIndexSink == null && updateStage == UpdateStage.IDLE && updateRelease == null) {
             UpdateAvailability.available(this, version())?.let { release ->
                 updateRelease = release
+                // "Up to date" from an earlier check here must not stand above the Download button.
+                updateMessage = null
                 updateStage = UpdateStage.AVAILABLE
                 availableUpdate = release
             }
