@@ -5763,6 +5763,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             // The live stream can outlast its Activity. Restore the Android view covering its
             // unused strip instead of leaving a blank third when a new host adopts the session.
             sidePanelShown = true
+            // The shape the panel was opened in, so a same-shape window change keeps it (see applyViewArea).
+            sidePanelOpenSplit = isMultiWindowActive()
+            sidePanelOpenPortrait = snapshot.display.viewAreas?.currentPortrait == true
             sidePanel?.visibility = View.VISIBLE
             startSidePanelTyres()
             sidePanelTick.run()
