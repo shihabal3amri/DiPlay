@@ -77,7 +77,7 @@
     <string name="panel_group_drive">走行</string>
     <string name="panel_group_climate">空調</string>
     <string name="panel_group_hybrid">ハイブリッド</string>
-    <string name="panel_group_tech">システム</string>
+    <string name="panel_group_tech">バッテリー</string>
     <string name="panel_group_lights">ライト</string>
     <string name="panel_group_safety">安全</string>
     <string name="panel_group_system">システム</string>
