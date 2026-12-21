@@ -263,7 +263,7 @@ class ManualUpdateUiTest {
         makeReady(activity, release())
         openAboutCategory(activity)
 
-        activity.latestReleaseSupplier = { release().copy(tagName = "v99.0.1", apkName = "DiPlay-99.0.1.apk") }
+        activity.latestReleaseSupplier = { newerRelease() }
         button(activity, R.string.update_check).performClick()
         waitForUpdateThreads()
 
@@ -273,6 +273,152 @@ class ManualUpdateUiTest {
         assertFalse(shows(activity, activity.getString(R.string.update_install, "v99.0.0")))
 
         controller.pause().stop().destroy()
+    }
+
+    @Test fun aReleaseTheBackgroundCheckFoundLaterReplacesTheOneThisActivityRead() {
+        UpdateAvailability.save(application, release(notes = "Old notes."))
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        // The driver taps "Update available" on Home and leaves without a download.
+        ReflectionHelpers.callInstanceMethod<Unit>(activity, "openAvailableUpdate",
+            ReflectionHelpers.ClassParameter.from(UpdateRelease::class.java, release(notes = "Old notes.")))
+        assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.0")))
+
+        controller.pause().stop()
+        UpdateAvailability.save(application, newerRelease(notes = "New notes."))
+        controller.start().resume()
+
+        assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.1")))
+        assertTrue(shows(activity, "New notes."))
+        assertFalse(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.0")))
+        assertTrue(shows(activity, activity.getString(R.string.update_download)))
+
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun aReadyDownloadStaysInstallableWhateverTheBackgroundCheckFinds() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        makeReady(activity, release())
+        openAboutCategory(activity)
+
+        controller.pause().stop()
+        UpdateAvailability.save(application, newerRelease())
+        controller.start().resume()
+
+        assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.1")))
+        assertTrue(shows(activity, activity.getString(R.string.update_install, "v99.0.0")))
+        assertTrue(shows(activity, activity.getString(R.string.update_check)))
+
+        // Nor does a withdrawn release take the verified file away; it is only not called the latest one.
+        controller.pause().stop()
+        UpdateAvailability.clear(application)
+        controller.start().resume()
+        assertTrue(shows(activity, activity.getString(R.string.update_install, "v99.0.0")))
+        assertFalse(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.0")))
+
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun aReleaseFoundAfterAnUpToDateResultIsOffered() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        activity.latestReleaseSupplier = { null }
+        openAboutCategory(activity)
+        button(activity, R.string.update_check).performClick()
+        waitForUpdateThreads()
+        assertEquals("UP_TO_DATE", stage(activity))
+
+        controller.pause().stop()
+        UpdateAvailability.save(application, release())
+        controller.start().resume()
+
+        assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.0")))
+        assertTrue(shows(activity, activity.getString(R.string.update_download)))
+        assertFalse(shows(activity, activity.getString(R.string.update_up_to_date)))
+
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun aWithdrawnReleaseIsNoLongerOffered() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        activity.latestReleaseSupplier = { release() }
+        openAboutCategory(activity)
+        button(activity, R.string.update_check).performClick()
+        waitForUpdateThreads()
+        assertTrue(shows(activity, activity.getString(R.string.update_download)))
+
+        // The background check found nothing newer while DiPlay was off screen.
+        controller.pause().stop()
+        UpdateAvailability.clear(application)
+        controller.start().resume()
+        assertFalse(shows(activity, activity.getString(R.string.update_download)))
+        assertFalse(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.0")))
+        assertTrue(shows(activity, activity.getString(R.string.update_check)))
+
+        // The same from the button in About.
+        button(activity, R.string.update_check).performClick()
+        waitForUpdateThreads()
+        assertTrue(shows(activity, activity.getString(R.string.update_download)))
+        activity.latestReleaseSupplier = { null }
+        button(activity, R.string.update_check).performClick()
+        waitForUpdateThreads()
+        assertEquals("UP_TO_DATE", stage(activity))
+        assertTrue(shows(activity, activity.getString(R.string.update_up_to_date)))
+        assertFalse(shows(activity, activity.getString(R.string.update_download)))
+
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun theNotesAreShownOnlyWithAReleaseThatCanBeDownloaded() {
+        UpdateAvailability.save(application, release(notes = "Short notes."))
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        val answer = CountDownLatch(1)
+        activity.latestReleaseSupplier = { answer.await(10, TimeUnit.SECONDS); throw UnknownHostException("api.github.com") }
+        openAboutCategory(activity)
+        assertTrue(shows(activity, "Short notes."))
+
+        button(activity, R.string.update_check).performClick()
+        assertEquals("CHECKING", stage(activity))
+        assertFalse(shows(activity, "Short notes."))
+
+        answer.countDown()
+        waitForUpdateThreads()
+        assertEquals("FAILED", stage(activity))
+        assertFalse(shows(activity, "Short notes."))
+
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun theRowNamesTheReleaseThatIsDownloading() {
+        val requested = CountDownLatch(1)
+        val deliver = CountDownLatch(1)
+        serveUpdate(beforeApk = { requested.countDown(); deliver.await(10, TimeUnit.SECONDS) }) { served ->
+            // The saved release is a day old; the lookup before the download finds a newer one.
+            UpdateAvailability.save(application, release().copy(tagName = "v98.0.0"))
+            val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+            val activity = controller.get()
+            activity.latestReleaseSupplier = { served }
+            openAboutCategory(activity)
+            assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v98.0.0")))
+            button(activity, R.string.update_download).performClick()
+            assertTrue(requested.await(10, TimeUnit.SECONDS))
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+
+            assertEquals("DOWNLOADING", stage(activity))
+            assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.0")))
+            assertEquals(served, UpdateAvailability.available(application, "0.1.0"))
+
+            deliver.countDown()
+            waitForUpdateThreads()
+            assertEquals("READY", stage(activity))
+            assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.0")))
+            assertTrue(shows(activity, activity.getString(R.string.update_install, "v99.0.0")))
+
+            controller.pause().stop().destroy()
+        }
     }
 
     @Test fun aHostThatCannotBeReachedIsNamedInPlainWords() {
@@ -377,6 +523,9 @@ class ManualUpdateUiTest {
         checksumsUrl = "https://example.com/SHA256SUMS.txt",
         releaseNotes = notes,
     )
+
+    private fun newerRelease(notes: String = "") =
+        release(notes).copy(tagName = "v99.0.1", apkName = "DiPlay-99.0.1.apk")
 
     private fun stage(activity: DiPlayActivity) = ReflectionHelpers.getField<Any>(activity, "updateStage").toString()
 

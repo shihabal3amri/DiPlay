@@ -2797,11 +2797,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun updateRow(): View {
         // Building the row changes no state: the Settings search builds every page as well, detached.
-        // A release the background check saved is offered from here without another check.
-        val release = updateRelease ?: availableUpdate
-        val stage = if (release != null && (updateStage == UpdateStage.IDLE || updateStage == UpdateStage.UP_TO_DATE)) {
-            UpdateStage.AVAILABLE
-        } else updateStage
+        // availableUpdate is what the last check found, here or in the background. updateRelease can be older: it
+        // is the release this activity downloads or has downloaded.
+        val release = availableUpdate
+        val stage = when (updateStage) {
+            // A saved release is offered from here without another check.
+            UpdateStage.IDLE, UpdateStage.UP_TO_DATE, UpdateStage.AVAILABLE -> when {
+                release != null -> UpdateStage.AVAILABLE
+                updateStage == UpdateStage.AVAILABLE -> UpdateStage.IDLE
+                else -> updateStage
+            }
+            else -> updateStage
+        }
         val container = column().apply { setPadding(0, dp(12), 0, 0) }
         container.addView(label(getString(R.string.update_installed_version, version()), 15, TEXT))
         if (release != null) {
@@ -2822,7 +2829,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             UpdateStage.CHECKING -> container.addView(label(getString(R.string.update_checking), 14, MUTED))
             UpdateStage.AVAILABLE -> {
                 container.addView(button(getString(R.string.update_download), true) {
-                    // The row may be offering the saved release, which no check in this activity has set.
+                    // The row may be offering a saved release that no check in this activity has set.
                     updateRelease = release
                     downloadUpdate()
                 }, settingsButtonLayout())
@@ -2832,8 +2839,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             UpdateStage.DOWNLOADING -> container.addView(label(getString(R.string.update_downloading, updateProgress ?: 0), 14, MUTED))
             UpdateStage.VERIFYING -> container.addView(label(getString(R.string.update_verifying), 14, MUTED))
             UpdateStage.READY -> {
+                // The downloaded version. The background check may have found a newer one or none since.
                 container.addView(
-                    button(getString(R.string.update_install, release?.tagName.orEmpty()), true) { installUpdate() },
+                    button(getString(R.string.update_install, updateRelease?.tagName.orEmpty()), true) { installUpdate() },
                     settingsButtonLayout())
                 updateSavedPath?.let { container.addView(label(getString(R.string.update_saved_to, it), 13, MUTED).apply { setPadding(0, dp(10), 0, 0) }) }
                 container.addView(button(getString(R.string.update_check), false) { checkForUpdates() },
@@ -2913,7 +2921,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             val directory = File(cacheDir, "update/${java.util.UUID.randomUUID()}")
             val outcome = runCatching {
                 // The cached release can be a day old. Download the newest one.
-                release = latestRelease() ?: throw NoNewerReleaseException()
+                val newest = latestRelease() ?: throw NoNewerReleaseException()
+                release = newest
+                runOnUiThread {
+                    if (generation != updateGeneration || isFinishing || isDestroyed) return@runOnUiThread
+                    // This lookup is a check as well: the row and Home name the release that is downloading.
+                    updateRelease = newest
+                    availableUpdate = newest
+                    UpdateAvailability.save(this, newest)
+                }
+                refreshUpdateUi(generation)
                 val checksumsFile = File(directory, UpdateCatalog.CHECKSUMS_FILE)
                 UpdateClient.download(release.checksumsUrl, checksumsFile) { _, _ -> }
                 val apkFile = File(directory, release.apkName)
