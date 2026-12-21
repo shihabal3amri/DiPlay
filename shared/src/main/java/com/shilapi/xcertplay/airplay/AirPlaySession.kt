@@ -33,6 +33,11 @@ interface AirPlaySessionListener {
     fun onTcpAccepted(event: AirPlayTcpAccepted) {}
     fun onSessionActive(session: AirPlaySession) {}
     fun onSessionEnded(session: AirPlaySession) {}
+    /**
+     * The iPhone closed the control connection after the session SETUP, and its event connection never arrived.
+     * Called on the control thread, which holds no lock, before [onSessionEnded].
+     */
+    fun onEventConnectionMissing(session: AirPlaySession) {}
     fun onVideoFrameRendered(session: AirPlaySession) {}
     /** Validated downstream; immutable copy of iPhone's top-left grayscale coverage PNG. */
     fun onCornerMask(session: AirPlaySession, png: ByteArray, displayWidth: Int) {}
@@ -126,6 +131,9 @@ class AirPlaySession(
     internal val isClosed: Boolean get() = closed.get()
     private val notified = AtomicBoolean(false)
     private var eventServer: ServerSocket? = null
+    /** The event port SETUP gave the iPhone, 0 before that. Kept, like the flag below, after teardown. */
+    @Volatile private var eventPort = 0
+    @Volatile private var eventConnectionArrived = false
     private var eventSocket: Socket? = null
     private var eventCipher: ControlCipher? = null
     private var eventCseq = 0
@@ -501,6 +509,7 @@ class AirPlaySession(
             ::videoResourceStreams, controlBodyBudget, log = { debugLog(it) },
             allowsLargeVideoResources = { listener.allowsLargeVideoResources(this) },
         )
+        var closedByIphone = false
         val buffer = ByteArray(READ_CHUNK_BYTES)
         var closeReason = "session closed"
         try {
@@ -508,6 +517,7 @@ class AirPlaySession(
                 val count = input.read(buffer)
                 if (count < 0) {
                     closeReason = "peer EOF"
+                    closedByIphone = true
                     break
                 }
                 var plaintext = buffer.copyOf(count)
@@ -586,6 +596,7 @@ class AirPlaySession(
         } finally {
             controlReader.close()
             debugLog("airplay control closing reason=$closeReason activeStreams=$activeStreams videoConfigured=${config.videoInCar} controlEncrypted=${cipher != null} videoStreams=$videoControlStreamIds")
+            reportMissingEventConnection(closedByIphone)
             close()
         }
     }
@@ -747,6 +758,7 @@ class AirPlaySession(
         if (dict["keepAliveLowPower"] == true || dict["keepAliveLowPower"] == 1L) {
             response["keepAlivePort"] = openKeepAlive()
         }
+        debugLog(StreamEndDiagnostics.sessionPorts(response["eventPort"], response["timingPort"], response["keepAlivePort"]))
         val features = setupEnabledFeatures(config, dict["features"] as? List<*>)
         val videoPlaybackEnabled = VideoInCar.FEATURE in features
         val videoDelivery = videoPlaybackAvailability.setFeatureEnabled(videoPlaybackEnabled)
@@ -954,6 +966,7 @@ class AirPlaySession(
     private fun openEvent(): Int {
         val server = ServerSocket(0, 50, InetAddress.getByName("::"))
         eventServer = server
+        eventPort = server.localPort
         spawnEvent("airplay-event-accept") { acceptEvent(server) }
         return server.localPort
     }
@@ -975,10 +988,26 @@ class AirPlaySession(
         eventThreads.clear()
     }
 
+    /**
+     * The iPhone opens the event connection within a fraction of a second after SETUP. On a head unit whose
+     * firewall drops the event port it waits 30 s for it and then closes the control connection (#1408).
+     */
+    private fun reportMissingEventConnection(closedByIphone: Boolean) {
+        if (closed.get() || eventPort == 0 || eventConnectionArrived) return
+        debugLog(StreamEndDiagnostics.eventConnectionMissing(eventPort))
+        if (!closedByIphone) return
+        try {
+            listener.onEventConnectionMissing(this)
+        } catch (error: Exception) {
+            Log.w(TAG, "event connection callback failed", error)
+        }
+    }
+
     private fun acceptEvent(server: ServerSocket) {
         try {
             val expected = peerAddress ?: throw IOException("control peer unknown")
             val socket = server.acceptFrom(expected) { debugLog("airplay event rejected sender outside the control session") }
+            eventConnectionArrived = true
             socket.setSoLinger(true, 0)
             // Avoid Nagle coalescing on this interactive event connection: small HID/event writes
             // need not wait for earlier unacknowledged data.
