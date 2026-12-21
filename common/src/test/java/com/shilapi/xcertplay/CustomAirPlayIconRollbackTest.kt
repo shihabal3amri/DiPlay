@@ -83,6 +83,14 @@ class CustomAirPlayIconRollbackTest {
         assertEquals(1_000_000L, file.lastModified())
     }
 
+    @Test fun anIconThatCouldNotBeReadIsNotRemoved() {
+        val file = saveOriginal().apply { setReadable(false) }
+        val rollback = CustomAirPlayIconRollback(context).apply { capture() }
+        file.setReadable(true)
+        assertFalse(rollback.restore())
+        assertArrayEquals(original, iconFile()!!.readBytes())
+    }
+
     @Test fun thePreviewSampleKeepsBothSidesAtLeastThePreviewSize() {
         assertEquals(4, AirPlayIconSizing.previewSampleSize(1024, 1024, 144))
         assertEquals(1, AirPlayIconSizing.previewSampleSize(192, 192, 144))

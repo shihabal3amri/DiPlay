@@ -28,7 +28,8 @@ internal class CustomAirPlayIconRollback(context: Context) {
             AirPlayPersistence.loadCustomAirPlayIconFile(context)?.let(::fingerprint)
         } catch (error: Exception) {
             Log.w(TAG, "Could not read the current AirPlay icon for settings rollback", error)
-            null
+            // Not captured: taking it for "no icon" would make [restore] delete the driver's icon.
+            return
         }
         captured = true
     }
