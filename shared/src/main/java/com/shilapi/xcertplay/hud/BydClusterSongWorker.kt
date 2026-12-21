@@ -7,16 +7,44 @@ import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Reuses an exclusive authorized ADB shell stream; no auxiliary socket or network service. */
+/**
+ * DiPlay's side of the experimental Dashboard song writer ([BydOutputSettings.clusterSongWorker], off by
+ * default). It opens its own connection to the head unit's local ADB with the key the driver already
+ * approved (it never asks for an approval) and starts [BydClusterSongWorker] from DiPlay's APK in one
+ * interactive shell stream. There is no other socket, port or service: requests go to the worker's
+ * stdin and answers come back on its stdout, both inside that ADB stream.
+ *
+ * Token: each start makes a new one from 16 [SecureRandom] bytes (32 hex digits). It travels in the
+ * app_process command line and is kept only in memory, here and in the worker; nothing is saved. The
+ * shell user can read a command line, so the token is not a credential: it only makes the worker exit
+ * at the first line that does not carry it. The worker accepts four requests and nothing else
+ * ([ClusterSongWorkerProtocol]): ping, stop, close and write with a source, a play state and bounded
+ * base64 text; never a shell command.
+ *
+ * When the worker exits:
+ * - [stop]: the song ended (CarPlay session over, Dashboard song or the experimental writer switched off).
+ *   "stop" empties the card first; then the worker exits and the stream is closed.
+ * - The stream ends: DiPlay closes it, DiPlay's process dies, ADB over network goes away, or a request
+ *   gets no answer within its timeout (the client then closes the connection). The worker sees end of
+ *   input and exits; if it does not, the lease below ends it.
+ * - A malformed line, a wrong token or any error in the worker: it exits.
+ * - The lease: no valid request for [ClusterSongWorkerProtocol.LEASE_MILLIS] (15 s). While a song is
+ *   wanted, BydClusterSong pings every 5 s; if DiPlay stops pinging for any reason, the worker exits.
+ */
 internal class ClusterSongWorkerClient {
     private var token: String? = null
     private var adb: com.shilapi.xcertplay.adb.LocalAdb? = null
     private var stream: com.shilapi.xcertplay.adb.LocalAdb.InteractiveShell? = null
     private var retryAtNanos = 0L
     private var ready = false
+    private var unavailableLogged = false
 
     /** The result of the latest ADB connection attempt, for the report. */
     @Volatile var lastAccess: com.shilapi.xcertplay.adb.LocalAdb.Access? = null
+        private set
+
+    /** Why the latest start or request failed ("launch", "not-ready", "stream"), for the report. */
+    @Volatile var lastFailure: String? = null
         private set
 
     fun ensure(context: Context): Boolean {
@@ -37,6 +65,7 @@ internal class ClusterSongWorkerClient {
         val pingAt = System.nanoTime()
         if (exchange("ping", 10000) != "ready") return unavailable("not-ready")
         ready = true
+        unavailableLogged = false
         val now = System.nanoTime()
         Log.i("DiPlay-BYD-Song", "worker ready startupMs=${(now - startupAt) / 1_000_000L} pingMs=${(now - pingAt) / 1_000_000L}")
         return true
@@ -59,7 +88,12 @@ internal class ClusterSongWorkerClient {
         token?.let { stream?.exchangeBounded("$it $command", timeout) }
 
     private fun unavailable(reason: String): Boolean {
-        Log.w("DiPlay-BYD-Song", "worker unavailable reason=$reason")
+        lastFailure = reason
+        // Retried every 15 s while a song is wanted; logged once until the worker runs again.
+        if (!unavailableLogged) {
+            unavailableLogged = true
+            Log.w("DiPlay-BYD-Song", "worker unavailable reason=$reason access=$lastAccess")
+        }
         closeTransport()
         retryAtNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
         return false
@@ -107,7 +141,12 @@ internal object ClusterSongWorkerProtocol {
     }
 }
 
-/** Shell entry point: one SDK initialization serves successive lyric updates for a leased session. */
+/**
+ * Shell entry point of the experimental writer, started by [ClusterSongWorkerClient]: one SDK
+ * initialization serves successive song updates. Arguments: "--stdin" and the client's token. Exits on
+ * "stop" (after emptying the card) or "close", at end of input, on a line it does not accept, on any
+ * error, and when no valid request came for [ClusterSongWorkerProtocol.LEASE_MILLIS].
+ */
 object BydClusterSongWorker {
     @JvmStatic
     fun main(args: Array<String>) {

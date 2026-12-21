@@ -19,7 +19,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Compact/full and RTL screenshots of the song artist setting at 1.5x text size. */
+/**
+ * Compact/full and RTL screenshots of the song artist setting at 1.5x text size, with Dashboard song on so
+ * the experimental persistent writer switch shows too.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -30,6 +33,7 @@ class ClusterSongArtistScreenshotsTest {
         // common 的测试宿主没有 mobile manifest，补真实应用已声明的 RTL 能力。
         activity.applicationInfo.flags = activity.applicationInfo.flags or
             android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL
+        com.shilapi.xcertplay.hud.BydOutputSettings.setClusterSong(activity, true)
 
         try {
             for ((filename, widthDp, language) in listOf(
@@ -52,9 +56,11 @@ class ClusterSongArtistScreenshotsTest {
                 if (language.startsWith("ar")) assertTrue(row.layoutDirection == View.LAYOUT_DIRECTION_RTL)
                 DiPlayActivity::class.java.getDeclaredMethod("clusterSongSwitch", LinearLayout::class.java)
                     .apply { isAccessible = true }.invoke(activity, row)
-                assertTrue(allViews(row).filterIsInstance<TextView>().any {
-                    it.text.toString() == activity.getString(R.string.settings_cluster_song_artist)
-                })
+                for (title in listOf(R.string.settings_cluster_song_artist, R.string.settings_cluster_song_worker)) {
+                    assertTrue(allViews(row).filterIsInstance<TextView>().any {
+                        it.text.toString() == activity.getString(title)
+                    })
+                }
                 val width = (widthDp * activity.resources.displayMetrics.density).toInt()
                 row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
@@ -71,6 +77,7 @@ class ClusterSongArtistScreenshotsTest {
                 }
             }
         } finally {
+            com.shilapi.xcertplay.hud.BydOutputSettings.setClusterSong(activity, false)
             activity.finish()
         }
     }

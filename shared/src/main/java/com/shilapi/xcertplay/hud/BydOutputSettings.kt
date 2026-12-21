@@ -21,6 +21,7 @@ object BydOutputSettings {
     private const val KEY_CLUSTER_SONG_ON_CHANGE = "cluster_song_on_change"
     private const val KEY_CLUSTER_SONG_GATE = "cluster_song_gate"
     private const val KEY_CLUSTER_SONG_ARTIST = "cluster_song_artist"
+    private const val KEY_CLUSTER_SONG_WORKER = "cluster_song_worker_experimental"
     private const val KEY_HUD_SONG = "hud_song"
     private const val KEY_CARPLAY_CALLS = "carplay_calls"
     private const val KEY_CARPLAY_CALL_CONTROLS = "carplay_call_controls_experimental"
@@ -149,6 +150,15 @@ object BydOutputSettings {
     fun clusterSongArtist(context: Context): Boolean = prefs(context).getBoolean(KEY_CLUSTER_SONG_ARTIST, true)
     fun setClusterSongArtist(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_CLUSTER_SONG_ARTIST, enabled).apply()
+    }
+
+    /**
+     * Experimental, off by default: Dashboard song writes through one long-running ADB writer and takes the
+     * music-source ID from the car's SDK. Off keeps the one-shot writer with the source ID used since 0.2.9.
+     */
+    fun clusterSongWorker(context: Context): Boolean = prefs(context).getBoolean(KEY_CLUSTER_SONG_WORKER, false)
+    fun setClusterSongWorker(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CLUSTER_SONG_WORKER, enabled).apply()
     }
 
     /** Show a new song on the dashboard for a few seconds only, then an empty card. */

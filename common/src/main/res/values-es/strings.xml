@@ -1033,6 +1033,8 @@
     <!-- 原车歌曲栏歌手显示开关 -->
     <string name="settings_cluster_song_artist">Mostrar artista en la tarjeta del coche</string>
     <string name="settings_cluster_song_artist_hint">Solo cambia la tarjeta del coche. Android conserva la información del artista. Se aplica al instante.</string>
+    <string name="settings_cluster_song_worker">Escritor permanente del cuadro (experimental)</string>
+    <string name="settings_cluster_song_worker_hint">Mantiene un solo escritor activo por ADB en lugar de iniciar uno en cada actualización, y toma el ID de la fuente de música del propio software del coche. Pruébalo si la tarjeta de música no se actualiza; déjalo desactivado si ya funciona. Se aplica al instante.</string>
     <string name="settings_ambient_short_beats">Conservar los pulsos cortos</string>
     <string name="settings_ambient_short_beats_description">Un pulso que cae entre dos actualizaciones de las luces también llega a ellas. Las luces pueden latir más a menudo. Los cambios se aplican al guardar.</string>
 </resources>

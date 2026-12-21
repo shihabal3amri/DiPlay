@@ -1116,6 +1116,8 @@
     <string name="wired_teardown_pending">USB temizliği hâlâ sürüyor. iPhone bağlantısını kesin, bekleyin ve “%1$s” seçeneğine dokunun.</string>
     <string name="settings_cluster_song_artist">Gösterge panelindeki müzik kartında sanatçıyı göster</string>
     <string name="settings_cluster_song_artist_hint">Yalnızca gösterge panelindeki müzik kartını değiştirir. Android medya bilgilerinde sanatçı kalır. Hemen uygulanır.</string>
+    <string name="settings_cluster_song_worker">Kalıcı gösterge paneli yazıcısı (deneysel)</string>
+    <string name="settings_cluster_song_worker_hint">Her güncellemede yeni bir yazıcı başlatmak yerine ADB üzerinden tek bir yazıcıyı çalışır tutar ve müzik kaynağı kimliğini aracın kendi yazılımından alır. Müzik kartı güncellenmiyorsa deneyin; zaten çalışıyorsa kapalı bırakın. Hemen uygulanır.</string>
     <string name="settings_ambient_short_beats">Kısa vuruşları koru</string>
     <string name="settings_ambient_short_beats_description">İki lamba güncellemesi arasına düşen bir vuruş da lambalara ulaşır. Lambalar daha sık yanıp sönebilir. Değişiklikler kaydedildikten sonra geçerli olur.</string>
 </resources>

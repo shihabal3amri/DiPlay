@@ -38,11 +38,6 @@ class BydClusterSongTimerTest {
         // The real writer is blocked below. Pretend the expected output has already been sent,
         // so the actual expiry callback exercises its state transitions without contacting ADB.
         set("shown", alreadyShown)
-        // An accepted write also confirms the dashboard's source and play state; without that the writer
-        // would refresh them through ADB.
-        (get("controls") as ClusterSongAcknowledgements).let { controls ->
-            controls.accept("source=0\nstate=0\ntext=0", controls.command(11, 1, "-", 0), 0)
-        }
         type.getDeclaredMethod(name, Context::class.java, Any::class.java)
             .apply { isAccessible = true }.invoke(BydClusterSong, app, token)
     }

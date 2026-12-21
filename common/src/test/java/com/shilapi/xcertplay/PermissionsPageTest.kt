@@ -99,8 +99,8 @@ class PermissionsPageTest {
         shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = "com.byd.amapservice" })
         BydOutputSettings.setClusterSong(context, true)
         DiLinkGeneration.save(context, DiLinkGeneration.DILINK_3)
-        val songs = listOf(R.string.cluster_song, R.string.cluster_song_gate, R.string.settings_cluster_song_artist,
-            R.string.cluster_song_on_change)
+        val songs = listOf(R.string.cluster_song, R.string.cluster_song_gate, R.string.settings_cluster_song_worker,
+            R.string.settings_cluster_song_artist, R.string.cluster_song_on_change)
         try {
             for ((page, titles) in listOf(
                 "settings" to songs + R.string.carplay_calls_on_dashboard,

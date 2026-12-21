@@ -97,8 +97,10 @@ internal class ClusterSongState {
 /**
  * Optional, needs ADB over network: shows the CarPlay song in the dashboard's music card. Apps cannot
  * write it (BYDAutoInstrumentDevice checks a BYD permission), but autoservice accepts the adb shell
- * user, so DiPlay runs [BydClusterSongWorker] from its own APK under the head unit's adb shell. The card
- * appears as BYD's "other" music source; CarPlay's own source value is not drawn on this dashboard.
+ * user, so DiPlay runs [BydClusterSongTool] from its own APK under the head unit's adb shell, once per
+ * write. With the experimental writer on ([BydOutputSettings.clusterSongWorker], off by default) it keeps
+ * one [BydClusterSongWorker] running instead. The card appears as BYD's "other" music source; CarPlay's
+ * own source value is not drawn on this dashboard.
  */
 internal object BydClusterSong {
     private const val TAG = "DiPlay-BYD-Song"
@@ -107,6 +109,8 @@ internal object BydClusterSong {
     private const val STATE_PAUSED = 2
     private const val STATE_STOPPED = 3
 
+    private val shell = BydAdbShell(TAG)
+    // The experimental writer; used only while [BydOutputSettings.clusterSongWorker] is on.
     private val worker = ClusterSongWorkerClient()
     private val controls = ClusterSongAcknowledgements()
     private const val NOTE_MILLIS = 3_000L
@@ -124,6 +128,7 @@ internal object BydClusterSong {
     private var announced: String? = null // the last song shown in the "only when it changes" mode
     private var shown: ClusterSong? = null // writer thread
     private var firstLogged = false // writer thread
+    private var workerMode = false // writer thread: the experimental writer owns the card
 
     @Volatile
     private var sGateOpened = false
@@ -134,19 +139,40 @@ internal object BydClusterSong {
     @Volatile private var writesAccepted = 0
     @Volatile private var writesRejected = 0
     @Volatile private var writesUnanswered = 0
+    @Volatile private var lastSourceFeature: String? = null
     private const val GATE_PKG = "com.byd.mediacenter"
     private const val GATE_ACT = "com.byd.mediacenter.main.MediaActivity"
     private const val RETURN_DELAY_MS = 1000L
 
     init {
         writer.scheduleWithFixedDelay({
-            runCatching {
-                val app = context ?: return@runCatching
-                val song = synchronized(state) { wanted } ?: return@runCatching
-                if (!worker.keepAlive()) { shown = null; controls.reset() }
-                if (song != shown || controls.needsRefresh(System.nanoTime())) write(app, song)
-            }.onFailure { Log.w(TAG, "song worker renewal failed", it) }
+            runCatching { renew() }.onFailure { Log.w(TAG, "song worker renewal failed", it) }
         }, 5, 5, TimeUnit.SECONDS)
+    }
+
+    // Writer thread, every 5 s: renews the experimental writer's lease and retries what the car has not
+    // confirmed yet. With that writer off (the default) it only stops a worker that is still running.
+    private fun renew() {
+        val app = context ?: return
+        if (!useWorker(app)) return
+        val song = synchronized(state) { wanted } ?: return
+        if (!worker.keepAlive()) { shown = null; controls.reset() }
+        if (song != shown || controls.needsRefresh(System.nanoTime())) write(app, song)
+    }
+
+    // Writer thread. The experimental writer serves Dashboard song only while both switches are on; wheel
+    // notes without Dashboard song keep the one-shot writer. A change stops the worker (which empties the
+    // card) and lets the other writer write the card again.
+    private fun useWorker(app: Context): Boolean {
+        val next = BydOutputSettings.clusterSong(app) && BydOutputSettings.clusterSongWorker(app)
+        if (next != workerMode) {
+            if (workerMode) worker.stop()
+            controls.reset()
+            shown = null
+            workerMode = next
+            Log.i(TAG, "dashboard writer=${if (next) "worker" else "one-shot"}")
+        }
+        return next
     }
 
     fun attach(appContext: Context) {
@@ -282,8 +308,11 @@ internal object BydClusterSong {
     }
 
     private fun write(app: Context, song: ClusterSong) {
-        // Only the newest song matters; older queued ones are skipped.
-        if (synchronized(state) { wanted } != song || (song == shown && !controls.needsRefresh(System.nanoTime()))) return
+        val viaWorker = useWorker(app)
+        // Only the newest song matters; older queued ones are skipped. The experimental writer also writes
+        // the same song again while the car has not confirmed its source or play state.
+        if (synchronized(state) { wanted } != song ||
+            (song == shown && !(viaWorker && controls.needsRefresh(System.nanoTime())))) return
         // The gate makes BYD's music card appear, but it briefly covers the screen; only open it when
         // the user asked for it (off keeps the write but the card may stay hidden).
         if (BydOutputSettings.clusterSongGate(app)) ensureGateOpen(app)
@@ -293,14 +322,30 @@ internal object BydClusterSong {
             song.playing -> STATE_PLAYING
             else -> STATE_PAUSED
         }
+        if (viaWorker) {
+            writeThroughWorker(app, song, playing, text)
+            return
+        }
+        if (run(app, "${song.source ?: SOURCE_OTHERS} $playing $text")) {
+            shown = song
+            if (!firstLogged) {
+                firstLogged = true
+                Log.i(TAG, "song on the dashboard")
+            }
+        }
+    }
+
+    // Writer thread, experimental writer only.
+    private fun writeThroughWorker(app: Context, song: ClusterSong, playing: Int, text: String) {
         if (!worker.ensure(app)) {
-            lastWrite = "writer not running"
+            lastWrite = "writer not running (${worker.lastFailure ?: "unknown"})"
             return
         }
         if (synchronized(state) { wanted } != song) return
         val command = controls.command(song.source ?: SOURCE_OTHERS, playing, text, System.nanoTime())
         val output = worker.write(command.args)
         lastWriteAtMillis = SystemClock.elapsedRealtime()
+        output?.let(ClusterSongWriteResult::sourceFeature)?.let { lastSourceFeature = it }
         val previousSourceConfirmation = controls.sourceConfirmed
         controls.accept(output, command, System.nanoTime())
         if (previousSourceConfirmation != controls.sourceConfirmed) {
@@ -377,10 +422,32 @@ internal object BydClusterSong {
         listOfNotNull(baseActivity, topActivity).any { it.endsWith("CarPlayHostActivity") }
 
     private fun clear(app: Context) {
-        if (synchronized(state) { wanted } != null) return
-        worker.stop()
-        controls.reset()
-        shown = null
+        if (useWorker(app)) {
+            if (synchronized(state) { wanted } != null) return
+            // "stop" empties the card, then the worker exits.
+            worker.stop()
+            controls.reset()
+            shown = null
+            return
+        }
+        if (shown == null || synchronized(state) { wanted } != null) return
+        if (run(app, "- $STATE_STOPPED -", clearing = true)) shown = null
+    }
+
+    private fun run(app: Context, args: String, clearing: Boolean = false): Boolean {
+        val apk = app.applicationInfo.sourceDir
+        val output = shell.run(app, "CLASSPATH=$apk app_process /system/bin ${BydClusterSongTool::class.java.name} $args")
+        lastWriteAtMillis = SystemClock.elapsedRealtime()
+        if (output == null) {
+            writesUnanswered++
+            lastWrite = "no ADB reply"
+            return false
+        }
+        val succeeded = ClusterSongWriteResult.accepted(output, clearing)
+        if (succeeded) writesAccepted++ else writesRejected++
+        lastWrite = if (succeeded) "accepted" else "rejected (${ClusterSongWriteResult.summary(output)})"
+        if (!succeeded) Log.w(TAG, "dashboard write failed: incomplete or rejected vendor response")
+        return succeeded
     }
 
     /** The report's "Dashboard song:" line; never the song itself. */
@@ -389,19 +456,25 @@ internal object BydClusterSong {
         clusterSongGate = BydOutputSettings.clusterSongGate(app),
         clusterSongOnChange = BydOutputSettings.clusterSongOnChange(app),
         gate = gateResult,
-        adbAccess = worker.lastAccess?.name,
+        adbAccess = (if (BydOutputSettings.clusterSongWorker(app)) worker.lastAccess else shell.lastAccess)?.name,
         lastWrite = lastWrite,
         lastWriteAgeSeconds = lastWriteAtMillis.takeIf { it > 0 }
             ?.let { (SystemClock.elapsedRealtime() - it).coerceAtLeast(0) / 1000 },
         accepted = writesAccepted,
         rejected = writesRejected,
         unanswered = writesUnanswered,
+        clusterSongArtist = BydOutputSettings.clusterSongArtist(app),
+        clusterSongWorker = BydOutputSettings.clusterSongWorker(app),
+        sourceConfirmed = controls.sourceConfirmed,
+        sourceFeature = lastSourceFeature,
     )
 }
 
 /**
  * Formats [BydClusterSong.report]; each setting under its [BydOutputSettings] name. The gate, ADB access
- * and writes live in memory only, so the line puts them after "since app start:".
+ * and writes live in memory only, so the line puts them after "since app start:". With the experimental
+ * writer on, the line ends with whether the car confirmed the music source and which source ID the car's
+ * SDK gave the worker (or why it gave none).
  */
 internal object ClusterSongReport {
     fun line(
@@ -415,12 +488,18 @@ internal object ClusterSongReport {
         accepted: Int,
         rejected: Int,
         unanswered: Int,
+        clusterSongArtist: Boolean = true,
+        clusterSongWorker: Boolean = false,
+        sourceConfirmed: Boolean = false,
+        sourceFeature: String? = null,
     ): String =
         "Dashboard song: clusterSong=$clusterSong clusterSongGate=$clusterSongGate " +
-            "clusterSongOnChange=$clusterSongOnChange; since app start: gate=${if (clusterSongGate) gate else "off"} " +
+            "clusterSongOnChange=$clusterSongOnChange clusterSongArtist=$clusterSongArtist " +
+            "clusterSongWorker=$clusterSongWorker; since app start: gate=${if (clusterSongGate) gate else "off"} " +
             "adbAccess=${adbAccess ?: "not tried"} lastWrite=$lastWrite" +
             (lastWriteAgeSeconds?.let { " ${it}s ago" } ?: "") +
-            " writes accepted=$accepted rejected=$rejected unanswered=$unanswered"
+            " writes accepted=$accepted rejected=$rejected unanswered=$unanswered" +
+            (if (clusterSongWorker) " sourceConfirmed=$sourceConfirmed sourceFeature=${sourceFeature ?: "not tried"}" else "")
 }
 
 /** Validate the complete app_process write response, rather than treating an empty response as success. */
@@ -456,6 +535,11 @@ internal object ClusterSongWriteResult {
         return acceptedFields(output, expected)
     }
 
+    private val SOURCE_FEATURE = Regex("""(?:^|\s)sourceFeature:([0-9A-Za-z_-]{1,48})(?=\s|$)""")
+
+    /** The worker's "sourceFeature:" note: the SDK's source ID, or why there is none. Never song text. */
+    fun sourceFeature(output: String): String? = SOURCE_FEATURE.find(output)?.groupValues?.get(1)
+
     fun acceptedFields(output: String?, expected: Set<String>): Boolean {
         if (output == null) return false
         val received = mutableSetOf<String>()
@@ -472,18 +556,64 @@ internal object ClusterSongWriteResult {
 /**
  * Runs under the head unit's adb shell through app_process, not in DiPlay: writes the dashboard's music
  * source, play state and song text to the instrument (device 1007), as BYD's media controller does
- * (source feature resolved from the vehicle SDK, state 0x43E0000A, text 0x43FB1008 in UTF-16LE). Arguments: source, state and
- * base64 UTF-8 text, "-" to skip one. Prints "name=result" per write; 0 is success.
+ * (source 0x33F00030, state 0x43E0000A, text 0x43FB1008 in UTF-16LE). Arguments: source, state and
+ * base64 UTF-8 text, "-" to skip one. Prints "name=result" per write; 0 is success. The default writer:
+ * the experimental [BydClusterSongWorker] uses [ClusterSongDeviceWriter] instead.
  */
 object BydClusterSongTool {
-    @JvmStatic fun main(args: Array<String>) {
-        try { println(ClusterSongDeviceWriter().write(args)) }
-        catch (error: Throwable) { println("write=ERR ${clusterSongError(error)}") }
-        finally { System.exit(0) }
+    private const val DEVICE = 1007
+    private const val SOURCE = 0x33F00030
+    private const val STATE = 0x43E0000A
+    private const val TEXT = 0x43FB1008
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        try {
+            write(args)
+        } catch (error: Throwable) {
+            println("write=ERR ${describe(error)}")
+        } finally {
+            // ActivityThread leaves threads behind; without this the shell command would not return.
+            System.exit(0)
+        }
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun write(args: Array<String>) {
+        runCatching { android.os.Looper.prepareMainLooper() }
+        val thread = Class.forName("android.app.ActivityThread")
+        val main = thread.getMethod("systemMain").invoke(null)
+        val context = thread.getMethod("getSystemContext").invoke(main)
+        val deviceClass = Class.forName("android.hardware.bydauto.instrument.BYDAutoInstrumentDevice")
+        // getInstance checks BYDAUTO_INSTRUMENT_COMMON on the caller's side only; autoservice itself
+        // accepts the shell user, so build the device the way getInstance does.
+        val device = try {
+            deviceClass.getMethod("getInstance", Context::class.java).invoke(null, context)
+        } catch (_: InvocationTargetException) {
+            deviceClass.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }.newInstance(context)
+        }
+        val setState = deviceClass.getMethod("setMediaState", Int::class.java, Int::class.java, Int::class.java)
+        val setInfo = deviceClass.getMethod("setMediaInfo", Int::class.java, Int::class.java, ByteArray::class.java)
+        args.getOrNull(0)?.takeIf { it != "-" }?.let { println("source=${setState.invoke(device, DEVICE, SOURCE, it.toInt())}") }
+        args.getOrNull(1)?.takeIf { it != "-" }?.let { println("state=${setState.invoke(device, DEVICE, STATE, it.toInt())}") }
+        args.getOrNull(2)?.takeIf { it != "-" }?.let { encoded ->
+            val text = String(Base64Compat.decode(encoded), Charsets.UTF_8).toByteArray(Charsets.UTF_16LE)
+            println("text=${if (text.size > ClusterSongState.MAX_TEXT_BYTES) "ERR too long" else setInfo.invoke(device, DEVICE, TEXT, text)}")
+        }
+    }
+
+    private fun describe(error: Throwable): String {
+        val cause = error.cause ?: error
+        return cause.javaClass.name + (cause.message?.let { ": $it" } ?: "")
     }
 }
 
-/** Initializes only the previously approved instrument device and methods. */
+/**
+ * The experimental writer's instrument access, inside [BydClusterSongWorker]: the same device, state and
+ * text writes as [BydClusterSongTool], but the music-source feature ID comes from the car's SDK field
+ * `BYDAutoFeatureIds$Instrument.INSTRUMENT_MUSIC_SOURCE_SET` and is used only if it is 0x43E00030 or
+ * 0x38F00030. Each field is written and answered on its own, so a refused source does not stop the text.
+ */
 @SuppressLint("PrivateApi")
 internal class ClusterSongDeviceWriter(
     suppliedDevice: Any? = null,
@@ -523,14 +653,26 @@ internal class ClusterSongDeviceWriter(
         deviceMs = (System.nanoTime() - contextReady) / 1_000_000L
     }
 
+    private var unsupportedSourceFeature: Int? = null
+
     private fun resolveSourceFeature(featureClass: Class<*>): Int {
         val field = featureClass.getField("INSTRUMENT_MUSIC_SOURCE_SET")
         require(java.lang.reflect.Modifier.isStatic(field.modifiers) && field.type == Int::class.javaPrimitiveType) {
             "INSTRUMENT_MUSIC_SOURCE_SET must be a static int"
         }
         val id = field.getInt(null)
+        if (id != 0x43E00030 && id != 0x38F00030) unsupportedSourceFeature = id
         require(id == 0x43E00030 || id == 0x38F00030) { "unsupported INSTRUMENT_MUSIC_SOURCE_SET 0x${id.toUInt().toString(16)}" }
         return id
+    }
+
+    /** For the report: the source ID in use, the refused one, or why the SDK gave none; null before any source write. */
+    private fun sourceFeatureNote(): String? {
+        if (!sourceFeature.isInitialized()) return null
+        val resolved = sourceFeature.value
+        resolved.getOrNull()?.let { return "0x" + it.toUInt().toString(16) }
+        unsupportedSourceFeature?.let { return "unsupported-0x" + it.toUInt().toString(16) }
+        return "unavailable-" + (resolved.exceptionOrNull()?.javaClass?.simpleName ?: "unknown")
     }
 
     fun write(args: Array<String>): String {
@@ -550,7 +692,8 @@ internal class ClusterSongDeviceWriter(
             }
         }
         val textDone = System.nanoTime()
-        response += "timing contextMs:$contextMs deviceMs:$deviceMs sourceMs:${(sourceDone - start) / 1_000_000L} stateMs:${(stateDone - sourceDone) / 1_000_000L} textMs:${(textDone - stateDone) / 1_000_000L}"
+        response += "timing contextMs:$contextMs deviceMs:$deviceMs sourceMs:${(sourceDone - start) / 1_000_000L} stateMs:${(stateDone - sourceDone) / 1_000_000L} textMs:${(textDone - stateDone) / 1_000_000L}" +
+            (sourceFeatureNote()?.let { " sourceFeature:$it" } ?: "")
         return response.joinToString("\n")
     }
 }

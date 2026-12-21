@@ -41,6 +41,7 @@ class ClusterSongSourceFeatureTest {
             val output = ClusterSongDeviceWriter(device) { type }.write(args())
             assertTrue(output.lineSequence().any { it == "source=0" })
             assertEquals(Device.State(1007, expected, 11), device.states.first())
+            assertEquals("0x" + expected.toString(16), ClusterSongWriteResult.sourceFeature(output))
             assertStateAndText(device)
         }
     }
@@ -48,6 +49,7 @@ class ClusterSongSourceFeatureTest {
         val device = Device()
         val output = ClusterSongDeviceWriter(device) { Missing::class.java }.write(args())
         assertTrue(output.lineSequence().any { it.startsWith("source=ERR ") })
+        assertEquals("unavailable-NoSuchFieldException", ClusterSongWriteResult.sourceFeature(output))
         assertEquals(listOf(Device.State(1007, 0x43E0000A, 1)), device.states)
         assertStateAndText(device)
     }
@@ -60,6 +62,9 @@ class ClusterSongSourceFeatureTest {
             assertEquals(type.name, listOf(Device.State(1007, 0x43E0000A, 1)), device.states)
             assertStateAndText(device)
         }
+        // The report names the refused ID, so a car whose SDK still says 0x33F00030 is visible as such.
+        val old = ClusterSongDeviceWriter(Device()) { OldWrong::class.java }.write(args())
+        assertEquals("unsupported-0x33f00030", ClusterSongWriteResult.sourceFeature(old))
     }
     @Test fun reflectionFailureIsReportedPerSourceAndCannotSuppressExistingStateAndText() {
         val device = Device()
@@ -73,6 +78,7 @@ class ClusterSongSourceFeatureTest {
         val output = ClusterSongDeviceWriter(device) { error("source must not be resolved") }
             .write(arrayOf("-", "1", args()[2]))
         assertTrue(ClusterSongWriteResult.acceptedFields(output, setOf("state", "text")))
+        assertEquals(null, ClusterSongWriteResult.sourceFeature(output))
         assertEquals(listOf(Device.State(1007, 0x43E0000A, 1)), device.states)
     }
 }

@@ -1089,6 +1089,8 @@
     <!-- 原车歌曲栏歌手显示开关 -->
     <string name="settings_cluster_song_artist">原车歌曲栏显示歌手</string>
     <string name="settings_cluster_song_artist_hint">只影响原车歌曲栏，Android 媒体信息仍保留歌手。立即生效。</string>
+    <string name="settings_cluster_song_worker">常驻仪表写入进程（实验性）</string>
+    <string name="settings_cluster_song_worker_hint">通过 ADB 保持一个写入进程常驻，不再每次更新都启动新进程，并从车机自身的软件读取音乐来源 ID。音乐卡片不更新时可以试试；已经正常显示就保持关闭。立即生效。</string>
     <string name="settings_ambient_short_beats">保留短拍</string>
     <string name="settings_ambient_short_beats_description">落在两次灯光写入之间的短拍也会显示到灯上，灯光可能闪动得更频繁。保存后生效。</string>
 </resources>

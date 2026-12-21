@@ -1131,6 +1131,8 @@
     <!-- 原车歌曲栏歌手显示开关 -->
     <string name="settings_cluster_song_artist">車両の曲表示にアーティストを表示</string>
     <string name="settings_cluster_song_artist_hint">車両の曲表示だけに反映します。Android のメディア情報にはアーティストを保持します。すぐに反映されます。</string>
+    <string name="settings_cluster_song_worker">メーター書き込みの常駐プロセス（実験的機能）</string>
+    <string name="settings_cluster_song_worker_hint">更新のたびに書き込みプロセスを起動する代わりに、ADB で 1 つのプロセスを動かし続け、音楽ソース ID を車両自身のソフトウェアから取得します。音楽カードが更新されない場合に試し、すでに動作している場合はオフのままにしてください。変更はすぐに反映されます。</string>
     <string name="settings_ambient_short_beats">短いビートを保持</string>
     <string name="settings_ambient_short_beats_description">ライトの 2 回の更新の間に入った短いビートもライトに反映されます。ライトの点滅が増えることがあります。保存後に反映されます。</string>
 </resources>

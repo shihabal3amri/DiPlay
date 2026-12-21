@@ -1089,6 +1089,8 @@
     <!-- 原车歌曲栏歌手显示开关 -->
     <string name="settings_cluster_song_artist">原車歌曲欄顯示歌手</string>
     <string name="settings_cluster_song_artist_hint">只影響原車歌曲欄，Android 媒體資訊仍保留歌手。立即生效。</string>
+    <string name="settings_cluster_song_worker">常駐儀表寫入程序（實驗性）</string>
+    <string name="settings_cluster_song_worker_hint">透過 ADB 保持一個寫入程序常駐，不再每次更新都啟動新程序，並從車機自身的軟體讀取音樂來源 ID。音樂卡片不更新時可以試試；已經正常顯示就保持關閉。立即生效。</string>
     <string name="settings_ambient_short_beats">保留短拍</string>
     <string name="settings_ambient_short_beats_description">落在兩次燈光寫入之間的短拍也會顯示到燈上，燈光可能閃動得更頻繁。儲存後生效。</string>
 </resources>

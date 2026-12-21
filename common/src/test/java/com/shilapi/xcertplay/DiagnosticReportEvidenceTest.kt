@@ -70,8 +70,8 @@ class DiagnosticReportEvidenceTest {
         )
         assertEquals("Multi-window resolution: adapt_pip_resolution=true", lines[1])
         assertTrue(lines[2], lines[2].startsWith(
-            "Dashboard song: clusterSong=true clusterSongGate=false clusterSongOnChange=true; " +
-                "since app start: gate=off adbAccess="))
+            "Dashboard song: clusterSong=true clusterSongGate=false clusterSongOnChange=true clusterSongArtist=true " +
+                "clusterSongWorker=false; since app start: gate=off adbAccess="))
         assertTrue(lines[2], lines[2].contains(" lastWrite="))
         assertTrue(lines[3], lines[3].startsWith("Startup iPhone question: ask_which_iphone=false; since app start: last="))
         lines.forEach(::assertKept)

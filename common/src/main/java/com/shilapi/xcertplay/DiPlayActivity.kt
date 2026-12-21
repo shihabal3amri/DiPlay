@@ -5133,6 +5133,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 read = { BydOutputSettings.clusterSongGate(this) }) {
                 BydOutputSettings.setClusterSongGate(this, it)
             }
+            // Off keeps the one-shot writer that Dashboard song has used since 0.2.9; a change rewrites the card.
+            lockedDuringAdbApproval(card, R.string.settings_cluster_song_worker, R.string.settings_cluster_song_worker_hint,
+                read = { BydOutputSettings.clusterSongWorker(this) }) {
+                BydOutputSettings.setClusterSongWorker(this, it)
+                BydNavigationOutputs.clusterSongOnChangeChanged()
+            }
         }
         // Rewrites the card through ADB at once, so it waits for an approval like the switches around it.
         lockedDuringAdbApproval(card, R.string.settings_cluster_song_artist, R.string.settings_cluster_song_artist_hint,

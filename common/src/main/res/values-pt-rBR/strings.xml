@@ -1128,6 +1128,8 @@
     <string name="wired_teardown_pending">A limpeza do USB ainda está em andamento. Desconecte o iPhone, aguarde e toque em %1$s.</string>
     <string name="settings_cluster_song_artist">Mostrar o artista no cartão de música do painel</string>
     <string name="settings_cluster_song_artist_hint">Muda só o cartão de música do painel. As informações de mídia do Android mantêm o artista. Vale na hora.</string>
+    <string name="settings_cluster_song_worker">Gravador permanente do painel (experimental)</string>
+    <string name="settings_cluster_song_worker_hint">Mantém um único gravador rodando pelo ADB em vez de iniciar um a cada atualização, e pega o ID da fonte de música do próprio software do carro. Experimente se o cartão de música não atualizar; deixe desligado se ele já funciona. Vale na hora.</string>
     <string name="settings_ambient_short_beats">Manter batidas curtas</string>
     <string name="settings_ambient_short_beats_description">Uma batida que cai entre duas atualizações das lâmpadas também chega a elas. As lâmpadas podem pulsar com mais frequência. As mudanças valem após salvar.</string>
 </resources>
