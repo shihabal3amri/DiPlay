@@ -45,9 +45,10 @@ import com.shilapi.xcertplay.hud.BydOutputSettings
 class WheelKeyService : AccessibilityService() {
     private val keys = WheelZoomKeys()
     private val navigationKeys = NavigationWheelKeyPolicy()
-    // The key filter's state, looked at only while the navigation volume setting is on (see refreshKeyFilter).
+    // The key filter flag, looked at only while the navigation volume setting is on (see refreshKeyFilter).
     private val filterHealth = WheelFilterHealthPolicy()
-    @Volatile private var filteringHealthy: Boolean? = null
+    /** Whether the service asks Android for the key filter (see inspectKeyFilter); null when not read. */
+    @Volatile private var filterRequested: Boolean? = null
     @Volatile private var filterRecoveryRequired = false
     private var filterRestoreRequested = false
     /** Android's copy of this service's settings; null when it cannot be read. */
@@ -413,7 +414,7 @@ class WheelKeyService : AccessibilityService() {
 
     /** True when the filter was off on two checks in a row. Any other state than off ends a fault. */
     private fun keyFilterObserved(healthy: Boolean?): Boolean {
-        filteringHealthy = healthy
+        filterRequested = healthy
         if (healthy != false) {
             filterRecoveryRequired = false
             filterRestoreRequested = false
@@ -421,7 +422,12 @@ class WheelKeyService : AccessibilityService() {
         return filterHealth.observed(healthy)
     }
 
-    /** Whether Android has the filter on, after asking for it again when it was off; null when it cannot say. */
+    /**
+     * Whether this service still asks Android for the key filter, after asking again when it did not; null when
+     * that cannot be read. True does not prove that key events arrive: on standard Android the flag comes from the
+     * service's XML and only the service itself changes it, so this finds something only on firmware that drops
+     * it. Whether keys arrive shows in presses= of the "Wheel keys since DiPlay started" report line.
+     */
     private fun inspectKeyFilter(): Boolean? {
         val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
         val info = runCatching { readServiceInfo() }.getOrNull() ?: return null
@@ -820,7 +826,7 @@ class WheelKeyService : AccessibilityService() {
                 "[$it ageMs=${System.currentTimeMillis() - prefs.getLong("stateAt", 0L)}]"
             } ?: "none"
             return "Wheel key service: wanted=${wanted(context)} allowedInSettings=${enabledInSettings(context)} " +
-                "bound=${connected()} keyFilter=${running?.filteringHealthy ?: "unknown"} lastRestore=$last " +
+                "bound=${connected()} keyFilterRequested=${running?.filterRequested ?: "unknown"} lastRestore=$last " +
                 "stateAfterLastFailedRestore=$state lastRestart=${WheelKeyServiceReset.report(context)} " +
                 "siriDoublePress=${WheelZoomSettings.siriDoublePress(context)} " +
                 "siriDoubleIntervalMs=${WheelZoomSettings.siriDoublePressIntervalMillis(context)} " +

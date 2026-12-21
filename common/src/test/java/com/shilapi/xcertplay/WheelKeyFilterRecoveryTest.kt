@@ -90,7 +90,7 @@ class WheelKeyFilterRecoveryTest {
         .filter { it.startsWith("wheel key filter ") }
 
     private fun assertReported(state: String) = WheelKeyService.report(context).let {
-        assertTrue(it, it.contains(" bound=true keyFilter=$state lastRestore="))
+        assertTrue(it, it.contains(" bound=true keyFilterRequested=$state lastRestore="))
     }
 
     private fun applySettings() =
