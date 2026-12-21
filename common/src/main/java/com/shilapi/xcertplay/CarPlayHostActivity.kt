@@ -784,7 +784,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var sidePanelAreaForShow = false
     // The view-area command can be refused while the session's main-screen token is not ready yet
     // (seen on the first open of a fresh session); the panel shows anyway and the command is retried
-    // with a short backoff until it lands or the panel's state changes.
+    // with a short backoff until it lands or the panel's state changes. A show still refused after the
+    // last retry closes the panel again, so it does not stay over CarPlay, which kept the whole screen.
     private val sidePanelAreaRetry = object : Runnable {
         override fun run() {
             if (sidePanelShown != sidePanelAreaForShow || sidePanelAreaAttempts >= SIDE_PANEL_AREA_RETRIES) return@run
@@ -792,6 +793,15 @@ open class CarPlayHostActivity : ComponentActivity() {
             if (sendSidePanelArea(sidePanelAreaForShow)) {
                 // The area in use changed after the last layout: place the video and the panel for it now.
                 videoView?.let { updateVideoLayout(it.width, it.height) }
+                return@run
+            }
+            if (sidePanelAreaAttempts >= SIDE_PANEL_AREA_RETRIES) {
+                appendLog("Side panel ${if (sidePanelAreaForShow) "shown" else "hidden"}: view area still refused " +
+                    "after $SIDE_PANEL_AREA_RETRIES retries${if (sidePanelAreaForShow) "; panel closed" else ""}")
+                if (sidePanelAreaForShow) {
+                    resetSidePanel()
+                    videoView?.let { updateVideoLayout(it.width, it.height) }
+                }
                 return@run
             }
             mainHandler.postDelayed(this, sidePanelRetryDelay(sidePanelAreaAttempts))
