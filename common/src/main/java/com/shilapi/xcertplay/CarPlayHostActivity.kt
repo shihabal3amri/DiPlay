@@ -7154,10 +7154,14 @@ open class CarPlayHostActivity : ComponentActivity() {
     /**
      * Android 9 to 14 keep a full-screen window out of the notch strip, which stays black (#1224). With the fit
      * on, the safe area already keeps CarPlay's controls clear of the notch, so the picture may fill the strip.
+     * A screen that turns without reconnecting uses the square canvas, which drops the safe area (see
+     * createAirPlayConfig), so the window stays out of the notch while that setting is on. The fitted safe
+     * area itself does not depend on it: a decoder that rejects the square falls back to the plain canvas,
+     * which still gets the fitted safe area.
      */
     private fun applyCutoutMode(fullScreen: Boolean) {
         if (Build.VERSION.SDK_INT < 28) return
-        val mode = if (fullScreen && fitsScreenShape()) {
+        val mode = if (fullScreen && fitsScreenShape() && !CarPlayRotation.enabled(this)) {
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         } else {
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT

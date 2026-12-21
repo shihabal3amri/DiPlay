@@ -2,6 +2,7 @@ package com.shilapi.xcertplay
 
 import android.view.WindowManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -40,6 +41,30 @@ class CarPlayHostCutoutModeTest {
         assertLeavesTheNotch { set(it, "blackCornerRadiusDp", CarPlayBlackCornerOverlay.IPHONE_MASK) }
     }
 
+    // Settings → Advanced → Display (experimental) → Turn CarPlay with the screen without reconnecting: its
+    // square canvas has no room for the safe area either.
+    @Test fun turningWithTheScreenTakesTheWindowOutOfTheNotch() {
+        assertLeavesTheNotch { CarPlayRotation.setEnabled(it, true) }
+    }
+
+    @Test fun turningWithTheScreenOffLetsTheWindowFillTheNotchStripAgain() {
+        val activity = activity(fit = true)
+        CarPlayRotation.setEnabled(activity, true)
+        applyFullscreenMode(activity)
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT, cutoutMode(activity))
+        CarPlayRotation.setEnabled(activity, false)
+        applyFullscreenMode(activity)
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES, cutoutMode(activity))
+    }
+
+    // A decoder that rejects the square leaves the session on the plain canvas, which still gets the fitted safe
+    // area: on Android 15+ the window is in the notch strip whatever this window asks for.
+    @Test fun turningWithTheScreenLeavesTheFittedSafeAreaToThePlainCanvas() {
+        val activity = activity(fit = true)
+        CarPlayRotation.setEnabled(activity, true)
+        assertTrue(fitsScreenShape(activity))
+    }
+
     private fun assertLeavesTheNotch(change: (CarPlayHostActivity) -> Unit) {
         val activity = activity(fit = true)
         applyFullscreenMode(activity)
@@ -66,6 +91,10 @@ class CarPlayHostCutoutModeTest {
         CarPlayHostActivity::class.java.getDeclaredMethod("applyFullscreenMode").apply { isAccessible = true }
             .invoke(activity)
     }
+
+    private fun fitsScreenShape(activity: CarPlayHostActivity): Boolean =
+        CarPlayHostActivity::class.java.getDeclaredMethod("fitsScreenShape").apply { isAccessible = true }
+            .invoke(activity) as Boolean
 
     private fun cutoutMode(activity: CarPlayHostActivity): Int = activity.window.attributes.layoutInDisplayCutoutMode
 
