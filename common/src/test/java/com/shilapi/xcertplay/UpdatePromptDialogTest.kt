@@ -10,9 +10,11 @@ import android.view.ViewGroup
 import android.widget.Switch
 import android.widget.TextView
 import com.shilapi.xcertplay.host.R
+import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import com.shilapi.xcertplay.setup.SetupGuide
 import com.shilapi.xcertplay.update.UpdateAvailability
 import com.shilapi.xcertplay.update.UpdateRelease
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,13 +31,15 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 /**
  * A release the background check found is offered in a dialog when the driver comes back to Home (#945).
  * The offer interrupts once per version, so **Later** leaves the notice on Home without asking again on
  * every later visit, and only a newer release is news.
  *
- * The dialog is off until the driver turns it on in About.
+ * The dialog is off until the driver turns it on in About, and it is never made while CarPlay runs or
+ * while DiPlay starts it. An offer that was covered before an answer is made again.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1000dp-h700dp-land")
@@ -44,6 +48,8 @@ class UpdatePromptDialogTest {
     private var home: ActivityController<DiPlayActivity>? = null
 
     @Before fun setUp() {
+        CarPlayBackgroundSession.clear()
+        ReflectionHelpers.setField(CarPlayScreen, "open", null)
         // Most cases are about a driver who turned the dialog on; the default is covered on its own.
         UpdateAvailability.saveOfferDialogEnabled(context, true)
     }
@@ -51,14 +57,29 @@ class UpdatePromptDialogTest {
     @After fun tearDown() {
         home?.let { controller -> runCatching { controller.get().finish() } }
         home = null
+        CarPlayBackgroundSession.clear()
+        ReflectionHelpers.setField(CarPlayScreen, "open", null)
         UpdateAvailability.clearAllForTest(context)
+        for (name in listOf("diplay", "xcertplay_airplay")) context.getSharedPreferences(name, 0).edit().clear().commit()
         AppAppearanceRuntime.resetForTest()
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** A CarPlay session that is stored, as while CarPlay runs or connects. */
+    private fun session(running: Boolean) {
+        val stop: ((() -> Unit) -> Unit)? = if (running) { done -> done() } else null
+        ReflectionHelpers.setField(CarPlayBackgroundSession, "stopAction", stop)
     }
 
     /** `page=home` also keeps the first-run setup guide from taking the screen instead. */
     private fun openHome(): ActivityController<DiPlayActivity> =
         Robolectric.buildActivity(DiPlayActivity::class.java,
-            Intent(context, DiPlayActivity::class.java).putExtra("page", "home")).setup().also { home = it }
+            Intent(context, DiPlayActivity::class.java).putExtra("page", "home")).setup().also {
+            home = it
+            // The offer is posted behind the starts of the same resume.
+            idle()
+        }
 
     private fun openSettings(): ActivityController<DiPlayActivity> =
         Robolectric.buildActivity(DiPlayActivity::class.java,
@@ -98,7 +119,7 @@ class UpdatePromptDialogTest {
             context.getString(R.string.later),
             offer.getButton(AlertDialog.BUTTON_NEGATIVE).text.toString(),
         )
-        // The offer is only spent once its window closes, so an unseen offer is retried.
+        // The offer is only spent once the driver answers it, so an unseen offer is retried.
         assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
         offer.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
         shadowOf(Looper.getMainLooper()).idle()
@@ -132,6 +153,119 @@ class UpdatePromptDialogTest {
         switch.performClick()
 
         assertTrue(UpdateAvailability.offerDialogEnabled(context))
+    }
+
+    /** Back on the offer is an answer too: the notice stays on Home and the dialog does not return. */
+    @Test fun backOnTheOfferIsNotAskedAgain() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        val controller = openHome()
+
+        offers().single().cancel()
+        idle()
+        controller.pause().resume()
+        idle()
+
+        assertEquals(1, offers().size)
+        assertFalse(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+    }
+
+    /** A driver on CarPlay is not interrupted: Home can be in front while the session runs behind it. */
+    @Test fun nothingIsOfferedWhileCarPlayRuns() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        session(running = true)
+
+        val controller = openHome()
+
+        assertTrue(offers().isEmpty())
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+
+        // The session ended; the next time Home comes back the release is offered.
+        session(running = false)
+        controller.pause().resume()
+        idle()
+
+        assertEquals(1, offers().size)
+    }
+
+    /** CarPlay that comes up by itself with the offer on screen, for example in a split window, closes it. */
+    @Test fun carPlayStartingByItselfClosesTheOfferUnanswered() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        openHome()
+        val offer = offers().single()
+
+        session(running = true)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+
+        assertFalse(offer.isShowing)
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+    }
+
+    /** Covered by CarPlay, a reversing camera or the launcher before an answer: asked again, not spent. */
+    @Test fun anOfferCoveredBeforeAnAnswerIsMadeAgain() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        val controller = openHome()
+        val offer = offers().single()
+
+        controller.pause().stop()
+
+        assertFalse(offer.isShowing)
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+
+        controller.start().resume()
+        idle()
+
+        assertEquals(2, offers().size)
+        assertTrue(offers().last().isShowing)
+    }
+
+    /** Any start of CarPlay from Home takes the offer down and keeps it away until DiPlay is shown again. */
+    @Test fun startingCarPlayClosesTheOfferAndHoldsItForTheNextTime() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        val controller = openHome()
+        val offer = offers().single()
+
+        ReflectionHelpers.callInstanceMethod<Unit>(controller.get(), "connect",
+            ClassParameter.from(Boolean::class.java, false), ClassParameter.from(Boolean::class.java, true))
+        idle()
+
+        assertFalse(offer.isShowing)
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+
+        // Still the same showing of DiPlay, for example back from a permission question: not offered.
+        controller.pause().resume()
+        idle()
+        assertEquals(1, offers().size)
+
+        // DiPlay left the screen and came back without CarPlay: offered again.
+        controller.pause().stop().start().resume()
+        idle()
+        assertEquals(2, offers().size)
+    }
+
+    /** The selected iPhone joined Bluetooth: DiPlay starts CarPlay by itself, and the offer stays out of its way. */
+    @Test fun aBluetoothStartLeavesTheOfferForTheNextHome() {
+        SetupGuide.markSeen(context)
+        DiPlayPreferences.saveConnectOnPhoneBluetooth(context, true)
+        DiPlayPreferences.savePhone(context, "00:11:22:33:44:55", "Test iPhone")
+        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.EXISTING_WIFI)
+        val controller = openHome()
+        val activity = controller.get()
+        // Source-only test builds have no authentication assets; exercise the start decision.
+        ReflectionHelpers.setField(activity, "setupError", null)
+        UpdateAvailability.save(context, release("v0.2.99"))
+
+        // A new intent reaches a resumed activity between onPause and onResume.
+        controller.pause()
+        controller.newIntent(Intent(context, DiPlayActivity::class.java)
+            .putExtra(PhoneBluetoothReceiver.EXTRA_AUTO_CONNECT, PhoneBluetoothReceiver.launchToken))
+        controller.resume()
+        idle()
+
+        assertTrue(generateSequence { shadowOf(activity).nextStartedActivity }.any { intent ->
+            intent.component?.className in setOf(CarPlayHostActivity::class.java.name, SameTaskCarPlayHostActivity::class.java.name)
+        })
+        assertTrue(offers().isEmpty())
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
     }
 
     @Test fun nothingIsOfferedWithoutASavedRelease() {
@@ -234,6 +368,8 @@ class UpdatePromptDialogTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertFalse(offer.isShowing)
+        // The driver did not answer it, so it is still news.
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
     }
 
     /** A destroyed activity must not leave the offer's window behind. */
@@ -245,6 +381,7 @@ class UpdatePromptDialogTest {
         controller.pause().stop().destroy()
 
         assertFalse(offer.isShowing)
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
     }
 
     /** A dialog the driver opened on Home stays; the offer waits for the next visit. */
@@ -286,8 +423,10 @@ class UpdatePromptDialogTest {
         home = controller
         ReflectionHelpers.setField(controller.get(), "setupError", null)
         controller.start().resume()
+        idle()
 
         assertTrue(offers().isEmpty())
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
     }
 
     /** About carries the release the offer names, without asking the driver to check again. */

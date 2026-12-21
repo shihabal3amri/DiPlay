@@ -276,6 +276,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private var homeDialog: AlertDialog? = null
     /** The offer the background check made; held so a returning Home does not stack a second one. */
     private var updateDialog: AlertDialog? = null
+    /**
+     * CarPlay was asked to start since DiPlay came on screen, or DiPlay is about to start it. The offer
+     * then waits for the next time DiPlay is shown, so it is never in the way of a connection.
+     */
+    private var updateOfferHeld = false
+    /**
+     * Posted, so it runs after every start the same pass posted before it (Connect when DiPlay opens, a
+     * Bluetooth start, a question asked again). Each of those goes through connect(), which holds the offer.
+     */
+    private val updateOffer = Runnable { if (homeInFront()) maybeShowUpdateDialog() }
     private var updateSavedPath: String? = null
     private var updateSavedUri: Uri? = null
     /** Runs the check of the public update copy; tests run it inline. */
@@ -476,8 +486,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (isLauncherIntent(intent) && CarPlayBackgroundSession.hasSession()) {
             page = "home"; render(); openProjection(); return
         }
-        val requested = requestedPage(intent)
-        page = requested ?: "home"; render()
+        page = requestedPage(intent) ?: "home"; render()
         automaticVehicleValidationStarted = false
         scheduleAutomaticVehicleValidation()
         handleWirelessRecovery()
@@ -487,11 +496,6 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 startCarHotspotOnLaunch()
             }
             handler.post { connect(true, automatic = true) }
-        } else if (page == "home" && requested != "wireless-recovery" &&
-            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            // Home is already visible and came back through a new intent; a stopped activity is
-            // offered on the resume that follows.
-            maybeShowUpdateDialog()
         }
     }
     private fun consumeBluetoothAutoConnectIntent(intent: Intent): Boolean {
@@ -561,6 +565,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         cancelUsbPermissionSetup()
         clusterSafeAreaDialog?.dismiss()
         stopStartupPhonePicker()
+        // Off screen the offer is neither read nor answered: CarPlay, a reversing camera or the launcher is
+        // in front. It is made again the next time Home is shown without CarPlay.
+        withdrawUpdateOffer()
+        updateOfferHeld = false
         startupHotspotCancelled = true
         super.onStop()
         if (!isFinishing && !isChangingConfigurations) {
@@ -594,18 +602,19 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             (page == "home" || page == "settings" || page == "connection" || page == "setup")) render()
         startAppearanceUpdates()
         pausedForAdbSwitchChange = false
-        var connectingOnLaunch = false
         if (initialLaunch) {
             initialLaunch = false
             startCarHotspotOnLaunch()
             // Held for a few seconds at most, and only on a car that proved to need the restart.
             val held = page == "home" && WheelKeyServiceReset.restartAfterBoot(this, ::homeInFront, ::connectAfterHold)
-            // A held start still connects in a moment, so it counts as connecting.
-            connectingOnLaunch = if (held) true else connectOnLaunch()
+            if (!held) connectOnLaunch()
+            // The held start may connect in a few seconds; the update offer must not be on screen then.
+            else updateOfferHeld = true
         }
         askCoveredQuestionAgain()
-        // The connection flow takes the screen next, so the offer waits for the next return to Home.
-        if (!connectingOnLaunch) maybeShowUpdateDialog()
+        // After the starts posted above: when one of them connects, the offer waits for the next time.
+        handler.removeCallbacks(updateOffer)
+        handler.post(updateOffer)
     }
     // In the seconds since the launch the driver may have opened another page or app, which CarPlay must not cover.
     private fun homeInFront() = !isFinishing && page == "home" &&
@@ -613,17 +622,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun connectAfterHold() {
         if (homeInFront()) connectOnLaunch()
     }
-    /** Returns whether a connection was started. */
-    private fun connectOnLaunch(): Boolean {
+    private fun connectOnLaunch() {
         if (!isFinishing && !isDestroyed && setupError == null && !CarPlayBackgroundSession.hasSession() &&
             !restoredAutomaticQuestion &&
             DiPlayPreferences.autoConnect(this) && requestedPage(intent) == null && page != "setup") {
             handler.post { connect(DiPlayPreferences.autoConnectWireless(this), automatic = true) }
-            return true
         }
-        return false
     }
     override fun onPause() {
+        handler.removeCallbacks(updateOffer)
         appearanceUpdatesResumed = false
         appearanceObserverRemoval?.invoke()
         appearanceObserverRemoval = null
@@ -638,7 +645,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (isFinishing) StartupPhonePicker.coveredAutomaticQuestion = false
         // Dismissing also stops its countdown, so it cannot connect for a destroyed screen.
         startupPickerDialog?.dismiss()
-        updateDialog?.dismiss()
+        handler.removeCallbacks(updateOffer)
+        withdrawUpdateOffer()
         homeDialog?.dismiss()
         settingsSearchPopup?.dismiss()
         appearanceObserverRemoval?.invoke()
@@ -729,7 +737,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         refreshAppearance()
         applyWindowAppearance()
         // The offer belongs to Home; leaving the page closes it so it never covers another screen.
-        if (page != "home") updateDialog?.takeIf { it.isShowing }?.dismiss()
+        if (page != "home") withdrawUpdateOffer()
         // A pending assignment belongs to the widgets being replaced, never to another page.
         if (!appearanceOnly) cancelKeyLearning()
         // The backup server lives only while its page is shown, however the driver left it.
@@ -2912,13 +2920,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
      * One offer per version: **Later** keeps the notice on Home and is not asked again until a newer
      * version appears. The offer belongs to Home, so it never interrupts another page.
      *
-     * It is off unless the driver turned it on in About.
+     * It is off unless the driver turned it on in About, and it is never made while CarPlay runs, while its
+     * screen is open, or while DiPlay is starting it: a driver on CarPlay is not to be interrupted.
      */
     private fun maybeShowUpdateDialog() {
         if (isFinishing || isDestroyed || page != "home") return
         if (!UpdateAvailability.offerDialogEnabled(this)) return
+        if (updateOfferHeld || carPlayAlreadyOpen()) return
         if (updateDialog?.isShowing == true || usbPermissionDialog?.isShowing == true ||
-            homeDialog?.isShowing == true) return
+            homeDialog?.isShowing == true || startupPickerDialog?.isShowing == true) return
         // The driver turned the check off; a release cached before that stays on the home notice.
         if (!UpdateAvailability.backgroundChecksEnabled(this)) return
         // About already carries this release: the driver is downloading it or it is ready to install.
@@ -2931,27 +2941,35 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             availableUpdate = release
             render()
         }
+        // The offer has been made once the driver answers it: **Download**, **Later** and Back stop the
+        // interruption and keep the notice on Home. A process death, a failed show, and an offer that was
+        // covered or withdrawn before an answer leave it news.
+        val answered = { UpdateAvailability.recordPrompt(this, release) }
         val dialog = appDialogBuilder()
             .setTitle(getString(R.string.update_available_home))
             .setMessage(getString(R.string.update_available_dialog_message, release.tagName))
             .setPositiveButton(getString(R.string.update_download)) { _, _ ->
+                answered()
                 availableUpdate = release
                 openAvailableUpdate(release)
                 downloadUpdate()
             }
-            .setNegativeButton(getString(R.string.later), null)
+            .setNegativeButton(getString(R.string.later)) { _, _ -> answered() }
+            .setOnCancelListener { answered() }
             .create()
-        // The offer has been made once its window closes: a process death or a failed show leaves it
-        // news, while **Later** and Back stop the interruption and keep the notice on Home.
-        dialog.setOnDismissListener {
-            if (updateDialog === dialog) updateDialog = null
-            UpdateAvailability.recordPrompt(this, release)
-        }
+        dialog.setOnDismissListener { if (updateDialog === dialog) updateDialog = null }
         updateDialog = dialog
         runCatching { dialog.show() }.onFailure {
             Log.w("DiPlay-Update", "update offer could not be shown", it)
             if (updateDialog === dialog) updateDialog = null
         }
+    }
+
+    /** Closes the offer unanswered: it stays news and is made again when Home is next shown without CarPlay. */
+    private fun withdrawUpdateOffer() {
+        val offer = updateDialog ?: return
+        updateDialog = null
+        if (offer.isShowing) offer.dismiss()
     }
 
     private fun scheduleBackgroundUpdateChecks() {
@@ -6304,6 +6322,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     /** [automatic] is true when DiPlay starts CarPlay by itself, without a tap on Connect. */
     private fun connect(wireless: Boolean, automatic: Boolean) {
+        // CarPlay or one of its start-up questions takes the screen next: the update offer makes way.
+        updateOfferHeld = true
+        withdrawUpdateOffer()
         // Any start replaces a question that was covered earlier.
         StartupPhonePicker.coveredAutomaticQuestion = false
         startupHotspotCancelled = true
@@ -6636,6 +6657,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun refreshStatus() {
         val running = CarPlayBackgroundSession.hasSession()
+        // CarPlay came up by itself with the update offer on screen, for example beside DiPlay in a split window.
+        if (updateDialog != null && carPlayAlreadyOpen()) withdrawUpdateOffer()
         // A USB session shares this card's status and Disconnect, but not its wireless title or Wi-Fi hint (#742).
         val wired = HomeCardTransport.wired(running, AirPlayPersistence.loadWirelessEnabled(this))
         homeCardTitle?.text = getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
@@ -6892,7 +6915,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun permissionHelp(title: String, body: String) {
         appDialogBuilder().setTitle(title).setMessage(body).setPositiveButton(getString(R.string.app_settings)) { _, _ ->
             openSystem(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-        }.setNegativeButton(getString(R.string.later), null).show()
+        }.setNegativeButton(getString(R.string.later), null).showHomeDialog()
     }
     private fun openSystem(intent: Intent) { runCatching { startActivity(intent) }.onFailure { toast(getString(R.string.open_this_setting_from_your_car_s_settings_app)) } }
     private fun toast(message: String) { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
