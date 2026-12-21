@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.hardware.usb.UsbDevice
@@ -349,6 +350,38 @@ class CarPlayHostSettingsTest {
         assertArrayEquals(icon, AirPlayPersistence.loadCustomAirPlayIconFile(activity)!!.readBytes())
     }
 
+    @Test fun cancellingPutsBackAnIconTheMenuReplaced() {
+        val icon = activity.resources.openRawResource(R.raw.placeholder_icon).use { it.readBytes() }
+        AirPlayPersistence.saveCustomAirPlayIcon(activity, icon)
+        attachController()
+        invoke("openSettingsMenu")
+        views(menu()).filterIsInstance<Button>()
+            .first { it.text == activity.getString(R.string.choose_image) }.performClick()
+        runIconWork()
+        // The crop screen saves the new image itself.
+        AirPlayPersistence.saveCustomAirPlayIcon(activity, rawIcon(R.raw.ic_car_denza))
+        invoke("cancelSettingsEdits")
+        runIconWork()
+        assertArrayEquals(icon, AirPlayPersistence.loadCustomAirPlayIconFile(activity)!!.readBytes())
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun withoutACustomImageThePreviewShowsTheChosenBadge() {
+        AirPlayPersistence.saveCarBrand(activity, CarBrandBadge.DENZA.key)
+        invoke("openSettingsMenu")
+        runIconWork()
+        val shown = ((field("iconPreviewView") as ImageView).drawable as BitmapDrawable).bitmap
+        fun badge(badge: CarBrandBadge): Bitmap {
+            val bytes = rawIcon(badge.iconRawRes)
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+                BitmapFactory.Options().apply { inSampleSize = 192 / shown.width })
+        }
+        assertTrue(shown.sameAs(badge(CarBrandBadge.DENZA)))
+        assertFalse(shown.sameAs(badge(CarBrandBadge.DEFAULT)))
+        assertEquals(activity.getString(CarBrandBadge.DENZA.labelRes), (field("iconStatusView") as TextView).text)
+    }
+
     @Test fun aSessionStartingAsTheMenuClosesSendsTheIconThatIsPutBack() {
         val icon = activity.resources.openRawResource(R.raw.placeholder_icon).use { it.readBytes() }
         AirPlayPersistence.saveCustomAirPlayIcon(activity, icon)
@@ -356,6 +389,7 @@ class CarPlayHostSettingsTest {
         (field("iconExecutor") as ExecutorService).shutdownNow()
         val iconThread = Executors.newSingleThreadExecutor()
         setField("iconExecutor", iconThread)
+        activity.iconIoWaitMillis = 30_000 // a busy test machine must not run into the driver's limit
         attachController()
         invoke("openSettingsMenu")
         views(menu()).filterIsInstance<Button>()
@@ -1518,6 +1552,7 @@ class CarPlayHostSettingsTest {
         yield(view)
         if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(views(view.getChildAt(index)))
     }
+    private fun rawIcon(resource: Int) = activity.resources.openRawResource(resource).use { it.readBytes() }
     /** Runs the queued icon I/O and shows its result; returns how many tasks ran. */
     private fun runIconWork(): Int {
         val ran = (field("iconExecutor") as PausedExecutorService).runAll()

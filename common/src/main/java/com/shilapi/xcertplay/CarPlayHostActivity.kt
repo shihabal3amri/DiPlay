@@ -794,6 +794,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var iconPreviewGeneration = 0
     // Main thread. Set once the menu replaces or removes the icon; see [awaitMenuIconChange].
     private var menuChangedIcon = false
+    internal var iconIoWaitMillis = ICON_IO_EXIT_WAIT_MILLIS
     private val logLines = ArrayDeque<LogEntry>()
     private val expireOldLogLines = Runnable { refreshLogView(System.currentTimeMillis()) }
     private val refreshTurnOverlay = object : Runnable {
@@ -3775,7 +3776,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (!menuChangedIcon) return
         menuChangedIcon = false
         try {
-            iconExecutor.submit(Runnable {}).get(ICON_IO_EXIT_WAIT_MILLIS, TimeUnit.MILLISECONDS)
+            iconExecutor.submit(Runnable {}).get(iconIoWaitMillis, TimeUnit.MILLISECONDS)
         } catch (error: Exception) {
             // Shut down, or storage slower than the wait: the session reads the icon as it is now.
             Log.w(TAG, "Icon work still queued as the session reads the car-button icon", error)
