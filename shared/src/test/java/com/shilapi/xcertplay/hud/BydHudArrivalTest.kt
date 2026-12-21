@@ -18,6 +18,7 @@ class BydHudArrivalTest {
         for (fingerprint in listOf(
             "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260705.011226:user/release-keys", // N9 OTA V1.8
             "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260902.221210:user/release-keys", // N9 OTA V1.9
+            "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20261115.181121:user/release-keys", // N9 system 34.1.33.2609152.1
         )) {
             assertTrue("fingerprint=$fingerprint", BydHudArrival.enabled(fingerprint))
         }
@@ -27,6 +28,7 @@ class BydHudArrivalTest {
             "BYD-AUTO/DiLink5.0/DiLink5.0:12/SKQ1.230128.001/eng.build.20251111.182747:user/release-keys",
             BydHudArrival.DENZA_N9_FINGERPRINT.replace("011226", "011227"),
             BydHudArrival.DENZA_N9_V19_FINGERPRINT.replace("221210", "221211"),
+            BydHudArrival.DENZA_N9_2609152_FINGERPRINT.replace("181121", "181122"),
             "",
             null,
         )) {

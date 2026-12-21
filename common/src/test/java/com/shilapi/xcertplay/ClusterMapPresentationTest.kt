@@ -160,7 +160,7 @@ class ClusterMapPresentationTest {
     }
 
     @Test fun theDenzaN9SelectsItsWideSharedLayers() {
-        // OTA V1.8 and V1.9 (#301): with only V1.8 listed, a V1.9 car got the plain layer again.
+        // Every listed N9 build (#301): with only V1.8 listed, a V1.9 car got the plain layer again.
         for (n9 in DiLink51ClusterLayout.DENZA_N9_FINGERPRINTS) {
             val original = android.os.Build.FINGERPRINT
             org.robolectric.shadows.ShadowBuild.setFingerprint(n9)
