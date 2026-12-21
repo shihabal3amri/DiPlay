@@ -21,6 +21,9 @@ class SidePanelModel(initial: List<SidePanelWidget>) {
         private set
     var revision by mutableStateOf(0)
         private set
+    /** True from the first refresh tick until [closed]: a closed panel keeps its composition but stops ticking. */
+    var open by mutableStateOf(false)
+        private set
 
     /** The activity sets this so actions can persist; the model holds no Context beyond this reference. */
     var context: Context? = null
@@ -36,8 +39,11 @@ class SidePanelModel(initial: List<SidePanelWidget>) {
     /** Called by the host on its refresh tick while the panel is open. */
     fun refresh(context: Context) {
         this.context = context.applicationContext
+        open = true
         BydPanelRepository.subscribe(this.context!!, neededTiers())
         BydPanelRepository.unsubscribeUnused()
+        // The head unit's own load is sampled only while a placed tile shows it, like the BYD fields.
+        if (widgets.any { TileCatalog.byId[it.kind]?.format == TileFormat.SYSTEM }) SystemStatus.start() else SystemStatus.stop()
         revision++
     }
 
@@ -47,7 +53,9 @@ class SidePanelModel(initial: List<SidePanelWidget>) {
     }
 
     fun closed() {
+        open = false
         BydPanelRepository.stopAll()
+        SystemStatus.stop()
     }
 
     fun remove(kind: String) {

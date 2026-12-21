@@ -156,7 +156,9 @@ object SystemStatus {
 
     @Synchronized
     fun stop() {
-        task?.cancel(false)
+        // Idempotent: closing a panel that never sampled (no system tile placed) logs nothing.
+        val running = task ?: return
+        running.cancel(false)
         task = null
         Log.i(TAG, "system status stopped")
     }

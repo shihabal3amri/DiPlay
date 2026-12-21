@@ -97,8 +97,9 @@ fun SidePanelPanel(model: SidePanelModel, palette: TilePalette) {
         val columns = SidePanelLayout.columns(maxWidth.value.roundToInt())
         val live = remember(model.widgets.toList()) { model.widgets.any { TileCatalog.byId[it.kind]?.tier() == BydTier.FAST } }
         val frame = remember { mutableIntStateOf(0) }
-        LaunchedEffect(live) {
-            while (true) {
+        LaunchedEffect(live, model.open) {
+            // A closed panel stays composed but hidden: it does not tick while CarPlay has the whole screen.
+            while (model.open) {
                 kotlinx.coroutines.delay(if (live) 500L else 5_000L)
                 frame.intValue++
             }

@@ -717,6 +717,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
     private var sidePanel: LinearLayout? = null
     // Everything on the panel's card, in one Compose surface so the resize blur covers it as a whole.
+    // Both are built when the panel first opens (ensureSidePanelContents), so a session that never opens it
+    // composes nothing and reads nothing.
     private var sidePanelCompose: androidx.compose.ui.platform.ComposeView? = null
     private var sidePanelModel: com.shilapi.xcertplay.panel.SidePanelModel? = null
     // The side panel's whole screen in window pixels and the panel edge that faces CarPlay (Gravity.START when
@@ -2335,18 +2337,27 @@ open class CarPlayHostActivity : ComponentActivity() {
             background = sidePanelBackground()
         }
         panel.setOnTouchListener { view, event -> onSidePanelTouch(view, event) }
+        return panel
+    }
+
+    /**
+     * Builds the panel's tiles the first time the panel opens. Every session builds the (hidden) panel view,
+     * so composing the tiles there would run Compose for drivers who never use the side panel.
+     */
+    private fun ensureSidePanelContents() {
+        if (sidePanelCompose != null) return
+        val panel = sidePanel ?: return
+        val model = com.shilapi.xcertplay.panel.SidePanelModel(com.shilapi.xcertplay.panel.SidePanelLayoutStore.load(this))
+            .also { it.context = applicationContext }
         val compose = androidx.compose.ui.platform.ComposeView(this).apply {
             setViewViewTreeOwners()
             setContent {
-                val model = sidePanelModel ?: com.shilapi.xcertplay.panel.SidePanelModel(com.shilapi.xcertplay.panel.TileCatalog.defaultLayout)
                 com.shilapi.xcertplay.panel.SidePanelPanel(model, sidePanelPalette())
             }
         }
+        sidePanelModel = model
         sidePanelCompose = compose
-        sidePanelModel = com.shilapi.xcertplay.panel.SidePanelModel(com.shilapi.xcertplay.panel.SidePanelLayoutStore.load(this))
-            .also { it.context = applicationContext }
         panel.addView(compose, LinearLayout.LayoutParams(-1, -1))
-        return panel
     }
 
     // The host is a ComponentActivity, so its lifecycle and SavedStateOwners drive the ComposeView.
@@ -2720,7 +2731,11 @@ open class CarPlayHostActivity : ComponentActivity() {
                     showSidePanel(true)
                 }
                 endSidePanelBlur()
-                if (!sidePanelShown) panel.visibility = View.GONE
+                if (!sidePanelShown) {
+                    panel.visibility = View.GONE
+                    // The drag's preview ticked the tiles' reads; an open that did not happen stops them again.
+                    sidePanelModel?.closed()
+                }
                 videoView?.let { updateVideoLayout(it.width, it.height) }
                 return true
             }
@@ -2868,13 +2883,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         mainHandler.removeCallbacks(sidePanelTick)
         if (show) {
             startSidePanelTyres()
-            com.shilapi.xcertplay.panel.SystemStatus.start()
             sidePanelTick.run()
             showSidePanelGripHint()
         } else {
             sidePanelModel?.closed()
             com.shilapi.xcertplay.hud.BydTyreStatus.stop()
-            com.shilapi.xcertplay.panel.SystemStatus.stop()
         }
         updateVideoLayout(view.width, view.height)
     }
@@ -2885,7 +2898,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         mainHandler.removeCallbacks(sidePanelTick)
         sidePanelModel?.closed()
         com.shilapi.xcertplay.hud.BydTyreStatus.stop()
-        com.shilapi.xcertplay.panel.SystemStatus.stop()
         videoView?.let { placeSidePanelTab(it.width, it.height) }
     }
 
@@ -2923,7 +2935,9 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     // One panel tick: tell the repository which fields the placed tiles need, and recompose with fresh values.
+    // Every way the panel opens (the menu, its tab, a host adopting a session with the panel shown) ticks first.
     private fun refreshSidePanel() {
+        ensureSidePanelContents()
         sidePanelModel?.refresh(applicationContext)
     }
 
