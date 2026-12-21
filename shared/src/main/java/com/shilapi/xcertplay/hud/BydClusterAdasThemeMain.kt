@@ -50,7 +50,7 @@ object BydClusterAdasThemeMain {
         val line = try {
             execute(args)
         } catch (error: Throwable) {
-            BydClusterAdasTheme.Result(BydClusterAdasTheme.Status.FAILED, mapOf("code" to error.javaClass.simpleName)).line()
+            failed(error).line()
         }
         println("$HEADER|$line")
         exitProcess(0)
@@ -68,12 +68,26 @@ object BydClusterAdasThemeMain {
             File(BydClusterAdasTheme.TRANSLATE_PATH),
             link,
         )
-        val result = when (args[0]) {
-            PROBE -> theme.probe()
-            INSTALL -> theme.install(code)
-            RETIRE -> theme.remove(code, reload = false)
-            else -> theme.remove(code)
+        return answer({ link.heard }) {
+            when (args[0]) {
+                PROBE -> theme.probe()
+                INSTALL -> theme.install(code)
+                RETIRE -> theme.remove(code, reload = false)
+                else -> theme.remove(code)
+            }
         }
-        return BydClusterAdasTheme.Result(result.status, result.fields + (REPLY to link.heard)).line()
     }
+
+    /** The line for what [work] did, with what the cluster had answered until then also when the link broke in it. */
+    internal fun answer(heard: () -> String, work: () -> BydClusterAdasTheme.Result): String {
+        val result = try {
+            work()
+        } catch (error: Throwable) {
+            failed(error)
+        }
+        return BydClusterAdasTheme.Result(result.status, result.fields + (REPLY to heard())).line()
+    }
+
+    private fun failed(error: Throwable) =
+        BydClusterAdasTheme.Result(BydClusterAdasTheme.Status.FAILED, mapOf("code" to error.javaClass.simpleName))
 }

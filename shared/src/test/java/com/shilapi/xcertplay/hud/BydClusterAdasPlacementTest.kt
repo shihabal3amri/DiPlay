@@ -191,8 +191,8 @@ class BydClusterAdasPlacementTest {
     }
 
     @Test fun noProbeOfTheSameRunClearsTheRecordOfAKeptFile() {
-        // The card asks again every 30 s while it is open, and the read-back may still be standing still then.
-        for (answer in listOf(line(Status.FAILED, "code" to "rollback"), null)) {
+        // Opening the card again after 30 s asks again, and the read-back may still be standing still then.
+        for (answer in listOf(line(Status.FAILED, "code" to "rollback"), line(Status.FAILED, "code" to "DeadObjectException"), null)) {
             BydClusterAdasPlacement.resetForTest()
             wire()
             BydOutputSettings.setAdasPackInstalled(context, false)
@@ -241,6 +241,23 @@ class BydClusterAdasPlacementTest {
         BydClusterAdasPlacement.install(context) { outcome = it }
         assertEquals(Outcome.NO_ADB, outcome)
         assertFalse(BydOutputSettings.adasPackInstalled(context))
+    }
+
+    @Test fun aLinkThatBreaksDuringAnInstallIsRememberedEvenIfNothingAnswersAfterwards() {
+        helper = { command -> if (" install " in command) line(Status.FAILED, "code" to "DeadObjectException") else line(Status.NO_CLUSTER) }
+        BydClusterAdasPlacement.install(context) {}
+        assertEquals(State.NO_CLUSTER, BydClusterAdasPlacement.status.state)
+        assertTrue(BydOutputSettings.adasPackInstalled(context))
+
+        // Nothing was selected, or the read-back followed to the car's own: there is nothing to remember.
+        for (code in listOf("write", "select")) {
+            BydClusterAdasPlacement.resetForTest()
+            wire()
+            BydOutputSettings.setAdasPackInstalled(context, false)
+            helper = { command -> if (" install " in command) line(Status.FAILED, "code" to code) else line(Status.NO_CLUSTER) }
+            BydClusterAdasPlacement.install(context) {}
+            assertFalse(code, BydOutputSettings.adasPackInstalled(context))
+        }
     }
 
     @Test fun aHelperThatDoesNotAnswerIsAFailureOrAnAdbProblem() {

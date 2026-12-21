@@ -54,6 +54,9 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
     /** The states that say nothing about what the cluster uses: the head unit or the cluster did not answer. */
     private val UNANSWERED = setOf(State.UNKNOWN, State.NO_ADB, State.NO_CLUSTER)
 
+    /** The codes of a failed install after which the cluster cannot come to select DiPlay's file any more. */
+    private val SETTLED_FAILURES = setOf("write", "select")
+
     enum class State { UNKNOWN, NOT_INSTALLED, CURRENT, STALE, OTHER, UNSUPPORTED, NO_ADB, NO_CLUSTER }
 
     /** [code] says why a cluster's files do not fit, for [State.UNSUPPORTED]. */
@@ -206,12 +209,12 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
                 Outcome.OTHER_ACTIVE -> publish(Status(State.OTHER))
                 Outcome.UNSUPPORTED -> publish(Status(State.UNSUPPORTED, result?.get("code")))
                 else -> {
-                    // A file that rollback kept, or a selection whose answer never came, may be in use by the cluster
-                    // even when a probe shows the car's own: a selection can be acknowledged and land much later. So
-                    // the file is remembered, and no probe of this run clears that, neither the one below nor the
-                    // ones the card asks for: only the check at the next start does.
+                    // A file that rollback kept, or a selection after which the answer never came or the link broke,
+                    // may be in use by the cluster even when a probe shows the car's own: a selection can be
+                    // acknowledged and land much later. So the file is remembered, and no probe of this run clears
+                    // that, neither the one below nor the ones the card asks for: only the check at the next start does.
                     if (action == BydClusterAdasThemeMain.INSTALL && outcome == Outcome.FAILED &&
-                        (result == null || result["code"] == "rollback")
+                        result?.get("code") !in SETTLED_FAILURES
                     ) {
                         installUnsettled = true
                         BydOutputSettings.setAdasPackInstalled(app, true)

@@ -47,4 +47,17 @@ class BydClusterAdasThemeMainTest {
         assertEquals(result.status, back.status)
         assertEquals("/data/cells/x.rcc", back["path"])
     }
+
+    @Test fun aLinkThatBreaksStillShowsWhatTheClusterHadAnswered() {
+        var heard = "active[none]"
+        val line = BydClusterAdasThemeMain.answer({ heard }) {
+            heard = "active[sub=4] select[none]"
+            throw IllegalStateException("gone")
+        }
+        assertEquals("FAILED|code=IllegalStateException|reply=active[sub=4] select[none]", line)
+        val done = BydClusterAdasThemeMain.answer({ heard }) {
+            BydClusterAdasTheme.Result(BydClusterAdasTheme.Status.REMOVED, mapOf("reloaded" to "true"))
+        }
+        assertEquals("REMOVED|reloaded=true|reply=active[sub=4] select[none]", done)
+    }
 }
