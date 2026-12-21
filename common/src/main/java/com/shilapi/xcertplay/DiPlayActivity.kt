@@ -179,6 +179,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private val handler = Handler(Looper.getMainLooper())
     private var appNight = true
     override val currentAppNight: Boolean get() = appNight
+    /** The light sensor line of the Display page while that line is on screen. */
+    private var ambientLightStatus: TextView? = null
+    private var ambientLightProbe: AndroidAmbientLight? = null
+    private val ambientLightSilent = Runnable {
+        ambientLightStatus?.text = otherNightModes(R.string.settings_ambient_sensor_silent)
+    }
+    private var screenStarted = false
     private var palette = DiPlayPalette.DARK
     private var appearanceObserverRemoval: (() -> Unit)? = null
     private var appearanceUpdatesResumed = false
@@ -545,9 +552,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         CenterMapOverlay.onDiPlayScreenShown()
         LauncherBubble.attach(this)
         LauncherBubble.onAppScreenShown()
+        screenStarted = true
+        syncAmbientLightProbe()
     }
 
     override fun onStop() {
+        screenStarted = false
+        syncAmbientLightProbe()
         cancelUsbPermissionSetup()
         clusterSafeAreaDialog?.dismiss()
         stopStartupPhonePicker()
@@ -1951,6 +1962,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 AirPlayPersistence.saveCarPlayNightMode(this, nightModes[index])
                 ambientControls.visibility = if (nightModes[index] == CarPlayNightMode.AMBIENT) View.VISIBLE else View.GONE
                 scheduleControls.visibility = if (nightModes[index] == CarPlayNightMode.SCHEDULE) View.VISIBLE else View.GONE
+                syncAmbientLightProbe()
                 handler.post(::checkForAppearanceChange)
             }
             val sentenceSeparator = if (resources.configuration.locales[0].language == "zh") "" else " "
@@ -1958,6 +1970,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 getString(R.string.carplay_night_time_note), 14, MUTED).apply {
                 setPadding(0, 0, 0, dp(18))
             })
+            ambientLightStatusControl(ambientControls)
             ambientControls.addView(label(getString(R.string.carplay_night_ambient_hint), 14, MUTED).apply {
                 setPadding(0, 0, 0, dp(18))
             })
@@ -5898,6 +5911,61 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         parent.addView(space(12))
     }
 
+    /**
+     * Shows whether the head unit offers a TYPE_LIGHT sensor to apps and what it reports. Many
+     * units hide the sensor or deliver no events, and the ambient day/night mode then never
+     * switches by light; this line makes that visible.
+     */
+    private fun ambientLightStatusControl(parent: LinearLayout) {
+        // No padding of its own: the card's spacing pass sets the gap to the hint that follows.
+        val status = label("", 14, MUTED)
+        // The sensor is read only for the line that is on screen. A page that was rebuilt or left,
+        // or one built off screen for the search index, must not keep a listener registered.
+        status.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {
+                ambientLightStatus = status
+                syncAmbientLightProbe()
+            }
+
+            override fun onViewDetachedFromWindow(view: View) {
+                if (ambientLightStatus !== status) return
+                ambientLightStatus = null
+                syncAmbientLightProbe()
+            }
+        })
+        parent.addView(status)
+    }
+
+    /** Reads the light sensor while its line is visible and the ambient mode is selected. */
+    private fun syncAmbientLightProbe() {
+        handler.removeCallbacks(ambientLightSilent)
+        val status = ambientLightStatus
+        if (status == null || !screenStarted ||
+            AirPlayPersistence.loadCarPlayNightMode(this) != CarPlayNightMode.AMBIENT) {
+            ambientLightProbe?.stop()
+            return
+        }
+        val probe = ambientLightProbe ?: AndroidAmbientLight(this).also { ambientLightProbe = it }
+        // Readings arrive on the main thread, and stop() drops this callback before the line changes.
+        val started = probe.start { lux ->
+            if (lux.isFinite() && lux >= 0f) {
+                handler.removeCallbacks(ambientLightSilent)
+                status.text = getString(R.string.settings_ambient_sensor_reading, lux.roundToInt())
+            }
+        }
+        if (started) {
+            status.text = getString(R.string.settings_ambient_sensor_waiting)
+            // Android reports the current value as soon as a listener is registered, also in steady light.
+            handler.postDelayed(ambientLightSilent, AMBIENT_SENSOR_WAIT_MILLIS)
+        } else {
+            status.text = otherNightModes(R.string.settings_ambient_sensor_unavailable)
+        }
+    }
+
+    /** [text] with the labels of the two modes that work without a light sensor. */
+    private fun otherNightModes(text: Int): String =
+        getString(text, getString(R.string.carplay_night_system), getString(R.string.carplay_night_schedule))
+
     private fun ambientLightThresholdControl(parent: LinearLayout) {
         val title = getString(R.string.ambient_light_threshold_title)
         fun summary(): String = getString(
@@ -7709,6 +7777,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         private const val REPORT_VIEW_MAX_CHARS = 200_000
         private const val REPORT_HEAD_MAX_CHARS = 20_000
         private const val APPEARANCE_POLL_MILLIS = 2_000L
+        private const val AMBIENT_SENSOR_WAIT_MILLIS = 5_000L
         private const val APPEARANCE_BUTTON_TAG = "app_appearance_button"
         private const val SETTINGS_SEARCH_BUTTON_TAG = "settings_search_button"
         private const val SETTINGS_HEADER_COMPACT_GAP_DP = 8
