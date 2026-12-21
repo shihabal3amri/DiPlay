@@ -51,16 +51,22 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
     private const val STALE_MILLIS = 30_000L
     private const val MAX_ANSWERS = 12
 
-    /** The states that say nothing about what the cluster uses: the head unit or the cluster did not answer. */
+    /** The states that say nothing about what the cluster uses: nobody asked yet, or nothing usable came back. */
     private val UNANSWERED = setOf(State.UNKNOWN, State.NO_ADB, State.NO_CLUSTER)
 
     /** The codes of a failed install after which the cluster cannot come to select DiPlay's file any more. */
     private val SETTLED_FAILURES = setOf("write", "select")
 
+    /** [UNKNOWN] is only the time before the first answer; a cluster that does not say what it uses is [NO_CLUSTER]. */
     enum class State { UNKNOWN, NOT_INSTALLED, CURRENT, STALE, OTHER, UNSUPPORTED, NO_ADB, NO_CLUSTER }
 
-    /** [code] says why a cluster's files do not fit, for [State.UNSUPPORTED]. */
-    class Status(val state: State, val code: String? = null)
+    /**
+     * [code] says why a cluster's files do not fit, for [State.UNSUPPORTED]. [clusterSilent] says that the cluster did
+     * not tell what it uses in that state, so a file of DiPlay's may still be selected.
+     */
+    class Status(val state: State, val code: String? = null, val clusterSilent: Boolean = false) {
+        internal val unanswered: Boolean get() = clusterSilent || state in UNANSWERED
+    }
 
     enum class Outcome {
         INSTALLED, ALREADY, REMOVED, NOT_PARKED, GEAR_UNKNOWN, OTHER_ACTIVE, UNSUPPORTED, NO_ADB, NO_CLUSTER, FAILED, BUSY,
@@ -146,21 +152,23 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
 
     internal fun statusOf(result: BydClusterAdasTheme.Result?, access: LocalAdb.Access?): Status = when {
         result == null ->
-            if (access != null && access != LocalAdb.Access.READY) Status(State.NO_ADB) else Status(State.UNKNOWN)
+            if (access != null && access != LocalAdb.Access.READY) Status(State.NO_ADB) else Status(State.NO_CLUSTER)
         // A file of DiPlay's that is in use stays stale even when the car's files no longer fit it.
-        result.status == BydClusterAdasTheme.Status.UNSUPPORTED ->
-            Status(if (result["state"] == "STALE") State.STALE else State.UNSUPPORTED, result["code"])
-        result.status == BydClusterAdasTheme.Status.NO_CLUSTER -> Status(State.NO_CLUSTER)
+        result.status == BydClusterAdasTheme.Status.UNSUPPORTED -> Status(
+            if (result["state"] == "STALE") State.STALE else State.UNSUPPORTED,
+            result["code"],
+            clusterSilent = result["state"] == "UNKNOWN",
+        )
         result.status == BydClusterAdasTheme.Status.READY -> Status(
             when (result["state"]) {
                 "NONE" -> State.NOT_INSTALLED
                 "CURRENT" -> State.CURRENT
                 "STALE" -> State.STALE
                 "OTHER" -> State.OTHER
-                else -> State.UNKNOWN
+                else -> State.NO_CLUSTER
             },
         )
-        else -> Status(State.UNKNOWN)
+        else -> Status(State.NO_CLUSTER)
     }
 
     private fun execute(app: Context, action: String): BydClusterAdasTheme.Result? {
@@ -172,15 +180,17 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
     private fun probe(app: Context) {
         val result = execute(app, BydClusterAdasThemeMain.PROBE)
         probedAtMillis = nowMillis()
+        nextProbeAtMillis = probedAtMillis + PROBE_RETRY_MILLIS
         val seen = statusOf(result, access())
         note(BydClusterAdasThemeMain.PROBE, result, seen.state.name)
-        publish(seen)
-        // Remember what the cluster showed, so a file DiPlay installed is found again at the next start.
-        when (status.state) {
+        // Remember what the cluster showed, so a file DiPlay installed is found again at the next start. The card reads
+        // this as well, so it is written before the card is told.
+        when (seen.state) {
             State.CURRENT, State.STALE -> BydOutputSettings.setAdasPackInstalled(app, true)
             State.NOT_INSTALLED -> if (!installUnsettled) BydOutputSettings.setAdasPackInstalled(app, false)
             else -> Unit
         }
+        publish(seen)
     }
 
     private fun change(app: Context, action: String): Outcome {
@@ -255,7 +265,7 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
             "Cluster ADAS scene: adas_scene_beside_map=${BydOutputSettings.adasSceneBesideMap(app)} " +
                 "adas_pack_installed=${BydOutputSettings.adasPackInstalled(app)} " +
                 "adas_pack_retired=${BydOutputSettings.adasPackRetired(app)}; " +
-                "since app start: status=${status.state} mapOnCluster=${mapShown()} heartbeat=$leaseHeld",
+                "since app start: status=${status.state} mapOnClusterOnly=${mapShown()} heartbeat=$leaseHeld",
         ) + said.map { "Cluster ADAS scene: ${time.format(Date(it.atMillis))} ${it.action}: ${it.text}" }
     }
 
@@ -280,13 +290,10 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
             return
         }
         nextCheckAtMillis = nowMillis() + PROBE_RETRY_MILLIS
-        val answered = status.state !in UNANSWERED && nowMillis() - probedAtMillis < STALE_MILLIS
+        val answered = !status.unanswered && nowMillis() - probedAtMillis < STALE_MILLIS
         if (!answered) probe(app)
-        when (status.state) {
-            in UNANSWERED -> return
-            State.STALE -> retire(app)
-            else -> Unit
-        }
+        if (status.unanswered) return
+        if (status.state == State.STALE) retire(app)
         installedChecked = true
     }
 
@@ -325,10 +332,7 @@ object BydClusterAdasPlacement : BydClusterAdasPlacementControl {
             return
         }
         if (busy) return
-        if (status.state == State.UNKNOWN && nowMillis() >= nextProbeAtMillis) {
-            nextProbeAtMillis = nowMillis() + PROBE_RETRY_MILLIS
-            probe(app)
-        }
+        if (status.unanswered && nowMillis() >= nextProbeAtMillis) probe(app)
         if (status.state != State.CURRENT) {
             stopBeat(app)
             return

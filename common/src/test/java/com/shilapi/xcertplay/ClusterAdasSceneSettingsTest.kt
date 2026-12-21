@@ -69,6 +69,7 @@ class ClusterAdasSceneSettingsTest {
         AppAppearanceRuntime.resetForTest()
         BydOutputSettings.setAdasSceneBesideMap(context, false)
         BydOutputSettings.setAdasPackRetired(context, false)
+        BydOutputSettings.setAdasPackInstalled(context, false)
     }
 
     private fun installDiLink3Adapter() {
@@ -311,6 +312,23 @@ class ClusterAdasSceneSettingsTest {
         assertEquals(1, placement.calls.count { it == "remove" })
         assertFalse(BydOutputSettings.adasSceneBesideMap(context))
         assertEquals(screen.getString(R.string.settings_adas_scene_removed), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun removingStaysOfferedWhileDiPlaysFileIsOnRecordWhateverTheClusterSays() {
+        installDiLink3Adapter()
+        BydOutputSettings.setAdasPackInstalled(context, true)
+        for (state in listOf(State.UNKNOWN, State.NOT_INSTALLED, State.UNSUPPORTED, State.NO_ADB, State.NO_CLUSTER)) {
+            val remove = button(advancedSettings(state), R.string.settings_adas_scene_remove)
+            assertEquals(state.name, View.VISIBLE, remove.visibility)
+            assertTrue(state.name, remove.isEnabled)
+        }
+        // The button does not remove another app's theme, so it is not shown next to the line that asks for that.
+        assertEquals(View.GONE, button(advancedSettings(State.OTHER), R.string.settings_adas_scene_remove).visibility)
+        BydOutputSettings.setAdasPackInstalled(context, false)
+        for (state in listOf(State.UNKNOWN, State.NOT_INSTALLED, State.UNSUPPORTED, State.NO_ADB, State.NO_CLUSTER)) {
+            val remove = button(advancedSettings(state), R.string.settings_adas_scene_remove)
+            assertEquals(state.name, View.GONE, remove.visibility)
+        }
     }
 
     @Test fun reinstallingIsOfferedOnlyForAnOutOfDateFile() {

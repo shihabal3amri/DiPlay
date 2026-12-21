@@ -77,7 +77,7 @@ class BydClusterAdasPlacementTest {
     }
 
     @Test fun everyStateTheHelperReportsIsMapped() {
-        val states = mapOf("NONE" to State.NOT_INSTALLED, "CURRENT" to State.CURRENT, "STALE" to State.STALE, "OTHER" to State.OTHER, "UNKNOWN" to State.UNKNOWN)
+        val states = mapOf("NONE" to State.NOT_INSTALLED, "CURRENT" to State.CURRENT, "STALE" to State.STALE, "OTHER" to State.OTHER, "UNKNOWN" to State.NO_CLUSTER)
         for ((reported, expected) in states) {
             helper = { probeReply(reported) }
             BydClusterAdasPlacement.refresh(context)
@@ -99,7 +99,10 @@ class BydClusterAdasPlacementTest {
         assertEquals(State.NO_ADB, BydClusterAdasPlacement.status.state)
         BydClusterAdasPlacement.access = { LocalAdb.Access.READY }
         BydClusterAdasPlacement.refresh(context)
-        assertEquals(State.UNKNOWN, BydClusterAdasPlacement.status.state)
+        assertEquals(State.NO_CLUSTER, BydClusterAdasPlacement.status.state)
+        helper = { line(Status.FAILED, "code" to "IllegalStateException") }
+        BydClusterAdasPlacement.refresh(context)
+        assertEquals(State.NO_CLUSTER, BydClusterAdasPlacement.status.state)
     }
 
     @Test fun installingWaitsForAParkedCarAndNeverRunsTheHelperOtherwise() {
@@ -163,7 +166,7 @@ class BydClusterAdasPlacementTest {
         var outcome: Outcome? = null
         BydClusterAdasPlacement.install(context) { outcome = it }
         assertEquals(Outcome.FAILED, outcome)
-        assertEquals(State.UNKNOWN, BydClusterAdasPlacement.status.state)
+        assertEquals(State.NO_CLUSTER, BydClusterAdasPlacement.status.state)
         assertTrue(BydOutputSettings.adasPackInstalled(context))
 
         BydClusterAdasPlacement.resetForTest()
@@ -260,6 +263,26 @@ class BydClusterAdasPlacementTest {
         }
     }
 
+    @Test fun aRemovalTheClusterAnswersInAnUnknownFormIsNoAnswerAndTheFileStaysOnRecord() {
+        BydOutputSettings.setAdasPackInstalled(context, true)
+        helper = { command -> if (" remove " in command) line(Status.FAILED, "code" to "select") else probeReply("UNKNOWN") }
+        var outcome: Outcome? = null
+        BydClusterAdasPlacement.remove(context) { outcome = it }
+        assertEquals(Outcome.FAILED, outcome)
+        assertEquals(State.NO_CLUSTER, BydClusterAdasPlacement.status.state)
+        assertTrue(BydOutputSettings.adasPackInstalled(context))
+    }
+
+    @Test fun theRecordIsWrittenBeforeTheCardIsTold() {
+        val told = mutableListOf<Boolean>()
+        BydClusterAdasPlacement.onChange = { told += BydOutputSettings.adasPackInstalled(context) }
+        helper = { probeReply("CURRENT") }
+        BydClusterAdasPlacement.refresh(context)
+        helper = { probeReply("NONE") }
+        BydClusterAdasPlacement.refresh(context)
+        assertEquals(listOf(true, false), told)
+    }
+
     @Test fun aHelperThatDoesNotAnswerIsAFailureOrAnAdbProblem() {
         helper = { null }
         var outcome: Outcome? = null
@@ -346,6 +369,39 @@ class BydClusterAdasPlacementTest {
         BydClusterAdasPlacement.tick(context)
         assertEquals(2, helperCommands("probe").size)
         assertNull(commands.firstOrNull { "diplay-adas-beat" in it })
+    }
+
+    @Test fun aHeadUnitThatDidNotAnswerIsAskedAgainUntilTheHeartbeatRuns() {
+        BydOutputSettings.setAdasSceneBesideMap(context, true)
+        BydOutputSettings.setAdasPackInstalled(context, true)
+        val quiet = listOf(null to LocalAdb.Access.UNREACHABLE, null to LocalAdb.Access.READY,
+            line(Status.NO_CLUSTER) to LocalAdb.Access.READY, probeReply("UNKNOWN") to LocalAdb.Access.READY)
+        for ((answer, access) in quiet) {
+            BydClusterAdasPlacement.resetForTest()
+            wire()
+            commands.clear()
+            helper = { probeReply("CURRENT") }
+            BydClusterAdasPlacement.tick(context)
+            assertEquals(BydClusterAdasBeat.keepAlive(), commands.last())
+
+            // The card is opened again while nothing answers: the scene goes back to BYD's layout.
+            now += 31_000L
+            helper = { answer }
+            BydClusterAdasPlacement.access = { access }
+            BydClusterAdasPlacement.refreshIfStale(context)
+            commands.clear()
+            BydClusterAdasPlacement.tick(context)
+            BydClusterAdasPlacement.tick(context)
+            assertEquals("$answer $access", listOf(BydClusterAdasBeat.stop()), commands)
+
+            now += 61_000L
+            helper = { probeReply("CURRENT") }
+            BydClusterAdasPlacement.access = { LocalAdb.Access.READY }
+            commands.clear()
+            BydClusterAdasPlacement.tick(context)
+            assertEquals("$answer $access", 1, helperCommands("probe").size)
+            assertEquals("$answer $access", BydClusterAdasBeat.keepAlive(), commands.last())
+        }
     }
 
     @Test fun switchingTheSettingOffStopsTheHeartbeatWithoutWaitingForTheTick() {
@@ -494,6 +550,30 @@ class BydClusterAdasPlacementTest {
         assertEquals(2, helperCommands("probe").size)
     }
 
+    @Test fun aFileThatNoLongerFitsIsStillGivenUpWhenTheClusterAnswersOnlyLater() {
+        // After a car update the files do not fit, and the cluster's service may need a while after the start.
+        BydOutputSettings.setAdasPackInstalled(context, true)
+        BydOutputSettings.setAdasSceneBesideMap(context, true)
+        helper = { line(Status.UNSUPPORTED, "code" to "scenes-unchecked", "state" to "UNKNOWN") }
+        BydClusterAdasPlacement.tick(context)
+        BydClusterAdasPlacement.tick(context)
+        assertEquals(State.UNSUPPORTED, BydClusterAdasPlacement.status.state)
+        assertEquals("scenes-unchecked", BydClusterAdasPlacement.status.code)
+        assertEquals(1, helperCommands("probe").size)
+        assertEquals(0, helperCommands("remove").size)
+
+        now += 61_000L
+        helper = { command ->
+            if (" probe " in command) line(Status.UNSUPPORTED, "code" to "scenes-unchecked", "state" to "STALE")
+            else line(Status.REMOVED, "reloaded" to "true")
+        }
+        BydClusterAdasPlacement.tick(context)
+        assertEquals(2, helperCommands("probe").size)
+        assertEquals(1, helperCommands("remove").size)
+        assertFalse(BydOutputSettings.adasPackInstalled(context))
+        assertTrue(BydOutputSettings.adasPackRetired(context))
+    }
+
     @Test fun aFileThatCouldNotBeGivenUpIsNotTriedAgainInTheSameRun() {
         BydOutputSettings.setAdasPackInstalled(context, true)
         helper = { command -> if (" probe " in command) probeReply("STALE") else line(Status.FAILED, "code" to "select") }
@@ -518,7 +598,7 @@ class BydClusterAdasPlacementTest {
         val lines = BydClusterAdasPlacement.diagnosticReport(context)
         assertEquals(
             "Cluster ADAS scene: adas_scene_beside_map=false adas_pack_installed=true adas_pack_retired=false; " +
-                "since app start: status=STALE mapOnCluster=true heartbeat=false",
+                "since app start: status=STALE mapOnClusterOnly=true heartbeat=false",
             lines[0],
         )
         val probe = "probe: READY state=STALE installed=i reply=active[none] -> STALE"
@@ -534,7 +614,7 @@ class BydClusterAdasPlacementTest {
         repeat(5) { BydClusterAdasPlacement.refresh(context) }
         val quiet = BydClusterAdasPlacement.diagnosticReport(context)
         assertEquals(2, quiet.size)
-        assertTrue(quiet[1], quiet[1].endsWith(" probe: no answer (adb READY) -> UNKNOWN"))
+        assertTrue(quiet[1], quiet[1].endsWith(" probe: no answer (adb READY) -> NO_CLUSTER"))
         repeat(20) { index ->
             helper = { probeReply(if (index % 2 == 0) "NONE" else "CURRENT") }
             BydClusterAdasPlacement.refresh(context)

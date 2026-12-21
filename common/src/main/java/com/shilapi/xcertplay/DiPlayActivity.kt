@@ -6893,8 +6893,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             visibility = if (state == BydClusterAdasPlacement.State.STALE && code == null) View.VISIBLE else View.GONE
             isEnabled = usable
         }
+        // DiPlay's own record counts as well: after a failed removal, or a failed install that kept its file, the
+        // cluster may not say that DiPlay's file is in use, and the driver still needs a way to give it back. Not next
+        // to another app's theme, which this button does not remove.
+        val mayBeInstalled = state in ADAS_SCENE_INSTALLED ||
+            state != BydClusterAdasPlacement.State.OTHER && BydOutputSettings.adasPackInstalled(this)
         adasSceneRemove?.apply {
-            visibility = if (state in ADAS_SCENE_INSTALLED) View.VISIBLE else View.GONE
+            visibility = if (mayBeInstalled) View.VISIBLE else View.GONE
             isEnabled = !working
         }
     }
