@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import com.shilapi.xcertplay.host.R
+import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +37,7 @@ class ChooseIphoneBluetoothDialogTest {
         AppAppearanceRuntime.resetForTest()
         context.getSharedPreferences("diplay", 0).edit().clear().commit()
         context.getSharedPreferences("xcertplay_airplay", 0).edit().clear().commit()
+        ReflectionHelpers.setStaticField(BydBluetoothSuspend::class.java, "sleptWhenRadioWasOn", null)
     }
 
     private fun open(): DiPlayActivity =
@@ -103,6 +105,44 @@ class ChooseIphoneBluetoothDialogTest {
         val again = texts(choosePhone(screen))
         assertFalse(again.toString(), again.any { screen.getString(R.string.bluetooth_will_not_stay_on_hint) in it })
     }
+
+    // Issue 918: the switch turns Bluetooth on as DiPlay opens, so the chooser can list the paired iPhones.
+    @Test fun withAutomaticBluetoothOpeningDiPlayTurnsItOn() {
+        AirPlayPersistence.saveBluetoothAutoOn(context, true)
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        shadowOf(adapter).setEnabled(false)
+        val screen = open()
+        awaitTurnOn()
+        assertTrue(adapter.isEnabled)
+        val shown = texts(choosePhone(screen))
+        assertTrue(shown.toString(), screen.getString(R.string.pair_your_iphone) in shown)
+    }
+
+    // Back from Bluetooth settings, where the driver turned it off: DiPlay must not undo that.
+    @Test fun withAutomaticBluetoothReturningToDiPlayLeavesItOffWhenTheDriverTurnedItOff() {
+        AirPlayPersistence.saveBluetoothAutoOn(context, true)
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        shadowOf(adapter).setEnabled(true)
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        activity = controller.get()
+        awaitTurnOn()
+        controller.pause()
+        shadowOf(adapter).setEnabled(false)
+        controller.resume()
+        awaitTurnOn()
+        assertFalse(adapter.isEnabled)
+    }
+
+    @Test fun withoutAutomaticBluetoothNothingLooksAtTheRadio() {
+        shadowOf(BluetoothAdapter.getDefaultAdapter()).setEnabled(false)
+        open()
+        assertTrue(turnOnThreads().isEmpty())
+        assertFalse(BluetoothAdapter.getDefaultAdapter().isEnabled)
+    }
+
+    private fun turnOnThreads() = Thread.getAllStackTraces().keys.filter { it.name == "diplay-bt-auto-on" }
+
+    private fun awaitTurnOn() = turnOnThreads().forEach { it.join(5_000) }
 
     @Test fun bluetoothThatIsOnGoesOnToPairing() {
         shadowOf(BluetoothAdapter.getDefaultAdapter()).setEnabled(true)

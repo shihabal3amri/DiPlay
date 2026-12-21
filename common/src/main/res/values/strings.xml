@@ -175,6 +175,8 @@
     <string name="connect_when_diplay_opens">Connect when DiPlay opens</string>
     <string name="connect_when_iphone_bluetooth_connects">Connect when the selected iPhone reconnects</string>
     <string name="connect_when_iphone_bluetooth_connects_description">After the car wakes, open DiPlay and start wireless CarPlay when the selected iPhone connects over Bluetooth. Some head units restrict background launches.</string>
+    <string name="settings_bluetooth_auto_on">Turn on Bluetooth automatically</string>
+    <string name="settings_bluetooth_auto_on_description">For head units that turn Android Bluetooth off while the car sleeps. When DiPlay opens or wireless CarPlay starts and Bluetooth is off, DiPlay turns it on. If you turn Bluetooth off while DiPlay is running, it stays off until the car has slept or DiPlay restarts. Android 13 and newer need ADB.</string>
     <string name="connect_with_usb">Connect with USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Connect your iPhone with a USB cable</string>
     <string name="connecting_bluetooth">Connecting Bluetooth</string>

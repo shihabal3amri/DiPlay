@@ -168,6 +168,8 @@
     <string name="connect_when_diplay_opens">開啟 DiPlay 時連線</string>
     <string name="connect_when_iphone_bluetooth_connects">所選 iPhone 重新連上藍牙時自動連線</string>
     <string name="connect_when_iphone_bluetooth_connects_description">車機喚醒後，所選 iPhone 連上藍牙時開啟 DiPlay 並啟動無線 CarPlay。部分車機會限制背景啟動。</string>
+    <string name="settings_bluetooth_auto_on">自動開啟藍牙</string>
+    <string name="settings_bluetooth_auto_on_description">適合在車輛休眠時關閉 Android 藍牙的車機。開啟 DiPlay 或啟動無線 CarPlay 時，如果藍牙已關閉，DiPlay 會將它開啟。如果你在 DiPlay 執行期間關閉藍牙，藍牙會保持關閉，直到車機休眠後喚醒或 DiPlay 重新啟動。Android 13 及更高版本需要 ADB。</string>
     <string name="connect_with_usb">透過 USB 連線</string>
     <string name="connect_your_iphone_with_a_usb_cable">請使用 USB 傳輸線連線 iPhone</string>
     <string name="connecting_bluetooth">正在連線藍牙</string>

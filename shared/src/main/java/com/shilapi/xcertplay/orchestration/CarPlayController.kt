@@ -1496,6 +1496,12 @@ class CarPlayController(
             firstTcpWatchdog = watchdog
             val mfi = mfiSession?.client
                 ?: throw IOException("MFi coprocessor client is unavailable")
+            // Settings → Connection → "Turn on Bluetooth automatically" (#918), off by default.
+            if (appContext.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE)
+                    .getBoolean("bluetooth_auto_on", false)) {
+                BydBluetoothSuspend.turnOnIfOff(appContext, log = { debugLog(it) }) { !isStaleWirelessRun(generation) }
+                if (isStaleWirelessRun(generation)) return
+            }
             // Wireless CarPlay begins over Bluetooth: a radio that is off is found before the Wi-Fi is changed.
             val initialAdapter = currentBluetoothAdapter()
             if (initialAdapter != null && initialAdapter.state == BluetoothAdapter.STATE_TURNING_ON) {

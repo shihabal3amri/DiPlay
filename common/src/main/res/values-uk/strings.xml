@@ -173,6 +173,8 @@
     <string name="connect_when_diplay_opens">Підключати під час відкриття DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Підключати після повторного з’єднання вибраного iPhone</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Після пробудження авто відкривати DiPlay і запускати бездротовий CarPlay, коли вибраний iPhone підключиться через Bluetooth. Деякі пристрої обмежують фоновий запуск.</string>
+    <string name="settings_bluetooth_auto_on">Вмикати Bluetooth автоматично</string>
+    <string name="settings_bluetooth_auto_on_description">Для головних пристроїв, які вимикають Bluetooth Android, поки авто спить. Якщо під час відкриття DiPlay або запуску бездротового CarPlay Bluetooth вимкнено, DiPlay вмикає його. Якщо ви самі вимкнете Bluetooth під час роботи DiPlay, він залишиться вимкненим до наступного пробудження авто або перезапуску DiPlay. На Android 13 і новіших потрібен ADB.</string>
     <string name="connect_with_usb">Підключити через USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Підключіть iPhone кабелем USB</string>
     <string name="connecting_bluetooth">Підключення Bluetooth</string>

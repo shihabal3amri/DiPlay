@@ -176,6 +176,8 @@
     <string name="connect_when_diplay_opens">Se connecter à l’ouverture de DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Se connecter quand l’iPhone choisi se reconnecte</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Au réveil de la voiture, ouvre DiPlay et lance CarPlay sans fil quand l’iPhone choisi se connecte en Bluetooth. Certains autoradios limitent les lancements en arrière-plan.</string>
+    <string name="settings_bluetooth_auto_on">Activer le Bluetooth automatiquement</string>
+    <string name="settings_bluetooth_auto_on_description">Pour les autoradios qui coupent le Bluetooth d’Android pendant la veille de la voiture. Si le Bluetooth est désactivé à l’ouverture de DiPlay ou au démarrage de CarPlay sans fil, DiPlay l’active. Si vous désactivez le Bluetooth pendant que DiPlay fonctionne, il reste désactivé jusqu’à la prochaine sortie de veille de la voiture ou jusqu’au redémarrage de DiPlay. Nécessite ADB sous Android 13 et versions ultérieures.</string>
     <string name="connect_with_usb">Se connecter en USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Connectez votre iPhone avec un câble USB</string>
     <string name="connecting_bluetooth">Connexion Bluetooth</string>

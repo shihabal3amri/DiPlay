@@ -141,6 +141,7 @@ object AirPlayPersistence {
     private const val KEY_BT_SUSPEND_DURING_CARPLAY = "bt_suspend_during_carplay"
     private const val KEY_HIDE_BYD_CALL_POPUP = "hide_byd_call_popup"
     private const val KEY_BT_SUSPEND_DELAY = "bt_suspend_delay_seconds"
+    private const val KEY_BLUETOOTH_AUTO_ON = "bluetooth_auto_on"
     private const val KEY_LOCATION_REPORTING_ENABLED = "location_reporting_enabled"
     private const val KEY_EXTERNAL_CONTROLLER = "external_controller"
     private const val KEY_USB_CHARGING_CURRENT = "usb_charging_current"
@@ -614,6 +615,16 @@ object AirPlayPersistence {
     fun saveBtSuspendDelaySeconds(context: Context, seconds: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_BT_SUSPEND_DELAY, if (seconds in listOf(5, 10, 15, 30)) seconds else 10).apply()
+    }
+
+    /** Turn Android Bluetooth on when DiPlay opens or wireless CarPlay starts (#918); CarPlayController reads it too. */
+    fun loadBluetoothAutoOn(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_BLUETOOTH_AUTO_ON, false)
+
+    fun saveBluetoothAutoOn(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_BLUETOOTH_AUTO_ON, enabled).apply()
     }
 
     /** Keys from a paired keyboard, remote or rotary controller drive CarPlay's knob alongside touch. */

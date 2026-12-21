@@ -23,6 +23,8 @@ object BydBluetoothSuspend {
     private const val PREFS = "diplay_bt_suspend"
     private const val KEY_RESTORE_ENABLED = "restore_initially_enabled"
     private const val STATE_TIMEOUT_MILLIS = 8_000L
+    /** Clock growth below this is the time between two reads, not a sleep. */
+    private const val MIN_SLEEP_MILLIS = 1_000L
     /**
      * The dump's status block; only `enabled:` and `state:` are kept from it. It runs on the worker that
      * serves [resumeAndWait], so `timeout` ends a dump that a wedged Bluetooth stack holds open.
@@ -50,6 +52,12 @@ object BydBluetoothSuspend {
      */
     @Volatile
     private var lastRequestPath: BluetoothRadioRequest.Path? = null
+
+    /** How long the head unit had slept since it booted when [turnOnIfOff] last saw the radio on; null before that. */
+    @Volatile private var sleptWhenRadioWasOn: Long? = null
+    /** What [turnOnIfOff] did the last time it found the radio off, for the report's settings lines. */
+    @Volatile var lastTurnOn: String = "none"
+        private set
 
     private fun lease(context: Context): BluetoothSuspendLease = synchronized(gate) {
         lease ?: run {
@@ -153,6 +161,47 @@ object BydBluetoothSuspend {
         }.getOrDefault(false)
     }
 
+    /**
+     * Turns Android Bluetooth on for wireless CarPlay, for head units that switch it off while they sleep (#918).
+     * Call it only while the driver's switch for it is on, and never on the main thread: it waits up to 8 s for
+     * the radio, or until [stillNeeded] says no.
+     *
+     * Two radios stay off: the one [suspend] paused, and one that went off since DiPlay last saw it on although
+     * the head unit did not sleep in between. The driver turned that one off, and a reconnect must not undo it.
+     *
+     * The app API goes first here, unlike in [requestRadio]: on the head units this is for it needs no ADB.
+     */
+    fun turnOnIfOff(context: Context, log: (String) -> Unit, stillNeeded: () -> Boolean = { true }) {
+        val app = context.applicationContext
+        val sleptBefore = sleptWhenRadioWasOn
+        // Only the first of the two clocks runs on while the head unit sleeps.
+        val slept = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
+        val radio = radioEnabled(app)
+        if (radio == true) sleptWhenRadioWasOn = slept
+        if (radio != false || isSuspendedByUs(app)) return
+        val outcome = if (sleptBefore != null && slept - sleptBefore < MIN_SLEEP_MILLIS) {
+            "left off, it was turned off while the head unit was awake"
+        } else {
+            val allowed = adapterAllowed(app)
+            val way = when {
+                allowed && requestRadioViaAdapter(app, true) -> "app API"
+                runCatching { runShell(app, "svc bluetooth enable") }.getOrNull() != null -> "ADB"
+                else -> null
+            }
+            when {
+                way == null -> "could not be turned on, app API " + (if (allowed) "refused" else "not available") +
+                    ", ADB access ${shell.lastAccess?.name ?: "unknown"}"
+                awaitRadio(app, true, stillNeeded) -> {
+                    sleptWhenRadioWasOn = slept
+                    "turned on ($way)"
+                }
+                else -> "still off when the wait ended ($way)"
+            }
+        }
+        lastTurnOn = outcome
+        log("Android Bluetooth was off: $outcome")
+    }
+
     fun isSuspendedByUs(context: Context): Boolean {
         val app = context.applicationContext
         return app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -235,9 +284,9 @@ object BydBluetoothSuspend {
         }
     }.getOrNull()
 
-    private fun awaitRadio(context: Context, enabled: Boolean): Boolean {
+    private fun awaitRadio(context: Context, enabled: Boolean, stillNeeded: () -> Boolean = { true }): Boolean {
         val deadline = SystemClock.elapsedRealtime() + STATE_TIMEOUT_MILLIS
-        while (SystemClock.elapsedRealtime() < deadline) {
+        while (SystemClock.elapsedRealtime() < deadline && stillNeeded()) {
             if (radioEnabled(context) == enabled) return true
             SystemClock.sleep(100)
         }

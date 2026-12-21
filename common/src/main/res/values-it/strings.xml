@@ -173,6 +173,8 @@
     <string name="connect_when_diplay_opens">Connetti all’apertura di DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Connetti quando l’iPhone selezionato si riconnette</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Dopo l’accensione dell’auto, apri DiPlay e avvia CarPlay wireless quando l’iPhone selezionato si connette via Bluetooth. Alcune head unit limitano l’avvio in background.</string>
+    <string name="settings_bluetooth_auto_on">Attiva il Bluetooth automaticamente</string>
+    <string name="settings_bluetooth_auto_on_description">Per le head unit che spengono il Bluetooth di Android mentre l’auto è in standby. Se il Bluetooth è spento quando DiPlay si apre o CarPlay wireless si avvia, DiPlay lo attiva. Se spegni il Bluetooth mentre DiPlay è in esecuzione, resta spento finché l’auto non esce dallo standby o DiPlay non si riavvia. Su Android 13 e versioni successive è necessario ADB.</string>
     <string name="connect_with_usb">Connetti via USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Collega l’iPhone con un cavo USB</string>
     <string name="connecting_bluetooth">Connessione Bluetooth in corso</string>

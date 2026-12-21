@@ -7,6 +7,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import com.shilapi.xcertplay.hud.BluetoothPauseEvidence
+import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import com.shilapi.xcertplay.hud.BydCallPopupGuard
 import com.shilapi.xcertplay.hud.BydOutputSettings
 import com.shilapi.xcertplay.media.AndroidMediaSink
@@ -60,6 +61,7 @@ class DiagnosticReportEvidenceTest {
         BydOutputSettings.setClusterSong(context, true)
         BydOutputSettings.setClusterSongGate(context, false)
         BydOutputSettings.setClusterSongOnChange(context, true)
+        AirPlayPersistence.saveBluetoothAutoOn(context, true)
 
         val lines = DiagnosticSettingsReport.lines(context)
         assertEquals(
@@ -74,6 +76,7 @@ class DiagnosticReportEvidenceTest {
                 "since app start: gate=off adbAccess="))
         assertTrue(lines[2], lines[2].contains(" lastWrite="))
         assertTrue(lines[3], lines[3].startsWith("Startup iPhone question: ask_which_iphone=false; since app start: last="))
+        assertEquals("Automatic Bluetooth: bluetooth_auto_on=true; since app start: last=${BydBluetoothSuspend.lastTurnOn}", lines[4])
         lines.forEach(::assertKept)
     }
 
@@ -89,6 +92,17 @@ class DiagnosticReportEvidenceTest {
         // A reply that names an address keeps the line; the redactor masks the address.
         val masked = DiagnosticRedactor.redact(BluetoothPauseEvidence.commandLine(true, "error C0:A6:00:29:58:0A busy"))
         assertEquals("car Bluetooth pause evidence: svc bluetooth disable printed 'error [address] busy'", masked)
+    }
+
+    @Test fun turningBluetoothOnLeavesALineInTheReport() {
+        // The exact texts BydBluetoothSuspend.turnOnIfOff writes; its own tests pin them there.
+        listOf(
+            "Android Bluetooth was off: turned on (app API)",
+            "Android Bluetooth was off: turned on (ADB)",
+            "Android Bluetooth was off: still off when the wait ended (ADB)",
+            "Android Bluetooth was off: left off, it was turned off while the head unit was awake",
+            "Android Bluetooth was off: could not be turned on, app API not available, ADB access NOT_APPROVED",
+        ).forEach(::assertKept)
     }
 
     @Test fun callAudioAndPopupLinesSurviveTheSavedLog() {

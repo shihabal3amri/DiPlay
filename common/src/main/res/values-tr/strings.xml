@@ -169,6 +169,8 @@
     <string name="connect_when_diplay_opens">DiPlay açıldığında bağlan</string>
     <string name="connect_when_iphone_bluetooth_connects">Seçilen iPhone yeniden bağlandığında bağlan</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Araç uyandıktan sonra, seçilen iPhone Bluetooth üzerinden bağlandığında DiPlay\'i açın ve kablosuz CarPlay\'i başlatın. Bazı ana üniteler arka planda başlatmayı kısıtlar.</string>
+    <string name="settings_bluetooth_auto_on">Bluetooth\'u otomatik olarak aç</string>
+    <string name="settings_bluetooth_auto_on_description">Araç uykudayken Android Bluetooth\'unu kapatan ana üniteler için. DiPlay açıldığında veya kablosuz CarPlay başladığında Bluetooth kapalıysa DiPlay onu açar. DiPlay çalışırken Bluetooth\'u kapatırsanız araç uykudan uyanana veya DiPlay yeniden başlayana kadar kapalı kalır. Android 13 ve daha yenisinde ADB gerekir.</string>
     <string name="connect_with_usb">USB ile bağlan</string>
     <string name="connect_your_iphone_with_a_usb_cable">iPhone\'unuzu bir USB kablosuyla bağlayın</string>
     <string name="connecting_bluetooth">Bluetooth bağlanıyor</string>
