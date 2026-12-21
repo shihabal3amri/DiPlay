@@ -30,7 +30,13 @@ class StreamDecryptReportTest {
 
         assertEquals(listOf("Audio: decryption type=100 chacha=${cipherOfThisThread()}"), cipherLines())
         val receive = lines.single { it.startsWith("Receive: audio type=100 packets=3 ") }
-        assertTrue(receive, Regex(" decryptAvgUs=[0-9]+ decryptMaxUs=[0-9]+ decryptMBps=[0-9]+$").containsMatchIn(receive))
+        val (averageUs, maxUs, megabytesPerSecond) =
+            checkNotNull(Regex(" decryptAvgUs=([0-9]+) decryptMaxUs=([0-9]+) decryptMBps=([0-9]+)$").find(receive)) { receive }
+                .groupValues.drop(1).map(String::toLong)
+        assertTrue(receive, averageUs in 1..maxUs)
+        // The three sealed payloads over the time they took, which the line gives only as a rounded-down average.
+        val sealedBytes = 3L * (1416 + 16)
+        assertTrue(receive, megabytesPerSecond in sealedBytes / (3 * (averageUs + 1))..sealedBytes / (3 * averageUs))
     }
 
     @Test fun packetsThatDoNotOpenAreNeitherTimedNorNamed() {

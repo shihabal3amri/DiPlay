@@ -19,8 +19,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaCodec
 
 /**
- * #1447: the stats line measures frames at the time they are due on the screen. With smooth video the decoder hands
- * several over at once for later refreshes, which is not a bunch.
+ * #1447: the stats line measures frames at the time they are due on the screen. That is when they leave the decoder,
+ * unless smooth video is on: then it hands several over at once for later refreshes, which is not a bunch.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
@@ -43,31 +43,48 @@ class VideoShownTimesTest {
     @After fun tearDown() = ShadowMediaCodec.clearCodecs()
 
     @Test fun framesPacedOntoTheirOwnRefreshesAreNotBunched() {
-        val sink = AndroidMediaSink(surface = null, videoPacingDelayMillis = 200)
+        val line = statsLine(videoPacingDelayMillis = 200, frames = 6) { sink ->
+            // Five frames handed over at once whose display times start about 0.9 s from now, 20 ms apart.
+            val first = System.nanoTime() / 1000 * 1000 + 700 * MS
+            repeat(5) { sink.onVideoFrame(MAIN, idr, SENDER + it * 20 * MS, first + it * 20 * MS) }
+        }
+        // Only the frame before them, which had no iPhone time, was shown at once.
+        assertTrue(line, line.contains(" late=1 "))
+        assertTrue(line, line.contains(" bunched=0"))
+    }
+
+    @Test fun withoutSmoothVideoFramesCountWhenTheyLeaveTheDecoder() {
+        val line = statsLine(videoPacingDelayMillis = 0, frames = 2) { sink ->
+            // The first frame has already been shown, so the second is due at least this much later.
+            Thread.sleep(300)
+            sink.onVideoFrame(MAIN, idr, SENDER, System.nanoTime())
+        }
+        val shownGapMs = checkNotNull(Regex(" shownGap=([0-9]+)ms bunched=0\\b").find(line)) { line }.groupValues[1].toInt()
+        assertTrue(line, shownGapMs >= 300)
+    }
+
+    /** The stats line of a stream that showed one frame before [send], and [frames] of them in all. */
+    private fun statsLine(videoPacingDelayMillis: Int, frames: Int, send: (AndroidMediaSink) -> Unit): String {
+        val sink = AndroidMediaSink(surface = null, videoPacingDelayMillis = videoPacingDelayMillis)
         try {
             sink.setVideoDiagnosticHandler(MAIN) { reports += it }
             sink.setSurface(MAIN, Surface(SurfaceTexture(0)))
             sink.onVideoConfig(MAIN, avcC)
             sink.onVideoFrame(MAIN, idr)
             next { it == "first frame rendered" }
+            send(sink)
 
-            // Five frames handed over at once whose display times start about 0.9 s from now, 20 ms apart.
-            val first = System.nanoTime() / 1000 * 1000 + 700 * MS
-            repeat(5) { sink.onVideoFrame(MAIN, idr, SENDER + it * 20 * MS, first + it * 20 * MS) }
             val stats = checkNotNull(sink.field<Map<Int, Any>>("videoDecoders")[MAIN]).field<VideoStats>("stats")
             val deadline = System.nanoTime() + 10_000 * MS
-            while (stats.field<Int>("rendered") < 6 && System.nanoTime() < deadline) Thread.sleep(5)
-            assertEquals(6, stats.field<Int>("rendered"))
+            while (stats.field<Int>("rendered") < frames && System.nanoTime() < deadline) Thread.sleep(5)
+            assertEquals(frames, stats.field<Int>("rendered"))
 
             // End the five-second window now instead of waiting for it.
             synchronized(stats) {
                 VideoStats::class.java.getDeclaredField("windowStartNs").apply { isAccessible = true }
                     .setLong(stats, System.nanoTime() - 6_000 * MS)
             }
-            val line = next { it.startsWith("video stats ") }
-            // Only the frame before them, which had no iPhone time, was shown at once.
-            assertTrue(line, line.contains(" late=1 "))
-            assertTrue(line, line.contains(" bunched=0"))
+            return next { it.startsWith("video stats ") }
         } finally {
             sink.close()
             sink.awaitVideoReleased(5_000)
