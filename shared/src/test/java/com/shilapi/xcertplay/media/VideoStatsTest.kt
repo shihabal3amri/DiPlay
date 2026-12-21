@@ -12,7 +12,8 @@ import org.robolectric.annotation.Config
 
 /**
  * #1177: behind a 360° camera the picture fell to a few frames per second and then caught up. The frame rate
- * alone cannot tell frames that waited on their way from an iPhone that sent few.
+ * alone cannot tell frames that waited on their way from an iPhone that sent few. Nor can it tell frames shown
+ * evenly from frames that leave the decoder together (#1447).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
@@ -92,6 +93,81 @@ class VideoStatsTest {
         val line = stats.logIfDue()!!
         assertFalse(line, line.contains("senderLag"))
         assertTrue(line, line.endsWith(" touchSendMax=0ms"))
+    }
+
+    /** Hands over one frame that arrives now and is due [dueInMs] from now. */
+    private fun shown(dueInMs: Long = 0L) {
+        stats.onReceived(1_000)
+        stats.onRendered(clock + dueInMs * ms)
+    }
+
+    private fun endWindow(): String {
+        clock += 5_000 * ms
+        return stats.logIfDue()!!
+    }
+
+    @Test fun framesShownEvenlyAreNotBunched() {
+        repeat(120) { shown(); clock += 16 * ms }
+        val line = endWindow()
+        assertTrue(line, line.endsWith(" shownGap=16ms bunched=0"))
+    }
+
+    @Test fun framesThatLeaveTheDecoderTogetherAfterAWaitAreCountedWithTheWait() {
+        shown()
+        clock += 50 * ms
+        repeat(3) { shown() }
+        // Half a refresh later is still the same refresh or nearly; a whole one is not.
+        clock += 7 * ms; shown()
+        clock += 8 * ms; shown()
+        val line = endWindow()
+        assertTrue(line, line.endsWith(" shownGap=50ms bunched=3"))
+    }
+
+    @Test fun aFrameHandedOverEarlyCountsAtItsDisplayTime() {
+        // Smooth video: three frames leave the decoder at once and are due one refresh apart.
+        for (dueInMs in listOf(100L, 116L, 132L)) shown(dueInMs)
+        // A frame without a display time is due at once, but the display still shows the ones before it first.
+        shown()
+        clock += 148 * ms
+        shown()
+        val line = endWindow()
+        assertTrue(line, line.endsWith(" shownGap=16ms bunched=1"))
+    }
+
+    @Test fun aStillScreenIsNotReportedAsAShownGap() {
+        shown()
+        clock += 2_000 * ms
+        shown()
+        clock += 30 * ms
+        shown()
+        val line = endWindow()
+        assertTrue(line, line.endsWith(" shownGap=30ms bunched=0"))
+    }
+
+    @Test fun shownTimesStartAgainWithEachWindowAndStayOutWhenNothingWasShown() {
+        repeat(4) { shown() }
+        clock += 400 * ms
+        shown()
+        val first = endWindow()
+        assertTrue(first, first.endsWith(" shownGap=400ms bunched=3"))
+        frame(10)
+        val nothingShown = endWindow()
+        assertFalse(nothingShown, nothingShown.contains("shownGap"))
+        shown()
+        clock += 20 * ms
+        shown()
+        val last = endWindow()
+        assertTrue(last, last.endsWith(" shownGap=20ms bunched=0"))
+    }
+
+    @Test fun shownTimesComeBeforeTheSenderLag() {
+        frame(10)
+        stats.onRendered(clock)
+        clock += 25 * ms
+        frame(10)
+        stats.onRendered(clock)
+        val line = endWindow()
+        assertTrue(line, line.endsWith(" shownGap=25ms bunched=0 senderLag min=0ms max=0ms"))
     }
 
     @Test fun aJumpOfTheIphoneClockStaysWithinTheReportedRange() {

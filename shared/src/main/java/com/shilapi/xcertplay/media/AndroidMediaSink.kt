@@ -1695,14 +1695,15 @@ private class VideoDecoder(
                     stats.onPacingDelay(delay.nanos)
                     localNs + delay.nanos
                 } else 0L
-                if (targetNs - now in 1..MAX_PACING_AHEAD_NS) {
+                val scheduled = targetNs - now in 1..MAX_PACING_AHEAD_NS
+                if (scheduled) {
                     codec.releaseOutputBuffer(index, targetNs)
                 } else {
                     if (shown && delay != null && !heldOverGap && !pauseHeld) stats.onLate()
                     codec.releaseOutputBuffer(index, render)
                 }
                 if (shown) {
-                    stats.onRendered()
+                    stats.onRendered(if (scheduled) targetNs else now)
                     liveRendered.incrementAndGet()
                 }
                 if (shown && !renderedFrameLogged) {
