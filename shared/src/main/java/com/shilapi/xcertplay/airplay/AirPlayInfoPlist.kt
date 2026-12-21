@@ -30,9 +30,11 @@ object AirPlayInfoPlist {
 
     fun build(config: AirPlayConfig): Map<String, Any?> {
         val displays = arrayListOf<Any?>(
-            displayEntry(config.main, STREAM_TYPE_MAIN_SCREEN, MAIN_UUID),
+            displayEntry(config.main, STREAM_TYPE_MAIN_SCREEN, MAIN_UUID, config.declareAutomaticAppearance),
         )
-        config.cluster?.let { displays.add(displayEntry(it, STREAM_TYPE_ALT_SCREEN, ALT_UUID)) }
+        config.cluster?.let {
+            displays.add(displayEntry(it, STREAM_TYPE_ALT_SCREEN, ALT_UUID, config.declareAutomaticAppearance))
+        }
 
         val info = linkedMapOf<String, Any?>(
             "sourceVersion" to config.sourceVersion,
@@ -51,14 +53,14 @@ object AirPlayInfoPlist {
         if (!config.disableAudioOutput) {
             info["audioLatencies"] = audioLatencies()
             info["audioFormats"] = audioFormats(config.entertainmentSampleRate, config.microphone, config.mainBufferedAudio, config.microphoneOpus,
-                config.speechWithout8And16Khz)
+                config.speechWithout8And16Khz, config.callAtCallRate)
         }
         info["extendedFeatures"] = listOf("vocoderInfo", "enhancedRequestCarUI")
         info["displays"] = displays
         info["hidDevices"] = listOf(
             AirPlayHid.touchHidDevice(config.main.widthPixels, config.main.heightPixels, MAIN_UUID),
             AirPlayHid.knobHidDevice(MAIN_UUID),
-            AirPlayHid.mediaHidDevice(MAIN_UUID),
+            AirPlayHid.mediaHidDevice(MAIN_UUID, config.mediaSeekKeys),
             AirPlayHid.telephonyHidDevice(MAIN_UUID),
         )
         if (config.icons.isNotEmpty()) {
@@ -125,6 +127,7 @@ object AirPlayInfoPlist {
         mainBuffered: Boolean = false,
         microphoneOpus: Boolean = true,
         speechWithout8And16Khz: Boolean = false,
+        callAtCallRate: Boolean = false,
     ): List<Map<String, Any?>> {
         fun format(type: Int, audioType: String, outputFormats: Int, inputFormats: Int? = null): Map<String, Any?> {
             val entry = linkedMapOf<String, Any?>(
@@ -144,10 +147,15 @@ object AirPlayInfoPlist {
         val pcmMono = 0x154 or (if (is48) 0x4000 else 0x400)
         val opus = 0x70000000
         val aacLc = if (is48) 0x800000 else 0x400000
+        // Calls at their own rate: PCM mono at the vocoder rates (8, 16, 24, 32 kHz), no Opus and no 44.1/48 kHz.
+        val telephonyOutput = if (callAtCallRate) 0x154 else pcmMono or opus
         val pcmInput = if (microphone) pcmMono else null
         // Retain Opus whenever platform or bundled software encoding is usable. PCM-only wireless
         // negotiation is not a universal fallback; a missing MediaCodec encoder is insufficient.
         val wirelessInput = if (microphone) (if (microphoneOpus) pcmMono or opus else pcmMono) else null
+        // The iPhone picks one audioFormat for both directions of the call stream, so the call microphone is offered
+        // at the same rates; otherwise a 48 kHz microphone offer let it keep choosing 48 kHz.
+        val telephonyInput = if (callAtCallRate && microphone) 0x154 else wirelessInput
 
         return listOf(
             format(100, "compatibility", pcm, pcmInput),
@@ -155,7 +163,7 @@ object AirPlayInfoPlist {
             format(100, "default", speech or opus, wirelessInput),
             format(100, "alert", speech or opus),
             format(100, "media", pcm),
-            format(100, "telephony", pcmMono or opus, wirelessInput),
+            format(100, "telephony", telephonyOutput, telephonyInput),
             format(100, "speechRecognition", pcmMono or opus, wirelessInput),
             format(101, "default", speech or opus),
             format(102, "media", aacLc),
@@ -187,7 +195,16 @@ object AirPlayInfoPlist {
         ),
     )
 
-    private fun displayEntry(display: AirPlayDisplayConfig, type: Int, uuid: String): Map<String, Any?> {
+    /** The appearance keys [AirPlayConfig.declareAutomaticAppearance] adds to each display; 0 means automatic. */
+    private val AUTOMATIC_APPEARANCE_KEYS =
+        listOf("uiAppearanceMode", "uiAppearanceSetting", "mapAppearanceMode", "mapAppearanceSetting")
+
+    private fun displayEntry(
+        display: AirPlayDisplayConfig,
+        type: Int,
+        uuid: String,
+        declareAutomaticAppearance: Boolean,
+    ): Map<String, Any?> {
         val widthPhysical = AirPlayDisplaySettings.sanitizeReportedPhysicalMm(
             display.widthPhysicalMm ?: AirPlayDisplaySettings.DEFAULT_WIDTH_PHYSICAL_MM,
         )
@@ -209,12 +226,10 @@ object AirPlayInfoPlist {
             "heightPhysical" to heightPhysical,
             "features" to (display.features ?: (DISPLAY_FEATURE_HIGH_FIDELITY_TOUCH or DISPLAY_FEATURE_KNOBS)),
             "primaryInputDevice" to display.primaryInputDevice,
-            // Declare automatic UI/map appearance before runtime setNightMode commands.
-            "uiAppearanceMode" to 0,
-            "uiAppearanceSetting" to 0,
-            "mapAppearanceMode" to 0,
-            "mapAppearanceSetting" to 0,
         )
+        // On by default since #346; a driver can turn it off for cars where CarPlay ignores setNightMode while they
+        // are declared (#1159).
+        if (declareAutomaticAppearance) AUTOMATIC_APPEARANCE_KEYS.forEach { entry[it] = 0 }
 
         // Several areas let the car move CarPlay between them (another dock edge, the head unit's split
         // screen) with updateViewArea, without reconnecting.
