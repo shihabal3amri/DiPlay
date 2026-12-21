@@ -1,6 +1,8 @@
 package com.shilapi.xcertplay
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -20,8 +22,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -36,6 +40,7 @@ import java.util.concurrent.TimeUnit
 @Config(sdk = [29], qualifiers = "en-w900dp-h600dp-land")
 class ManualUpdateUiTest {
     private val application: Application = RuntimeEnvironment.getApplication()
+    private val publicCopy = Uri.parse("content://media/external/downloads/42")
 
     @After fun clear() = UpdateAvailability.clearAllForTest(application)
 
@@ -421,6 +426,47 @@ class ManualUpdateUiTest {
         }
     }
 
+    @Test fun aCheckWhileTheInstallIsPreparedDoesNotCancelIt() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        makeReady(activity, release())
+        openAboutCategory(activity)
+
+        for (failing in listOf(false, true)) {
+            val prepared = holdInstall(activity)
+            button(activity, activity.getString(R.string.update_install, "v99.0.0")).performClick()
+            activity.latestReleaseSupplier = { if (failing) throw UnknownHostException("api.github.com") else release() }
+            button(activity, R.string.update_check).performClick()
+            waitForUpdateThreads()
+            assertEquals("READY", stage(activity))
+            assertNull(startedInstall())
+
+            prepared.single().run()
+            assertEquals(publicCopy, startedInstall()?.data)
+        }
+
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun anInstallOfAReplacedDownloadDoesNotOpenTheInstaller() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        makeReady(activity, release())
+        openAboutCategory(activity)
+
+        val prepared = holdInstall(activity)
+        button(activity, activity.getString(R.string.update_install, "v99.0.0")).performClick()
+        activity.latestReleaseSupplier = { newerRelease() }
+        button(activity, R.string.update_check).performClick()
+        waitForUpdateThreads()
+        assertTrue(shows(activity, activity.getString(R.string.update_download)))
+
+        prepared.single().run()
+        assertNull(startedInstall())
+
+        controller.pause().stop().destroy()
+    }
+
     @Test fun aHostThatCannotBeReachedIsNamedInPlainWords() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
@@ -527,6 +573,18 @@ class ManualUpdateUiTest {
     private fun newerRelease(notes: String = "") =
         release(notes).copy(tagName = "v99.0.1", apkName = "DiPlay-99.0.1.apk")
 
+    /** Gives the ready download a public copy with the same bytes and holds the check of that copy. */
+    private fun holdInstall(activity: DiPlayActivity): List<Runnable> {
+        ReflectionHelpers.getField<File>(activity, "updateFile").apply { parentFile!!.mkdirs(); writeBytes(byteArrayOf(1)) }
+        ReflectionHelpers.setField(activity, "updateSavedUri", publicCopy)
+        shadowOf(activity.contentResolver).registerInputStream(publicCopy, ByteArrayInputStream(byteArrayOf(1)))
+        return mutableListOf<Runnable>().also { held -> activity.updateInstallWorker = { held += it } }
+    }
+
+    /** The installer DiPlay opened since the last call, or null. */
+    private fun startedInstall(): Intent? = generateSequence { shadowOf(application).nextStartedActivity }
+        .toList().singleOrNull { it.type == "application/vnd.android.package-archive" }
+
     private fun stage(activity: DiPlayActivity) = ReflectionHelpers.getField<Any>(activity, "updateStage").toString()
 
     /** Puts the activity where a finished, verified download leaves it. */
@@ -540,8 +598,10 @@ class ManualUpdateUiTest {
     private fun shows(activity: DiPlayActivity, text: String) =
         descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == text }
 
-    private fun button(activity: DiPlayActivity, title: Int) =
-        descendants(activity.window.decorView).filterIsInstance<Button>().single { it.text == activity.getString(title) }
+    private fun button(activity: DiPlayActivity, title: Int) = button(activity, activity.getString(title))
+
+    private fun button(activity: DiPlayActivity, title: String) =
+        descendants(activity.window.decorView).filterIsInstance<Button>().single { it.text.toString() == title }
 
     private fun openAboutCategory(activity: DiPlayActivity) {
         ReflectionHelpers.setField(activity, "page", "settings")

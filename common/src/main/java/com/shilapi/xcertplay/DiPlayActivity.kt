@@ -2867,12 +2867,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                         UpdateAvailability.recordAttempt(this, System.currentTimeMillis())
                         availableUpdate = release
                         updateRelease = release
+                        val keepsDownload = ready != null && release?.tagName == ready.tagName
+                        // Another release replaces the download, also for an install that is still being prepared.
+                        if (!keepsDownload) updateFile = null
                         if (release == null) {
                             UpdateAvailability.clear(this)
                             updateStage = UpdateStage.UP_TO_DATE
                         } else {
                             UpdateAvailability.save(this, release)
-                            updateStage = if (release.tagName == ready?.tagName) UpdateStage.READY else UpdateStage.AVAILABLE
+                            updateStage = if (keepsDownload) UpdateStage.READY else UpdateStage.AVAILABLE
                         }
                         render()
                     },
@@ -2910,6 +2913,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (updateRelease == null) return
         lateinit var release: UpdateRelease
         updateStage = UpdateStage.DOWNLOADING
+        updateFile = null
         updateSavedPath = null
         updateSavedUri = null
         updateProgress = null
@@ -2997,12 +3001,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // including when the driver deleted the public copy.
         // The public copy is outside the app's control, so it must still match the verified file. Hashing two
         // APKs takes seconds on a slow head unit, so it runs off the main thread.
+        // A check meanwhile leaves the download in place, so it must not swallow the tap on Install.
         val savedUri = updateSavedUri
-        val generation = updateGeneration
         updateInstallWorker(Runnable {
             val publicUri = savedUri?.takeIf { sameContent(it, file) }
             runOnUiThread {
-                if (generation == updateGeneration && !isFinishing && !isDestroyed) startInstaller(file, publicUri)
+                if (updateFile === file && !isFinishing && !isDestroyed) startInstaller(file, publicUri)
             }
         })
     }
