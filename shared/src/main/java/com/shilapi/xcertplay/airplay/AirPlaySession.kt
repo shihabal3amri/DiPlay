@@ -34,7 +34,7 @@ interface AirPlaySessionListener {
     fun onSessionActive(session: AirPlaySession) {}
     fun onSessionEnded(session: AirPlaySession) {}
     /**
-     * The iPhone closed the control connection after the session SETUP, and its event connection never arrived.
+     * After the session SETUP the iPhone waited for its event connection in vain and closed the control connection.
      * Called on the control thread, which holds no lock, before [onSessionEnded].
      */
     fun onEventConnectionMissing(session: AirPlaySession) {}
@@ -131,8 +131,9 @@ class AirPlaySession(
     internal val isClosed: Boolean get() = closed.get()
     private val notified = AtomicBoolean(false)
     private var eventServer: ServerSocket? = null
-    /** The event port SETUP gave the iPhone, 0 before that. Kept, like the flag below, after teardown. */
+    /** The event port SETUP gave the iPhone, 0 before that. Kept, like the two below, after teardown. */
     @Volatile private var eventPort = 0
+    @Volatile private var eventPortOpenedNanos = 0L
     @Volatile private var eventConnectionArrived = false
     private var eventSocket: Socket? = null
     private var eventCipher: ControlCipher? = null
@@ -966,6 +967,7 @@ class AirPlaySession(
     private fun openEvent(): Int {
         val server = ServerSocket(0, 50, InetAddress.getByName("::"))
         eventServer = server
+        eventPortOpenedNanos = System.nanoTime()
         eventPort = server.localPort
         spawnEvent("airplay-event-accept") { acceptEvent(server) }
         return server.localPort
@@ -989,13 +991,15 @@ class AirPlaySession(
     }
 
     /**
-     * The iPhone opens the event connection within a fraction of a second after SETUP. On a head unit whose
-     * firewall drops the event port it waits 30 s for it and then closes the control connection (#1408).
+     * The iPhone opens the event connection within a second after SETUP. On a head unit whose firewall drops
+     * the event port it waits 30 s for it and then closes the control connection (#1408). One that closes
+     * sooner had another reason, so that only leaves the line.
      */
     private fun reportMissingEventConnection(closedByIphone: Boolean) {
         if (closed.get() || eventPort == 0 || eventConnectionArrived) return
-        debugLog(StreamEndDiagnostics.eventConnectionMissing(eventPort))
-        if (!closedByIphone) return
+        val waitedMillis = (System.nanoTime() - eventPortOpenedNanos) / NANOS_PER_MILLISECOND
+        debugLog(StreamEndDiagnostics.eventConnectionMissing(eventPort, waitedMillis))
+        if (!closedByIphone || waitedMillis < EVENT_CONNECTION_MISSING_MILLIS) return
         try {
             listener.onEventConnectionMissing(this)
         } catch (error: Exception) {
@@ -1136,6 +1140,7 @@ class AirPlaySession(
         const val ZOOM_DIRECTION_IN = 0
         const val ZOOM_DIRECTION_OUT = 1
         const val EVENT_READY_POLL_MILLIS = 25L
+        const val EVENT_CONNECTION_MISSING_MILLIS = 10_000L
         const val NANOS_PER_MILLISECOND = 1_000_000L
     }
 }

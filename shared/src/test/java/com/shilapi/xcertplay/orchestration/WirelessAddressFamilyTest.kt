@@ -136,6 +136,7 @@ class WirelessAddressFamilyTest {
         attempt {
             connect(IPV4_PEER).use { iphone ->
                 iphone.setup()
+                iphone.waitForEventConnection()
                 synchronized(field<Any>("wirelessResourceLock")) {
                     val detach = thread { serviceOwner.get().detach() }
                     detach.join(5_000)
@@ -207,7 +208,10 @@ class WirelessAddressFamilyTest {
 
         /** The iPhone waits for its event connection in vain, then closes the control connection. */
         fun setupWithoutEventConnection(address: String) {
-            connect(address).use { it.setup() }
+            connect(address).use {
+                it.setup()
+                it.waitForEventConnection()
+            }
             awaitEnd()
         }
 

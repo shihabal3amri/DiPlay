@@ -3,13 +3,14 @@ package com.shilapi.xcertplay.airplay
 import java.io.Closeable
 import java.io.EOFException
 import java.net.Socket
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 
 /**
  * The iPhone's end of [session]'s control connection, past pair-verify: instead of running it, both ends get
  * fixed keys, so every request arrives encrypted as a real iPhone sends it.
  */
-internal class TestIphone(val socket: Socket, session: AirPlaySession) : Closeable {
+internal class TestIphone(val socket: Socket, private val session: AirPlaySession) : Closeable {
     private val cipher = ControlCipher(ByteArray(32) { 2 }, ByteArray(32) { 1 })
     private var encrypted = ByteArray(0)
 
@@ -22,6 +23,12 @@ internal class TestIphone(val socket: Socket, session: AirPlaySession) : Closeab
     fun setup(): Map<*, *> = BplistCodec.decode(request("SETUP", BplistCodec.encode(mapOf(
         "deviceID" to "02:00:00:00:00:03", "model" to "iPhone19,7", "timingPort" to 0L, "keepAliveLowPower" to true,
     )))) as Map<*, *>
+
+    /** Lets 30 s pass since [setup] without waiting for them: an iPhone gives up on its event connection after that. */
+    fun waitForEventConnection() {
+        val openedAt = AirPlaySession::class.java.getDeclaredField("eventPortOpenedNanos").apply { isAccessible = true }
+        openedAt.setLong(session, openedAt.getLong(session) - TimeUnit.SECONDS.toNanos(30))
+    }
 
     /** Sends one request and returns the body of DiPlay's answer. */
     fun request(method: String, body: ByteArray = ByteArray(0)): ByteArray {

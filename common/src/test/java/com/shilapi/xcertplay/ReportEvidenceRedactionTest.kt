@@ -76,7 +76,7 @@ class ReportEvidenceRedactionTest {
         with(StreamEndDiagnostics) {
             add(sessionPorts(41155, 45123, 38544))
             add(sessionPorts(41155, 45123, null))
-            add(eventConnectionMissing(41155))
+            add(eventConnectionMissing(41155, 30_108))
         }
         // #1177
         add(MediaClockTrimLines.measured(47_822, 48_000, 13_296))

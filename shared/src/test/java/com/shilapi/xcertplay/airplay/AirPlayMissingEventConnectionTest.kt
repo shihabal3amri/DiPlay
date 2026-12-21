@@ -26,10 +26,22 @@ class AirPlayMissingEventConnectionTest {
         val ports = iphone.setup()
         assertEquals(listOf("airplay SETUP ports event=${ports["eventPort"]} timing=${ports["timingPort"]} " +
             "keepAlive=${ports["keepAlivePort"]}"), logs.filter { it.startsWith("airplay SETUP ports") })
+        iphone.waitForEventConnection()
         iphone.close()
         awaitEnd()
         assertEquals(listOf("missing", "ended"), calls)
-        assertEquals(listOf("airplay control ended without an event connection eventPort=${ports["eventPort"]}"), missingLines())
+        val line = missingLines().single()
+        assertTrue(line, line.startsWith(
+            "airplay control ended without an event connection eventPort=${ports["eventPort"]} waitedMs=3"))
+    }
+
+    /** Seen in no report. Whatever makes an iPhone close at once, it did not wait for a dropped event connection. */
+    @Test fun anIphoneThatClosesSoonAfterSetupOnlyLeavesTheLine() = withIphone { iphone, _ ->
+        iphone.setup()
+        iphone.close()
+        awaitEnd()
+        assertEquals(listOf("ended"), calls)
+        assertEquals(1, missingLines().size)
     }
 
     @Test fun aSessionWhoseEventConnectionArrivedIsNotReported() = withIphone { iphone, session ->
@@ -39,6 +51,7 @@ class AirPlayMissingEventConnectionTest {
         val port = (iphone.setup()["eventPort"] as Number).toInt()
         Socket(loopback, port).use {
             await { logs.any { it.startsWith("airplay video event ready") } }
+            iphone.waitForEventConnection()
             iphone.close()
             awaitEnd()
         }
@@ -57,6 +70,7 @@ class AirPlayMissingEventConnectionTest {
 
     @Test fun aSessionDiPlayClosesItselfIsNotReported() = withIphone { iphone, session ->
         iphone.setup()
+        iphone.waitForEventConnection()
         session.close()
         awaitEnd()
         await { logs.any { it.startsWith("airplay control closing") } }
@@ -67,6 +81,7 @@ class AirPlayMissingEventConnectionTest {
 
     @Test fun aBrokenControlConnectionOnlyLeavesTheLine() = withIphone { iphone, _ ->
         iphone.setup()
+        iphone.waitForEventConnection()
         iphone.socket.setSoLinger(true, 0) // Closing now resets the connection: the network broke, the iPhone did not give up.
         iphone.close()
         awaitEnd()

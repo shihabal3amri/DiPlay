@@ -70,8 +70,8 @@ object StreamEndDiagnostics {
         "airplay SETUP ports event=$event timing=$timing keepAlive=${keepAlive ?: "none"}"
 
     /** The control connection ended, but not by DiPlay, before the iPhone had connected to [eventPort]. */
-    fun eventConnectionMissing(eventPort: Int): String =
-        "airplay control ended without an event connection eventPort=$eventPort"
+    fun eventConnectionMissing(eventPort: Int, waitedMillis: Long): String =
+        "airplay control ended without an event connection eventPort=$eventPort waitedMs=$waitedMillis"
 
     private fun errorClass(error: Throwable): String =
         error.javaClass.simpleName.ifEmpty { error.javaClass.name.substringAfterLast('.') }
