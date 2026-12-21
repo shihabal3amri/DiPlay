@@ -269,10 +269,6 @@ internal class ClusterMapPresentation(
                         GeelyClusterDisplay.matches(display, size.x, size.y)
                     }
                 }
-                // The generic non-BYD route (e.g. Q07) does NOT use this Presentation path: it
-                // launches AdbClusterActivity onto the cluster display via setLaunchDisplayId
-                // (see GenericClusterDisplay / AdbClusterRouter). findDisplay() returns null for
-                // those units, so the Activity route owns the cluster instead of a Presentation.
                 return displays.firstOrNull { display ->
                     val size = sizeOf(display)
                     DiLink4ClusterDisplay.accepts(display.name, size.x, size.y)
@@ -295,7 +291,10 @@ internal class ClusterMapPresentation(
 
         fun diagnosticReport(context: Context): String = buildString {
             appendLine("clusterEnabled=${AirPlayPersistence.loadClusterMapEnabled(context)}")
-            appendLine("genericClusterEnabled=${AirPlayPersistence.loadGenericClusterEnabled(context)}")
+            appendLine("genericClusterEnabled=${GenericClusterDisplay.isEnabled(context)} " +
+                "available=${GenericClusterDisplay.available(context)} " +
+                "chosen=${AirPlayPersistence.loadGenericClusterTarget(context)?.let { "${it.id}:${it.name} ${it.width}x${it.height}" } ?: "none"} " +
+                "present=${GenericClusterDisplay.picked(context) != null}")
             appendLine("projectionShapeRequested=${com.shilapi.xcertplay.hud.BydOutputSettings.clusterProjectionShape(context)} (request, not measured vehicle state)")
             appendLine("playerSelected=${com.shilapi.xcertplay.airplay.ClusterPlayerSettings.selected(context)}")
             appendLine("playerFitVisible=${com.shilapi.xcertplay.airplay.ClusterPlayerSettings.fitVisible(context)} (foreground only; native composition unchanged)")

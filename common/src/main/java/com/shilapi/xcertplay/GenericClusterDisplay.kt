@@ -3,10 +3,8 @@ package com.shilapi.xcertplay
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
-import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.os.Build
-import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
 import com.shilapi.xcertplay.airplay.AirPlayDisplayConfig
@@ -15,110 +13,118 @@ import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
 import com.shilapi.xcertplay.airplay.SafeAreaRect
 
 /**
- * Generic cluster/HUD route for head units that are not BYD DiLink or Geely — for example the
- * Q07 and other aftermarket "Android for car" units.
+ * Cluster route for head units that are neither BYD nor Geely and expose the instrument display to apps as
+ * an ordinary second screen. It was written for the Changan Qiyuan Q07 and has not been confirmed on a car.
  *
- * Unlike [DiLink4ClusterDisplay] (one OEM surface name + geometry, launched over ADB) and the
- * Geely / DiLink 5 routes, this reaches the cluster the way an independent nav app does and the
- * way the Q07's own nav app was observed to (decompiled from EzNav 2.7.3, see
- * docs — EzNav-Q07-mechanism-REA):
+ * The driver turns the route on and chooses the display from a list in Settings. DiPlay then starts its
+ * cluster window ([AdbClusterActivity]) on that display with `ActivityOptions.setLaunchDisplayId`: no ADB
+ * and no vendor service. The stream, turn card, speedometer, music overlay and safe-area editor are the
+ * existing cluster pipeline ([ClusterActivityOutput] / [AdbClusterRouter]).
  *
- *  1. enumerate **every** display from [DisplayManager.getDisplays] — NOT only the
- *     presentation-category list — and skip the main screen (id 0);
- *  2. choose the cluster by the driver-pinned resolution if set, else the sole secondary display,
- *     else the widest-aspect one (clusters are far wider than 16:9);
- *  3. launch DiPlay's existing cluster Activity ([AdbClusterActivity]) onto that display with
- *     `ActivityOptions.setLaunchDisplayId` and no ADB.
- *
- * The render surface, stream sizing, turn card, speedometer, music overlay and safe-area editor
- * are DiPlay's existing cluster pipeline (driven through [ClusterActivityOutput] /
- * [AdbClusterRouter]); only the display discovery and the launch transport are new here.
- *
- * It is opt-in ([AirPlayPersistence.loadGenericClusterEnabled]) and never auto-selects, so BYD and
- * Geely units keep their measured route and no unit silently projects onto a passenger screen.
+ * Nothing is chosen for the driver. A wide aspect ratio or being the only other display does not identify
+ * a cluster ([DiLink4ClusterDisplay] warns about the same), and a wrong pick would cover a passenger screen.
+ * BYD and Geely units keep their measured routes and never take this one, whatever is saved.
  */
 internal object GenericClusterDisplay {
     private const val TAG = "DiPlay-Cluster"
 
-    fun isEnabled(context: Context): Boolean = AirPlayPersistence.loadGenericClusterEnabled(context)
-
-    /** Real pixel size of [display] via getRealMetrics (what the cluster panel actually reports). */
-    private fun realSize(display: Display): Pair<Int, Int> {
-        val dm = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        display.getRealMetrics(dm)
-        return dm.widthPixels to dm.heightPixels
+    /** What the choice looks at, as plain values so that it can be tested without a display. */
+    data class Candidate(val id: Int, val name: String, val width: Int, val height: Int, val flags: Int,
+        val valid: Boolean = true) {
+        /** The line the driver chooses from in Settings. */
+        fun label(): String = "$name, $width×$height (ID $id)"
     }
 
-    private fun aspect(size: Pair<Int, Int>): Double {
-        val (w, h) = size
-        if (w <= 0 || h <= 0) return 0.0
-        return maxOf(w, h).toDouble() / minOf(w, h)
-    }
+    /** The driver's choice: one display, with the name and size it had in the list. */
+    data class Target(val id: Int, val name: String, val width: Int, val height: Int)
 
     /**
-     * The cluster display id, or a value <= 0 when none is found. Scans all displays (skipping the
-     * main screen), then applies the preference order above. This is the EzNav-equivalent of
-     * `DisplayManager.getDisplays()` + pick-by-resolution.
+     * Whether this head unit may use the route at all. `setLaunchDisplayId` needs Android 8, and BYD and
+     * Geely units have their own measured routes, which this one must not replace.
      */
-    fun pickDisplayId(context: Context): Int {
-        val dm = context.getSystemService(DisplayManager::class.java) ?: return -1
-        val all = dm.displays.orEmpty()
-        // Log every display so a single logcat reveals the panel to target. Mirrors the
-        // reference nav app: the only hard filter is "not the main screen" (id 0).
-        all.forEach { d ->
-            val (w, h) = realSize(d)
-            Log.i(TAG, "display id=${d.displayId} name=${d.name} ${w}x${h} flags=${d.flags} valid=${d.isValid}")
-        }
-        val candidates = all.filter { d ->
-            d.displayId != Display.DEFAULT_DISPLAY && realSize(d).let { it.first > 0 && it.second > 0 }
-        }
-        if (candidates.isEmpty()) { Log.w(TAG, "no secondary display found"); return -1 }
+    fun available(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        !GeelyClusterDisplay.supported() && !AdbClusterRouter.bydHeadUnit(context)
 
-        AirPlayPersistence.loadGenericClusterTarget(context)?.let { (w, h) ->
-            candidates.firstOrNull { realSize(it) == (w to h) }?.let {
-                Log.i(TAG, "picked pinned ${w}x${h} -> display ${it.displayId}"); return it.displayId
-            }
-        }
-        candidates.singleOrNull()?.let {
-            Log.i(TAG, "picked sole secondary -> display ${it.displayId}"); return it.displayId
-        }
-        return candidates.maxWithOrNull(
-            compareBy({ aspect(realSize(it)) }, { realSize(it).first }),
-        )?.also { Log.i(TAG, "picked widest secondary -> display ${it.displayId}") }?.displayId ?: -1
-    }
+    /** A saved switch (for example from an imported backup) does nothing on a unit the route is not for. */
+    fun isEnabled(context: Context): Boolean =
+        AirPlayPersistence.loadGenericClusterEnabled(context) && available(context)
 
-    /** Real pixel size of the display this route would target, or null when none is found. */
-    fun pickedSize(context: Context): Point? {
-        val id = pickDisplayId(context)
-        if (id <= 0) return null
-        val dm = context.getSystemService(DisplayManager::class.java) ?: return null
-        val display = dm.displays.orEmpty().firstOrNull { it.displayId == id } ?: return null
-        val (w, h) = realSize(display)
-        return if (w > 0 && h > 0) Point(w, h) else null
+    /**
+     * Displays an ordinary app may start a window on: not the centre screen, not another app's private
+     * (virtual) display, and still attached.
+     */
+    fun eligible(all: List<Candidate>): List<Candidate> = all.filter {
+        it.id != Display.DEFAULT_DISPLAY && it.valid && it.width > 0 && it.height > 0 &&
+            (it.flags and Display.FLAG_PRIVATE) == 0
     }
 
     /**
-     * CarPlay cluster stream sized to the actual cluster panel (not the fixed BYD 1920x720),
-     * with the driver's safe area and marker applied — the generic equivalent of
-     * [DiLink4ClusterDisplay.streamConfig]. Returns null when no cluster display is found.
+     * The chosen display, only while it is there as it was chosen; never another one in its place. Android
+     * hands out display ids in the order displays appear, so an id alone can name another screen after a restart.
+     */
+    fun pick(all: List<Candidate>, target: Target?): Candidate? = target?.let { chosen ->
+        eligible(all).firstOrNull { Target(it.id, it.name, it.width, it.height) == chosen }
+    }
+
+    fun candidates(context: Context): List<Candidate> =
+        context.getSystemService(DisplayManager::class.java)?.displays.orEmpty().map { display ->
+            val size = ClusterMapPresentation.sizeOf(display)
+            Candidate(display.displayId, display.name.orEmpty(), size.x, size.y, display.flags, display.isValid)
+        }
+
+    fun picked(context: Context): Candidate? =
+        pick(candidates(context), AirPlayPersistence.loadGenericClusterTarget(context))
+
+    // Two decoders run at once, and a second screen can be far larger than a cluster stream needs.
+    private const val MAX_STREAM_WIDTH = 1920
+    private const val MAX_STREAM_HEIGHT = 1080
+
+    /**
+     * Stream 111 in the shape of a [width] x [height] panel. Like the other full-panel routes it is the
+     * panel's own size (the map size presets are hidden for them), made smaller only for a screen that is
+     * larger than a cluster stream. The safe-area editor and the rectangle it saves use the 1920x720
+     * reference frame on every route, so the rectangle is scaled from there, not read as panel pixels.
      */
     fun streamConfig(
-        context: Context,
+        width: Int,
+        height: Int,
         content: CarPlayClusterDisplay.Content,
         safeAreaRect: SafeAreaRect? = null,
         markerXPercent: Int? = null,
         markerYPercent: Int? = null,
-        scalePercent: Int = 100,
-    ): AirPlayDisplayConfig? {
-        val size = pickedSize(context) ?: return null
+    ): AirPlayDisplayConfig {
+        require(width > 0 && height > 0) { "Panel dimensions must be positive" }
+        val scale = minOf(100, MAX_STREAM_WIDTH * 100 / width, MAX_STREAM_HEIGHT * 100 / height)
         val config = CarPlayClusterDisplay.config(
-            size.x, size.y, scalePercent = scalePercent, content = content,
+            width, height, scalePercent = scale, content = content,
             markerXPercent = markerXPercent, markerYPercent = markerYPercent,
         )
-        return if (safeAreaRect == null) config
-        else config.copy(safeArea = AirPlaySafeArea.toInsets(safeAreaRect, size.x, size.y, size.x, size.y))
+        return if (safeAreaRect == null) config else config.copy(safeArea = AirPlaySafeArea.toInsets(safeAreaRect,
+            DiLink4ClusterDisplay.STREAM_WIDTH, DiLink4ClusterDisplay.STREAM_HEIGHT, config.widthPixels, config.heightPixels))
     }
+
+    /** The stream for the chosen display with the driver's cluster settings; null while it is not there. */
+    fun streamConfig(context: Context): AirPlayDisplayConfig? = picked(context)?.let { display ->
+        streamConfig(display.width, display.height, AirPlayPersistence.loadClusterContent(context),
+            safeAreaRect = AirPlayPersistence.loadClusterSafeAreaRect(context),
+            markerXPercent = AirPlayPersistence.loadClusterMarkerXPercent(context),
+            markerYPercent = AirPlayPersistence.loadClusterMarkerYPercent(context))
+    }
+
+    /**
+     * The display the route's window opened on when that was not the chosen one, so the system does not
+     * honour the launch display here. Asking again every five seconds would put a window over the centre
+     * screen each time, so the route stays quiet until the settings change, the driver taps the retry button or DiPlay restarts.
+     */
+    @Volatile var misplacedOn: Int? = null
+        private set
+
+    fun windowMisplaced(display: Int) {
+        misplacedOn = display
+        Log.w(TAG, "generic cluster: the window opened on display $display, not on the chosen one; not trying again")
+    }
+
+    fun forgetMisplaced() { misplacedOn = null }
 
     /**
      * Starts [AdbClusterActivity] on the chosen display the way any app targets a second screen, with no ADB.
@@ -131,11 +137,16 @@ internal object GenericClusterDisplay {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return AdbClusterRouter.Result(false, report.append("needs Android 8 (API 26); this is API ${Build.VERSION.SDK_INT}\n").toString())
         }
-        val display = pickDisplayId(context)
-        report.append("routeTarget=${if (display > 0) display else "none"}\n")
-        if (display <= 0 || !prepare(display)) {
-            return AdbClusterRouter.Result(false, report.append("no target display\n").toString())
+        val display = picked(context)?.id
+        report.append("routeTarget=${display ?: "none"}\n")
+        if (display == null) {
+            return AdbClusterRouter.Result(false, report.append("the chosen display is not there; choose it in Settings\n").toString())
         }
+        misplacedOn?.let { landed ->
+            return AdbClusterRouter.Result(false, report.append("the window opened on display $landed, not on the " +
+                "chosen one; not trying again until the settings change or a manual retry\n").toString())
+        }
+        if (!prepare(display)) return AdbClusterRouter.Result(false, report.append("launch superseded\n").toString())
         return try {
             // A new task and a new window for every launch, as the ADB route starts it (-f 0x18000000): each
             // window reads its own token in onCreate, and ClusterActivityOutput closes the one it replaces.

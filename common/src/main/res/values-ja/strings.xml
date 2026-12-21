@@ -1113,6 +1113,9 @@
     <string name="settings_wifi_direct_unavailable">利用不可</string>
     <string name="settings_wifi_direct_unsupported_help">「接続設定」で「車載ホットスポット」または「既存のWi-Fi／同一LAN」を選んでから再試行してください。</string>
     <string name="wired_teardown_pending">USBの終了処理が続いています。iPhoneを外して待ち、「%1$s」をタップしてください。</string>
-    <string name="generic_cluster_mode">非BYD車機向け汎用クラスター — Q07（実験的機能）</string>
-    <string name="generic_cluster_description">非BYD/非Geely車機向け：ADBなしでiPhoneのクラスターマップをセカンダリーディスプレイに表示します。オンにしてiPhoneを再接続し、セーフエリアを設定して車両本体のギア/パーキング表示が隠れないようにします。</string>
+    <string name="settings_generic_cluster_mode">2つ目のディスプレイにメーター地図を表示（実験的機能）</string>
+    <string name="settings_generic_cluster_description">BYD・Geely以外の車載端末で、メーターが通常の2つ目のディスプレイになっている場合向けです。下で選んだディスプレイに、iPhoneのメーター地図をADBなしで全画面のウィンドウとして開きます。このウィンドウは、クルマがそのディスプレイに表示している内容をすべて覆います。車速や警告灯が見えなくなる場合はオフにしてください。実車ではまだ確認されていません。CarPlayを再接続します。</string>
+    <string name="settings_generic_cluster_display">メーター地図を表示するディスプレイ</string>
+    <string name="settings_generic_cluster_display_none">未選択</string>
+    <string name="settings_generic_cluster_no_display">この車載端末には、アプリが使える2つ目のディスプレイが見つかりません。</string>
 </resources>

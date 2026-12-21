@@ -657,8 +657,11 @@
     <string name="adb_cluster_activity_label">Cluster Map</string>
     <string name="adb_cluster_activity_mode">DiLink 4 cluster video via ADB (experimental)</string>
     <string name="adb_cluster_activity_description">Launch the map directly on the verified cluster display through internal ADB. Authorize ADB, then reconnect the iPhone.</string>
-    <string name="generic_cluster_mode">Generic cluster for non-BYD units — Q07 (experimental)</string>
-    <string name="generic_cluster_description">For non-BYD/non-Geely head units: draw the iPhone cluster map on a secondary display with no ADB. Turn on, reconnect the iPhone, then set the safe area so the car\'s own gear/park readouts stay visible.</string>
+    <string name="settings_generic_cluster_mode">Cluster map on a second display (experimental)</string>
+    <string name="settings_generic_cluster_description">For head units other than BYD and Geely whose instrument display is an ordinary second screen. DiPlay opens the iPhone\'s cluster map as a full-screen window on the display you choose below, without ADB. The window covers whatever the car shows there: if the speed or warning lights disappear, turn this off. Not confirmed on a car yet. Reconnects CarPlay.</string>
+    <string name="settings_generic_cluster_display">Display for the cluster map</string>
+    <string name="settings_generic_cluster_display_none">Not chosen</string>
+    <string name="settings_generic_cluster_no_display">No second display that apps can use was found on this head unit.</string>
     <string name="adb_cluster_authorize">Authorize ADB / retry cluster routing</string>
     <string name="adb_cluster_open">Retry cluster map</string>
     <string name="adb_cluster_routing">Launching cluster map through ADB…</string>

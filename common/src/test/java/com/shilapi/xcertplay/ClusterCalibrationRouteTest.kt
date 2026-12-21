@@ -99,6 +99,19 @@ internal class ClusterCalibrationRouteTest {
         assertTrue(window.isFinishing)
     }
 
+    // Only the second-display route closes a window that is not on its display any more; BYD's projection
+    // display is another app's virtual display and takes its windows with it.
+    @Test fun aDiLink4WindowIsNotClosedByAConfigurationChange() {
+        val token = preview(Any())
+        val window = Robolectric.buildActivity(AdbClusterActivity::class.java).get()
+        assertTrue(ClusterActivityOutput.confirm(window, token, 7))
+
+        window.onConfigurationChanged(window.resources.configuration)
+
+        assertFalse(window.isFinishing)
+        assertTrue(ClusterActivityOutput.hasConfirmedRoute())
+    }
+
     @Implements(AdbClusterRouter::class, isInAndroidSdk = false)
     class Router {
         @Implementation fun launch(context: Context, token: String, holdStockMap: Boolean,

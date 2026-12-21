@@ -1596,7 +1596,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             if (AdbClusterRouter.enabled(this) && ClusterActivityOutput.hasConfirmedRoute() &&
                 !adbClusterConfigured && controller != null) {
                 ClusterActivityOutput.setStreamActive(false)
-                reconnectAfterLoss("DiLink 4 cluster confirmed; requesting its native stream")
+                reconnectAfterLoss((if (GenericClusterDisplay.isEnabled(this)) "Second-display" else "DiLink 4") +
+                    " cluster confirmed; requesting its native stream")
             } else if (clusterOutputReady() && !playerMode()) sink?.setSurface(SCREEN_TYPE_ALT, surface)
         }
         updateClusterMapShown()
@@ -1633,25 +1634,26 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (adbTargetMissing) appendLog("Cluster activity: the last route probe found no cluster display " +
             "(routeTarget=none; ${AdbClusterRouter.missingProbes} probes over " +
             "${AdbClusterRouter.missingSpanMillis / 1000} s, none found it this run); not requesting the 1920x720 stream")
+        // The second display the driver chose: the stream has that panel's shape, not BYD's fixed 1920x720.
+        // While the chosen display is not there, this unit gets the stream a unit without a cluster gets.
+        val genericCluster = GenericClusterDisplay.isEnabled(this) && AdbClusterRouter.enabled(this)
+        if (genericCluster) {
+            val stream = GenericClusterDisplay.streamConfig(this)
+            if (stream == null) {
+                appendLog("Cluster activity (second display): the chosen display is not there; not requesting its stream")
+            } else {
+                adbClusterConfigured = true
+                clusterStreamOnDisplay = true
+                MapMirrors.streamAspect = stream.widthPixels.toDouble() / stream.heightPixels
+                appendLog("Cluster activity (second display): requesting stream 111 at " +
+                    "${stream.widthPixels}x${stream.heightPixels}; safeArea=${stream.safeArea}; started without ADB")
+                return stream
+            }
+        }
         // 已选择的 ADB 路由使用固定尺寸，无需启动仪表 Activity 才能准备流参数。
-        if (!adbTargetMissing && AdbClusterRouter.enabled(this)) {
+        if (!adbTargetMissing && !genericCluster && AdbClusterRouter.enabled(this)) {
             adbClusterConfigured = true
             clusterStreamOnDisplay = true
-            // Generic non-BYD route (e.g. Q07): size the stream to the real cluster panel, not the
-            // fixed BYD 1920x720. The activity scales the stream to the panel either way, but a
-            // panel-matched stream keeps the correct aspect and safe area.
-            if (GenericClusterDisplay.isEnabled(this)) {
-                GenericClusterDisplay.streamConfig(this,
-                    AirPlayPersistence.loadClusterContent(this),
-                    safeAreaRect = AirPlayPersistence.loadClusterSafeAreaRect(this),
-                    markerXPercent = AirPlayPersistence.loadClusterMarkerXPercent(this),
-                    markerYPercent = AirPlayPersistence.loadClusterMarkerYPercent(this),
-                    scalePercent = AirPlayPersistence.loadClusterMapScalePercent(this))?.let {
-                    MapMirrors.streamAspect = it.widthPixels.toDouble() / it.heightPixels
-                    appendLog("Cluster activity (generic): requesting stream 111 at ${it.widthPixels}x${it.heightPixels}; safeArea=${it.safeArea}; no-ADB display task")
-                    return it
-                }
-            }
             return DiLink4ClusterDisplay.streamConfig(AirPlayPersistence.loadClusterContent(this),
                 safeAreaRect = AirPlayPersistence.loadClusterSafeAreaRect(this),
                 markerXPercent = AirPlayPersistence.loadClusterMarkerXPercent(this),
@@ -5676,9 +5678,13 @@ open class CarPlayHostActivity : ComponentActivity() {
             return false
         }
         displayDiagnosticAttempt = DisplayDiagnosticSnapshot.currentAttempt(this)
-        adbClusterConfigured = AdbClusterRouter.enabled(this) && (GenericClusterDisplay.isEnabled(this) ||
-            snapshot.controller.configuredClusterSize() ==
-            (DiLink4ClusterDisplay.STREAM_WIDTH to DiLink4ClusterDisplay.STREAM_HEIGHT))
+        // The stream the independent cluster window needs: BYD's 1920x720, or the chosen second display's own.
+        // A session whose stream 111 is another size is reconnected once that window confirms its display.
+        val windowStream = if (GenericClusterDisplay.isEnabled(this)) {
+            GenericClusterDisplay.streamConfig(this)?.let { it.widthPixels to it.heightPixels }
+        } else DiLink4ClusterDisplay.STREAM_WIDTH to DiLink4ClusterDisplay.STREAM_HEIGHT
+        adbClusterConfigured = AdbClusterRouter.enabled(this) && windowStream != null &&
+            snapshot.controller.configuredClusterSize() == windowStream
         controller = snapshot.controller
         updateClusterMapShown()
         // The host that started the session closed its log; video lines now belong in this one.

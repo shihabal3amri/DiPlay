@@ -1101,4 +1101,9 @@
     <string name="settings_wifi_direct_unavailable">Non disponibile</string>
     <string name="settings_wifi_direct_unsupported_help">In Configurazione connessione scegli Hotspot integrato dell’auto o Wi-Fi esistente / Stessa LAN, poi riprova.</string>
     <string name="wired_teardown_pending">La pulizia USB è ancora in corso. Scollega l’iPhone, attendi e tocca «%1$s».</string>
+    <string name="settings_generic_cluster_mode">Mappa del quadro strumenti su un secondo schermo (sperimentale)</string>
+    <string name="settings_generic_cluster_description">Per le head unit diverse da BYD e Geely in cui il quadro strumenti è un normale secondo schermo. DiPlay apre la mappa del quadro strumenti dell’iPhone in una finestra a schermo intero sullo schermo scelto qui sotto, senza ADB. La finestra copre tutto ciò che l’auto mostra lì: se la velocità o le spie di avviso scompaiono, disattiva questa opzione. Non ancora confermato su un’auto. Riconnette CarPlay.</string>
+    <string name="settings_generic_cluster_display">Schermo per la mappa del quadro strumenti</string>
+    <string name="settings_generic_cluster_display_none">Non scelto</string>
+    <string name="settings_generic_cluster_no_display">Su questa head unit non è stato trovato un secondo schermo utilizzabile dalle app.</string>
 </resources>

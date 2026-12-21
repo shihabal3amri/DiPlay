@@ -104,6 +104,8 @@ object AirPlayPersistence {
      */
     private const val KEY_CLUSTER_PROJECTION_HELD = "geely_cluster_projection_held"
     private const val KEY_ADB_CLUSTER_ACTIVITY = "adb_cluster_activity_enabled"
+    // Listed in SettingsBackupCodec next to the two DiLink 4 route switches, so a backup carries all three.
+    private const val KEY_GENERIC_CLUSTER = "generic_cluster_enabled"
     private const val KEY_CENTER_MAP_OVERLAY = "center_map_overlay"
     private const val KEY_CENTER_MAP_AUTO_HIDE = "center_map_auto_hide"
     private const val KEY_LAUNCHER_MAP_SHARING = "launcher_map_sharing"
@@ -969,7 +971,7 @@ object AirPlayPersistence {
         val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_ADB_CLUSTER_ACTIVITY, enabled)
             .putBoolean("platform21_cluster_enabled", false)
-        if (enabled) edit.putBoolean(KEY_CLUSTER_MAP, true).putBoolean("generic_cluster_enabled", false)
+        if (enabled) edit.putBoolean(KEY_CLUSTER_MAP, true).putBoolean(KEY_GENERIC_CLUSTER, false)
         edit.apply()
     }
 
@@ -984,7 +986,7 @@ object AirPlayPersistence {
         val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("platform21_cluster_enabled", enabled)
         if (enabled) edit.putBoolean(KEY_CLUSTER_MAP, true).putBoolean(KEY_ADB_CLUSTER_ACTIVITY, false)
-            .putBoolean("generic_cluster_enabled", false)
+            .putBoolean(KEY_GENERIC_CLUSTER, false)
         edit.apply()
     }
 
@@ -1000,34 +1002,45 @@ object AirPlayPersistence {
     }
 
     /**
-     * Generic cluster route for non-BYD/non-Geely units (e.g. Q07): render DiPlay's CarPlay
-     * cluster stream on a secondary display via a no-ADB setLaunchDisplayId Activity launch.
-     * Mutually exclusive with the BYD ADB / Platform-21 routes.
+     * The cluster map as a window on a second display the driver chooses ([GenericClusterDisplay]), for head
+     * units that are neither BYD nor Geely. A saved DiLink 4 route switch wins over this one, so an imported
+     * backup can never leave two routes on: the routes exclude each other when read, not only when saved.
      */
-    fun loadGenericClusterEnabled(context: Context): Boolean = loadClusterMapEnabled(context) &&
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("generic_cluster_enabled", false)
+    fun loadGenericClusterEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_CLUSTER_MAP, false) && prefs.getBoolean(KEY_GENERIC_CLUSTER, false) &&
+            !prefs.getBoolean(KEY_ADB_CLUSTER_ACTIVITY, false) && !prefs.getBoolean("platform21_cluster_enabled", false)
+    }
 
     fun saveGenericClusterEnabled(context: Context, enabled: Boolean) {
         val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean("generic_cluster_enabled", enabled)
+            .putBoolean(KEY_GENERIC_CLUSTER, enabled)
         if (enabled) edit.putBoolean(KEY_CLUSTER_MAP, true)
             .putBoolean(KEY_ADB_CLUSTER_ACTIVITY, false)
             .putBoolean("platform21_cluster_enabled", false)
         edit.apply()
     }
 
-    /** Optional driver-pinned cluster resolution, to disambiguate units with several secondary displays. */
-    fun loadGenericClusterTarget(context: Context): Pair<Int, Int>? {
+    /**
+     * The display the driver chose for that route. It describes one head unit, so unlike the switch it stays
+     * out of a settings backup.
+     */
+    internal fun loadGenericClusterTarget(context: Context): GenericClusterDisplay.Target? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val w = prefs.getInt("generic_cluster_width", 0)
-        val h = prefs.getInt("generic_cluster_height", 0)
-        return if (w > 0 && h > 0) w to h else null
+        val id = prefs.getInt("generic_cluster_display_id", 0)
+        val name = prefs.getString("generic_cluster_display_name", null).orEmpty()
+        val width = prefs.getInt("generic_cluster_display_width", 0)
+        val height = prefs.getInt("generic_cluster_display_height", 0)
+        return if (id > 0 && width > 0 && height > 0) GenericClusterDisplay.Target(id, name, width, height) else null
     }
 
-    fun saveGenericClusterTarget(context: Context, widthPixels: Int, heightPixels: Int) {
+    /** Null forgets the choice; the route then shows nothing until the driver chooses again. */
+    internal fun saveGenericClusterTarget(context: Context, display: GenericClusterDisplay.Candidate?) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt("generic_cluster_width", widthPixels.coerceAtLeast(0))
-            .putInt("generic_cluster_height", heightPixels.coerceAtLeast(0))
+            .putInt("generic_cluster_display_id", display?.id ?: 0)
+            .putString("generic_cluster_display_name", display?.name)
+            .putInt("generic_cluster_display_width", display?.width ?: 0)
+            .putInt("generic_cluster_display_height", display?.height ?: 0)
             .apply()
     }
 

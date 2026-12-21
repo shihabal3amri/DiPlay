@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import android.graphics.drawable.ColorDrawable
@@ -79,9 +80,18 @@ class AdbClusterActivity : Activity() {
         }
         root.addView(safeAreaPreview, FrameLayout.LayoutParams(-1, -1))
         setContentView(ClusterDashboardView(this, root, onPlayerShown = { ClusterActivityOutput.presented(this) }, legacyBounds = legacy))
+        val generic = GenericClusterDisplay.isEnabled(this)
+        // A window re-created after its display went away says nothing about where a launch lands.
+        val freshLaunch = savedInstanceState == null
         root.post {
             val attached = root.display?.displayId ?: -1
-            if (attached > 0 && !legacy) confirmDisplay(token, attached)
+            // The second-display route has no ADB to ask where its window went: a window that is not on the
+            // chosen display closes here, and after a fresh launch landed elsewhere the route does not start
+            // another one over the centre screen.
+            if (generic && freshLaunch && attached >= 0 && ClusterActivityOutput.misplaced(token, attached)) {
+                GenericClusterDisplay.windowMisplaced(attached)
+            }
+            if (generic || (attached > 0 && !legacy)) confirmDisplay(token, attached)
             else Thread({
                 val verified = AdbClusterRouter.verify(applicationContext, taskId)
                 runOnUiThread { confirmDisplay(token, verified ?: -1) }
@@ -126,6 +136,15 @@ class AdbClusterActivity : Activity() {
     }
 
     internal fun route() { ClusterActivityOutput.retry() }
+
+    // Android hands the windows of a public display that goes away to the centre screen. The second-display
+    // route's window must not stay there over CarPlay; the route starts it again when its display is back.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        @Suppress("DEPRECATION")
+        val display = windowManager.defaultDisplay.displayId
+        if (GenericClusterDisplay.isEnabled(this) && ClusterActivityOutput.displaced(this, display)) finish()
+    }
 
     // Losing focus must not detach stream 111. The texture owns the rendering lifetime.
     override fun onDestroy() {
@@ -173,6 +192,12 @@ internal object ClusterActivityOutput {
     fun acceptsToken(token: String?): Boolean = token != null && token == launchToken && (hostOwner != null || previewHost.get() != null)
     fun hasConfirmedRoute(): Boolean = activity.get()?.let { !it.isFinishing && !it.isDestroyed } == true &&
         expectedDisplay > 0
+    /** The current launch named a display, and its window is on [display] instead. */
+    fun misplaced(token: String?, display: Int): Boolean =
+        acceptsToken(token) && expectedDisplay > 0 && display != expectedDisplay
+    /** The confirmed [window] is now on [display], which is not the one its route named. */
+    fun displaced(window: AdbClusterActivity, display: Int): Boolean =
+        activity.get() === window && expectedDisplay > 0 && display != expectedDisplay
     /** A launch is running, or the shell accepted it and the window has not confirmed its display yet. */
     fun routeSettling(): Boolean = !hasConfirmedRoute() && (launchPending || (launchToken != null && expectedDisplay > 0))
     fun confirm(window: AdbClusterActivity, token: String?, display: Int): Boolean {
@@ -186,7 +211,8 @@ internal object ClusterActivityOutput {
         return true
     }
     fun retry(force: Boolean = false) {
-        if (force) legacyPresented = false
+        // The driver asked: also try a second display again whose window once opened elsewhere.
+        if (force) { legacyPresented = false; GenericClusterDisplay.forgetMisplaced() }
         main.removeCallbacks(retryTick)
         val host = launchHost.get() ?: return
         if (AirPlayPersistence.loadLegacyClusterEnabled(host) && legacyPresented) return
@@ -330,6 +356,7 @@ internal object ClusterActivityOutput {
     /** Settings may change while the projection host is paused. Stop its old lease immediately. */
     fun stopForSettings() {
         AdbClusterRouter.forgetMissingTarget()
+        GenericClusterDisplay.forgetMisplaced()
         closeRoute()
     }
 

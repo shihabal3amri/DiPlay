@@ -1111,4 +1111,9 @@
     <string name="settings_wifi_direct_unavailable">Não disponível</string>
     <string name="settings_wifi_direct_unsupported_help">Escolha Hotspot interno do carro ou Wi-Fi existente / Mesma LAN em Configuração de conexão e tente de novo.</string>
     <string name="wired_teardown_pending">A limpeza do USB ainda está em andamento. Desconecte o iPhone, aguarde e toque em %1$s.</string>
+    <string name="settings_generic_cluster_mode">Mapa do cluster em uma segunda tela (experimental)</string>
+    <string name="settings_generic_cluster_description">Para centrais que não são BYD nem Geely e em que o painel de instrumentos é uma segunda tela comum. O DiPlay abre o mapa do cluster do iPhone em uma janela em tela cheia na tela escolhida abaixo, sem ADB. A janela cobre tudo o que o carro mostra ali: se a velocidade ou as luzes de advertência sumirem, desative esta opção. Ainda não confirmado em um carro. Reconecta o CarPlay.</string>
+    <string name="settings_generic_cluster_display">Tela para o mapa do cluster</string>
+    <string name="settings_generic_cluster_display_none">Não escolhida</string>
+    <string name="settings_generic_cluster_no_display">Nenhuma segunda tela que os apps possam usar foi encontrada nesta central.</string>
 </resources>

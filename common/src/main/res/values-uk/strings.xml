@@ -1023,4 +1023,9 @@
     <string name="settings_wifi_direct_unavailable">Недоступно</string>
     <string name="settings_wifi_direct_unsupported_help">У розділі «Налаштування підключення» виберіть «Вбудована точка доступу автомобіля» або «Наявна Wi-Fi / Одна LAN» і повторіть спробу.</string>
     <string name="wired_teardown_pending">Завершення роботи USB ще триває. Від’єднайте iPhone, зачекайте та натисніть «%1$s».</string>
+    <string name="settings_generic_cluster_mode">Карта панелі приладів на другому екрані (експериментально)</string>
+    <string name="settings_generic_cluster_description">Для головних пристроїв, окрім BYD і Geely, де панель приладів — звичайний другий екран. DiPlay відкриває карту панелі приладів з iPhone у повноекранному вікні на екрані, вибраному нижче, без ADB. Вікно закриває все, що автомобіль показує на цьому екрані: якщо швидкість або сигнальні лампи зникли, вимкніть цю функцію. На автомобілі ще не перевірено. CarPlay перепідключиться.</string>
+    <string name="settings_generic_cluster_display">Екран для карти панелі приладів</string>
+    <string name="settings_generic_cluster_display_none">Не вибрано</string>
+    <string name="settings_generic_cluster_no_display">На цьому головному пристрої не знайдено другого екрана, доступного програмам.</string>
 </resources>
