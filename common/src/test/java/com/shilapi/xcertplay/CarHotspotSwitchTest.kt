@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay
 
+import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.os.Looper
 import android.view.View
@@ -9,6 +10,7 @@ import android.widget.Switch
 import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.BydAdbAccess
+import com.shilapi.xcertplay.hud.BydBluetoothSuspend
 import com.shilapi.xcertplay.hud.BydOutputSettings
 import com.shilapi.xcertplay.hud.BydVehicleFieldStore
 import com.shilapi.xcertplay.network.CarHotspotSettings
@@ -31,6 +33,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowToast
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en", manifest = Config.NONE, shadows = [CarHotspotSwitchTest.Grant::class,
@@ -56,6 +59,8 @@ class CarHotspotSwitchTest {
         StatusCheck.workers.clear()
         Grant.allowed = CarHotspotSetup.Permission.entries.toSet()
         Grant.access = LocalAdb.Access.READY
+        // On already: the "Turn on Bluetooth automatically" switch then sends no ADB command to this computer.
+        shadowOf(BluetoothAdapter.getDefaultAdapter()).setEnabled(true)
         activity = Robolectric.buildActivity(DiPlayActivity::class.java).get()
         activity.setTheme(android.R.style.Theme_Material_NoActionBar)
         AirPlayPersistence.saveWirelessHotspotMode(activity, WirelessHotspotMode.MANUAL)
@@ -70,6 +75,8 @@ class CarHotspotSwitchTest {
         Grant.worker?.join(3_000)
         StatusCheck.workers.forEach { it.join(3_000) }
         shadowOf(Looper.getMainLooper()).idle()
+        Thread.getAllStackTraces().keys.filter { it.name == "diplay-bt-auto-on" }.forEach { it.join(3_000) }
+        ReflectionHelpers.setStaticField(BydBluetoothSuspend::class.java, "sleptWhenRadioWasOn", null)
         CarPlayBackgroundSession.clear()
         BydVehicleFieldStore.clearMemoryForTests()
     }

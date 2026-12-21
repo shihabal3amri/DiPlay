@@ -597,6 +597,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     /**
      * Settings → Connection → "Turn on Bluetooth automatically" (#918). A connection start does this too, but the
      * iPhone chooser and the start-up question list the paired iPhones only while Bluetooth is on.
+     *
+     * Also runs as the switch goes on: it notes a radio that is on then, and only a radio that DiPlay saw on
+     * counts as turned off by the driver when it is off later.
      */
     private fun turnOnBluetooth() {
         if (!AirPlayPersistence.loadBluetoothAutoOn(this)) return
@@ -1860,12 +1863,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     bluetoothAutoConnectPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
                 } else if (enabled && DiPlayPreferences.phoneAddress(this) == null) choosePhone()
             }
-            // Takes effect when DiPlay next opens or wireless CarPlay next starts; a running session is not touched.
             // From Android 13 on an app cannot turn Bluetooth on itself (BluetoothRadioRequest.adapterAllowed).
             adbToggle(card, R.string.settings_bluetooth_auto_on, R.string.settings_bluetooth_auto_on_description,
                 read = { AirPlayPersistence.loadBluetoothAutoOn(this) },
                 needsAdb = { Build.VERSION.SDK_INT >= 33 }) {
                 AirPlayPersistence.saveBluetoothAutoOn(this, it)
+                turnOnBluetooth()
             }
             val connectionModes = DefaultConnectionMode.entries
             choice(card, getString(R.string.default_connection_mode), listOf(
@@ -2754,7 +2757,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     backupSummary = if (outcome.invalid) getString(R.string.backup_import_invalid)
                     else getString(R.string.backup_summary, outcome.applied, outcome.skipped)
-                    if (!outcome.invalid && outcome.applied > 0) markReconnectNeeded()
+                    if (!outcome.invalid && outcome.applied > 0) {
+                        markReconnectNeeded()
+                        turnOnBluetooth() // the backup may have turned its switch on
+                    }
                     render()
                 }
             }
