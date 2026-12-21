@@ -133,6 +133,13 @@ internal class CarMusicLinkGuard(private val journal: CarMusicLinkJournal) {
     /** Gives back the car's setting DiPlay turned off. Returns the report line, or null when nothing is held. */
     private fun release(link: CarMusicLink): String? {
         val note = runCatching { journal.held() }.getOrNull() ?: return null
+        // The car has put a value of its own there since the hold (after a new pairing, say): that one stays,
+        // as in [holdAgain], and there is nothing left to give back.
+        val now = link.priority(note.address)
+        if (now != null && now != PRIORITY_OFF && now != note.priority) {
+            clearHeld()
+            return "car Bluetooth music setting not given back: the car has set its own value since ($now)"
+        }
         return when (link.setPriority(note.address, note.priority)) {
             true -> {
                 clearHeld()

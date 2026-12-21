@@ -399,6 +399,31 @@ class CarMusicLinkGuardTest {
     }
 
     @Test
+    fun theRestoreLeavesAValueTheCarHasPutThereItself() {
+        // The same without a session in between: DiPlay opens, and only the delayed restore runs.
+        for (carValue in listOf(-1, 1000)) {
+            val journal = FakeJournal(address = phone, held = HeldPriority(phone, 100))
+            val link = FakeLink(up = emptyList(), priorities = mutableMapOf(phone to carValue))
+            val line = CarMusicLinkGuard(journal).restore(link)
+            assertEquals(carValue, link.priorities!![phone])
+            assertNull(journal.held)
+            assertTrue(line!!.startsWith("car Bluetooth music setting not given back: the car has set its own value since ($carValue)"))
+            // The dropped link is a note of its own and is still brought back.
+            assertEquals(listOf("connect $phone"), link.calls)
+            assertNull(journal.address)
+        }
+    }
+
+    @Test
+    fun aSettingThatCantBeReadIsStillGivenBack() {
+        val journal = FakeJournal(held = HeldPriority(phone, 100))
+        val link = FakeLink(priorities = null)
+        assertEquals("car Bluetooth music setting given back (100)", CarMusicLinkGuard(journal).restore(link))
+        assertEquals(listOf("setPriority $phone 100"), link.calls)
+        assertNull(journal.held)
+    }
+
+    @Test
     fun aGiveBackWithoutSetPriorityDoesNotPromiseTheCarWillResetIt() {
         val journal = FakeJournal(held = HeldPriority(phone, 100))
         val line = CarMusicLinkGuard(journal).restore(FakeLink(setPriorityResult = null))
