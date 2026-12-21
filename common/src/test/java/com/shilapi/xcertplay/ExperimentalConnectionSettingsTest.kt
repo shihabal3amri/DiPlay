@@ -86,12 +86,9 @@ class ExperimentalConnectionSettingsTest {
         assertTrue(activity.getString(R.string.settings_experimental_connection) in shown)
         assertTrue(activity.getString(R.string.settings_wireless_offer_all_addresses_description) in shown)
         // No other card draws this switch: with every other section rendered it is absent.
-        val others = LinearLayout(activity)
-        ReflectionHelpers.setField(activity, "settingsSectionFilter",
-            SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.CONNECTION))
-        ReflectionHelpers.callInstanceMethod<Unit>(activity, "allSettingsSections",
-            ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, others))
-        assertTrue(switches(others).none {
+        val others = switches(sections(activity, SettingsSection.entries.toSet() - SettingsSection.EXPERIMENTAL_CONNECTION))
+        assertTrue(others.isNotEmpty())
+        assertTrue(others.none {
             it.contentDescription == activity.getString(R.string.settings_wireless_offer_all_addresses)
         })
     }
@@ -107,8 +104,10 @@ class ExperimentalConnectionSettingsTest {
         assertFalse(runtimeConfig(host).offerAllWirelessAddresses)
     }
 
-    private fun card(activity: DiPlayActivity): LinearLayout {
-        ReflectionHelpers.setField(activity, "settingsSectionFilter", setOf(SettingsSection.EXPERIMENTAL_CONNECTION))
+    private fun card(activity: DiPlayActivity) = sections(activity, setOf(SettingsSection.EXPERIMENTAL_CONNECTION))
+
+    private fun sections(activity: DiPlayActivity, filter: Set<SettingsSection>): LinearLayout {
+        ReflectionHelpers.setField(activity, "settingsSectionFilter", filter)
         val content = LinearLayout(activity)
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "allSettingsSections",
             ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, content))

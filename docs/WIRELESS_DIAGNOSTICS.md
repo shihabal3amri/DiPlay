@@ -8,7 +8,7 @@ The report includes:
 | --- | --- |
 | `authenticated`, `wifiConfigs`, `startRequests` | Completed Bluetooth authentication and sent Wi-Fi/start-session messages. Sending does not prove the iPhone accepted the configuration. |
 | `ipv4Usable`, `ipv6LinkLocal`, `ipv6Scoped` | Addresses currently available on the hotspot interface; address literals are omitted. |
-| `wireless endpoint` | Address count, chosen family, the families offered in order (`families=`), actual listener port, channel and security sent in the wireless start request. |
+| `wireless endpoint` | Address count, chosen family, the families offered in order (`families=`), actual listener port, channel and security sent in the wireless start request. More than one family appears only when **Send the iPhone both IPv4 and IPv6 addresses (experimental)** is on in Settings → Advanced. |
 | `p2pGroup`, `sameGroup`, `reportedP2pClients` | Android's current P2P group and client-list observations. A callback timeout or inaccessible API is recorded explicitly. |
 | `bonjourAdded`, `bonjourResolved`, `bonjourAddressMismatch` | Discovered CarPlay control services, resolved endpoints, and endpoints without an address matching the selected listener family. Zeros indicate no observed service events; they do not prove no multicast packets arrived. |
 | `control probe stage` | Attempt to connect to the iPhone's control endpoint, established TCP, and sent `/connect` request. |
