@@ -228,4 +228,18 @@ class HotspotAddressPolicyTest {
             assertNull(unreadable, ProvenAddressFamily.restore(unreadable, "eth0.11"))
         }
     }
+
+    // Some head units give every new Wi-Fi Direct group the next number. Without this they would never have a proof.
+    @Test
+    fun aProvenFamilyHoldsForEveryNumberOfAWifiDirectGroup() {
+        val saved = ProvenAddressFamily("p2p-wlan0-3", v4, 1).save()
+        assertEquals(ProvenAddressFamily("p2p-wlan0-12", v4, 1), ProvenAddressFamily.restore(saved, "p2p-wlan0-12"))
+        assertNull(ProvenAddressFamily.restore(saved, "p2p-wlan1-3"))
+        assertNull(ProvenAddressFamily.restore(saved, "wlan0"))
+        // The name Android falls back to when the longer one does not fit.
+        assertEquals(ProvenAddressFamily("p2p-4", v6), ProvenAddressFamily.restore(ProvenAddressFamily("p2p-3", v6).save(), "p2p-4"))
+        for (other in listOf("p2p0" to "p2p1", "wlan-0" to "wlan-1", "eth0.3" to "eth0.11")) {
+            assertNull(other.toString(), ProvenAddressFamily.restore(ProvenAddressFamily(other.first, v4).save(), other.second))
+        }
+    }
 }

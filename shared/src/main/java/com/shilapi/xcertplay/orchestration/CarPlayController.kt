@@ -3430,7 +3430,7 @@ class CarPlayController(
         )
     }
 
-    /** One key per backend; the saved value names the interface, so a Wi-Fi Direct group number adds no keys. */
+    /** One key per backend; the saved value names the interface. */
     private fun provenAddressFamilyKey(info: WirelessHotspotInfo): String =
         "$PROVEN_HOTSPOT_FAMILY_KEY_PREFIX${info.backend.name}"
 

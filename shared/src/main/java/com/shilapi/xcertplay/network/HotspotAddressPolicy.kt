@@ -115,15 +115,24 @@ internal data class NextAddressFamily(val family: String, val proven: ProvenAddr
  * end DiPlay between two attempts.
  */
 internal data class ProvenAddressFamily(val interfaceName: String, val family: String, val failures: Int = 0) {
-    fun save(): String = "$family $failures $interfaceName"
+    fun save(): String = "$family $failures ${withoutGroupNumber(interfaceName)}"
 
     companion object {
+        private val WIFI_DIRECT_GROUP = Regex("^(p2p(?:-.+)?)-\\d+$")
+
+        /**
+         * Some head units number each new Wi-Fi Direct group (p2p-wlan0-3). It is the same hotspot, so the proof
+         * holds for the next number.
+         */
+        private fun withoutGroupNumber(interfaceName: String): String = interfaceName.replace(WIFI_DIRECT_GROUP, "$1")
+
         /** Null when nothing readable is [saved], or when it was proven on another interface. */
         fun restore(saved: String?, interfaceName: String?): ProvenAddressFamily? {
             val parts = saved?.split(' ', limit = 3)?.takeIf { it.size == 3 } ?: return null
             val family = HotspotAddressPolicy.parseFamily(parts[0]) ?: return null
             val failures = parts[1].toIntOrNull()?.takeIf { it >= 0 } ?: return null
-            return if (parts[2] == interfaceName) ProvenAddressFamily(parts[2], family, failures) else null
+            if (interfaceName == null || parts[2] != withoutGroupNumber(interfaceName)) return null
+            return ProvenAddressFamily(interfaceName, family, failures)
         }
     }
 }

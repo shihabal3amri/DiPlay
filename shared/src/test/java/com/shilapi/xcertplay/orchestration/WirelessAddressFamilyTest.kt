@@ -100,6 +100,13 @@ class WirelessAddressFamilyTest {
         assertEquals("IPv4 0 wlan0", prefs.getString(MANUAL_KEY, null))
     }
 
+    @Test fun aWifiDirectGroupWithANewNumberKeepsItsProof() {
+        attempt(WirelessHotspotBackend.WIFI_P2P, "p2p-wlan0-0") { session(IPV4_PEER) }
+        attempt(WirelessHotspotBackend.WIFI_P2P, "p2p-wlan0-1") { setupWithoutEventConnection(IPV4_PEER) }
+        assertEquals("IPv4", nextFamily())
+        assertEquals("IPv4 1 p2p-wlan0", prefs.getString("proven_hotspot_family_WIFI_P2P", null))
+    }
+
     @Test fun aMissingEventConnectionOverTheFamilyThatIsNotPublishedChangesNothing() {
         assertEquals("IPv4", attempt { setupWithoutEventConnection(IPV6_PEER) })
         assertFalse(prefs.contains("hotspot_address_family"))
