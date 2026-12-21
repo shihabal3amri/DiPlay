@@ -64,6 +64,92 @@ class VideoLifecycleSinkTest {
         }
     }
 
+    @Test fun withTheSwitchOffTheSinkNeverWaitsOnTheGuard() {
+        val configured = CopyOnWriteArrayList<Surface?>()
+        val codec = object : ShadowMediaCodec.CodecConfig.Codec {
+            override fun process(input: ByteBuffer, output: ByteBuffer) = Unit
+            override fun onConfigured(format: MediaFormat?, surface: Surface?, crypto: MediaCrypto?, flags: Int) { configured += surface }
+        }
+        ShadowMediaCodec.addDecoder(MediaFormat.MIMETYPE_VIDEO_AVC, ShadowMediaCodec.CodecConfig(64 * 1024, 64 * 1024, codec))
+        val texture = SurfaceTexture(0)
+        val surface = Surface(texture)
+        val sink = AndroidMediaSink(surface = surface)
+        val reports = CopyOnWriteArrayList<String>()
+        val firstRendered = CountDownLatch(1)
+        sink.setVideoDiagnosticHandler(110) {
+            reports += it
+            if (it == "first frame rendered") firstRendered.countDown()
+        }
+        // Another worker holds the guard for good: with the switch off, nothing here may wait for it.
+        val held = VideoCodecLifecycleGuard.process.startup("simulated-stalled-peer", { true }, 0)!!
+        try {
+            sink.onVideoConfig(110, config); sink.onVideoFrame(110, frame)
+            assertTrue(firstRendered.await(5, TimeUnit.SECONDS))
+            sink.onVideoConfig(110, spsEndingWith(0x1f)); sink.onVideoFrame(110, frame)
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (configured.size < 2 && System.nanoTime() < deadline) Thread.sleep(10)
+            assertEquals("a new configuration replaces the decoder at once", 2, configured.size)
+            sink.close()
+            assertTrue("release does not queue behind the guard", sink.awaitVideoReleased(5_000))
+            assertFalse(reports.toString(), reports.any { it.contains("lifecycle") })
+            assertTrue(VideoCodecLifecycleGuard.process.blockedPhase()!!.startsWith("simulated-stalled-peer"))
+        } finally {
+            held.close()
+            sink.close(); sink.awaitVideoReleased(5_000)
+            surface.release(); texture.release(); ShadowMediaCodec.clearCodecs()
+        }
+    }
+
+    @Test fun aConfigurationDuringTheRetryPauseReplacesTheDeferredOne() {
+        // The last byte of each configured SPS, read from csd-0.
+        val configuredSps = CopyOnWriteArrayList<Byte>()
+        val codec = object : ShadowMediaCodec.CodecConfig.Codec {
+            override fun process(input: ByteBuffer, output: ByteBuffer) = Unit
+            override fun onConfigured(format: MediaFormat?, surface: Surface?, crypto: MediaCrypto?, flags: Int) {
+                format?.getByteBuffer("csd-0")?.let { configuredSps += it.get(it.limit() - 1) }
+            }
+        }
+        ShadowMediaCodec.addDecoder(MediaFormat.MIMETYPE_VIDEO_AVC, ShadowMediaCodec.CodecConfig(64 * 1024, 64 * 1024, codec))
+        val texture = SurfaceTexture(0)
+        val surface = Surface(texture)
+        val sink = AndroidMediaSink(surface = surface, videoLifecycleGuardEnabled = true)
+        val firstRendered = CountDownLatch(1)
+        val deferred = CountDownLatch(1)
+        val reports = CopyOnWriteArrayList<String>()
+        sink.setVideoDiagnosticHandler(110) {
+            reports += it
+            if (it == "first frame rendered") firstRendered.countDown()
+            if (it.startsWith("video lifecycle admission deferred")) deferred.countDown()
+        }
+        var held: VideoCodecLifecycleGuard.Lease? = null
+        try {
+            sink.onVideoConfig(110, config); sink.onVideoFrame(110, frame)
+            assertTrue(firstRendered.await(5, TimeUnit.SECONDS))
+            assertTrue(reports.toString(), reports.any { it.startsWith("decoder=") && it.endsWith(" lifecycleGuard=true") })
+            held = VideoCodecLifecycleGuard.process.startup("simulated-stalled-peer", { true })!!
+            sink.onVideoConfig(110, spsEndingWith(0x1f))
+            assertTrue(deferred.await(5, TimeUnit.SECONDS))
+            // Arrives within the second after the deferral, while the worker waits to try again.
+            sink.onVideoConfig(110, spsEndingWith(0x20))
+            held.close(); held = null
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (configuredSps.size < 2 && System.nanoTime() < deadline) {
+                sink.onVideoFrame(110, frame)
+                Thread.sleep(50)
+            }
+            assertEquals("the retry configures the newest stream, not the deferred one",
+                listOf<Byte>(0x1e, 0x20), configuredSps.toList())
+        } finally {
+            held?.close()
+            sink.close()
+            assertTrue(sink.awaitVideoReleased(5_000))
+            surface.release(); texture.release(); ShadowMediaCodec.clearCodecs()
+        }
+    }
+
+    /** [config] with another last SPS byte (its level), so the two configurations differ. */
+    private fun spsEndingWith(level: Int) = config.copyOf().apply { this[11] = level.toByte() }
+
     @Test fun busyLifecycleDefersAnotherDisplayWithoutRetiringTheHealthyMainDecoder() {
         val configured = CopyOnWriteArrayList<Surface?>()
         val decoded = CountDownLatch(2)

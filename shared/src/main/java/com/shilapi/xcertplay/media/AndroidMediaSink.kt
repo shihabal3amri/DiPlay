@@ -1263,7 +1263,18 @@ private class VideoDecoder(
 
     private fun configureDecoder(config: VideoJob.Config) {
         // With the guard, a reconfiguration waits for admission before it releases the current codec.
-        if (lifecycleGuardEnabled && (!running || System.nanoTime() < nextLifecycleAttemptNs)) return
+        if (lifecycleGuardEnabled && (!running || System.nanoTime() < nextLifecycleAttemptNs)) {
+            // A configuration that arrives during the pause replaces the deferred one: the retry uses the newest.
+            val pending = lastConfig
+            if (running && (pending == null || pending.codec != config.codec ||
+                    !pending.codecData.contentEquals(config.codecData))) {
+                lastConfig = config
+                lifecycleConfigPending = true
+                referenceChain.reset()
+                queue.discardCurrentChain()
+            }
+            return
+        }
         val previous = lastConfig
         if (
             decoder != null && !lifecycleConfigPending &&
@@ -1367,8 +1378,10 @@ private class VideoDecoder(
                         " mtkTuning=${configuredMtkMode.diagnosticName}"
                     else -> ""
                 }
+                // A report then shows that the guard was on; the line is unchanged with it off.
+                val guard = if (lifecycleGuardEnabled) " lifecycleGuard=true" else ""
                 report("decoder=${configured.codecName} mime=$mime size=${width}x$height" +
-                    "$rate$lowLatency$output$atOnceReport$mtk")
+                    "$rate$lowLatency$output$atOnceReport$mtk$guard")
                 Log.i(
                     TAG,
                     "video decoder configured name=${configured.codecName} mime=$mime size=${width}x$height$mtk",
