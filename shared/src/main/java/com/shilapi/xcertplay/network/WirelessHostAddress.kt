@@ -46,3 +46,14 @@ internal fun startSessionHostAddresses(
     }
     return (listOf(published) + others).distinctBy { it.hostAddress?.substringBefore('%') ?: it }
 }
+
+/**
+ * What the "wireless endpoint" line of a report says about [offered]: families in order, never an
+ * address. [offerAll] is part of it because one family alone does not show whether the driver opted
+ * in: Wi-Fi Direct starts with a single listener address, so there is nothing more to offer.
+ */
+internal fun startSessionAddressSummary(offered: List<InetAddress>, offerAll: Boolean): String {
+    val families = offered.map { if (it is Inet6Address) HotspotAddressPolicy.FAMILY_IPV6 else HotspotAddressPolicy.FAMILY_IPV4 }
+    return "addressCount=${offered.size} family=${families.firstOrNull() ?: "none"} " +
+        "families=${families.joinToString(",")} offerAll=$offerAll"
+}

@@ -66,6 +66,7 @@ import com.shilapi.xcertplay.network.WirelessStartupPolicy
 import com.shilapi.xcertplay.network.WirelessStartupException
 import com.shilapi.xcertplay.network.WirelessStartupFailure
 import com.shilapi.xcertplay.network.WirelessStartupDiagnostics
+import com.shilapi.xcertplay.network.startSessionAddressSummary
 import com.shilapi.xcertplay.network.startSessionHostAddresses
 import com.shilapi.xcertplay.transport.BlockingDuplexByteStream
 import com.shilapi.xcertplay.transport.BluetoothAdapterProof
@@ -1785,9 +1786,8 @@ class CarPlayController(
             wirelessRuntimeIdentification = runtimeIdentification
             wirelessAirPlayEndpoint = endpoint
             debugLog(
-                "wireless endpoint addressCount=${endpoint.ipAddresses.size} " +
-                    "family=${if (publishedHost is Inet6Address) "IPv6" else "IPv4"} " +
-                    "families=${endpointHosts.joinToString(",") { if (it is Inet6Address) "IPv6" else "IPv4" }} " +
+                "wireless endpoint " +
+                    "${startSessionAddressSummary(endpointHosts, config.offerAllWirelessAddresses)} " +
                     "port=${endpoint.airPlayPort} channel=${endpoint.channel} security=${endpoint.security}",
             )
             media.setIapTunnelHandler(::startWirelessTunnelControl)
