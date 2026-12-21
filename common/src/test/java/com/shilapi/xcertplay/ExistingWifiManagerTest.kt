@@ -13,6 +13,9 @@ import android.os.Build
 import com.shilapi.xcertplay.network.ExistingWifiManager
 import com.shilapi.xcertplay.network.WirelessHotspotBackend
 import com.shilapi.xcertplay.network.WirelessHotspotInfo
+import com.shilapi.xcertplay.network.WirelessStartupException
+import com.shilapi.xcertplay.network.WirelessStartupFailure
+import com.shilapi.xcertplay.orchestration.ConnectionFailureCause
 import com.shilapi.xcertplay.transport.Iap2WirelessSecurity
 import java.io.IOException
 import java.net.Inet6Address
@@ -158,14 +161,24 @@ class ExistingWifiManagerTest {
         `when`(caps.transportInfo).thenReturn(redacted)
         doReturn(caps).`when`(connectivity).getNetworkCapabilities(network)
         manager().use { assertEquals(Iap2WirelessSecurity.WPA_WPA2, start(it).security) }
+        assertTrue(diagnostics.single { it.contains("Existing Wi-Fi attached") }.contains("security=PSK"))
     }
 
-    @Test @Config(sdk = [33]) fun rejectsObservedOpenSecuredAndEnterpriseConfigurationMismatch() {
-        `when`(info.currentSecurityType).thenReturn(WifiInfo.SECURITY_TYPE_OPEN)
-        manager().use { assertThrows(IOException::class.java) { start(it) } }
-        manager("").use { assertEquals(Iap2WirelessSecurity.NONE, start(it).security) }
+    // #1232: an iPhone told to use an open network never opens the AirPlay connection, while the same
+    // router with WPA2 connects in seconds. Retrying cannot help, so the attempt stops with the reason.
+    @Test @Config(sdk = [33]) fun aSecuredNetworkWithNoSavedPasswordStopsWithoutBeingCalledOpen() {
         `when`(info.currentSecurityType).thenReturn(WifiInfo.SECURITY_TYPE_PSK)
-        manager("").use { assertThrows(IOException::class.java) { start(it) } }
+        val failure = manager("").use { assertNeedsPassword { start(it) } }
+        assertTrue(failure.message!!.startsWith("No Existing Wi-Fi password is saved;"))
+    }
+
+    @Test @Config(sdk = [33]) fun anObservedOpenNetworkStopsEvenWithASavedPassword() {
+        `when`(info.currentSecurityType).thenReturn(WifiInfo.SECURITY_TYPE_OPEN)
+        val failure = manager().use { assertNeedsPassword { start(it) } }
+        assertTrue(failure.message!!.startsWith("Existing Wi-Fi is open;"))
+    }
+
+    @Test @Config(sdk = [33]) fun rejectsAnObservedEnterpriseNetwork() {
         `when`(info.currentSecurityType).thenReturn(WifiInfo.SECURITY_TYPE_EAP)
         manager().use { assertThrows(IOException::class.java) { start(it) } }
     }
@@ -173,11 +186,11 @@ class ExistingWifiManagerTest {
     @Test fun redactedSsidAllowsManualConfigurationAndUnknownChannelStaysZero() {
         `when`(info.ssid).thenReturn(WifiManager.UNKNOWN_SSID)
         `when`(info.frequency).thenReturn(-1)
-        manager("").use {
+        manager().use {
             val result = start(it)
             assertEquals("Pocket Wi-Fi", result.ssid)
             assertEquals(0, result.channel)
-            assertEquals(Iap2WirelessSecurity.NONE, result.security)
+            assertEquals(Iap2WirelessSecurity.WPA_WPA2, result.security)
         }
     }
 
@@ -221,8 +234,33 @@ class ExistingWifiManagerTest {
         assertThrows(IllegalArgumentException::class.java) { manager("short") }
     }
 
-    private fun manager(password: String = "pocket-password") = ExistingWifiManager(context,
-        "Pocket Wi-Fi", password, diagnostics::add, { changes++ })
+    @Test fun explicitInterfaceAttachesWithoutWifiTransportOrWifiInfo() {
+        // A USB NIC such as eth1 carries the LAN without a Wi-Fi transport and WifiInfo is unusable.
+        doReturn(capabilities(NetworkCapabilities.TRANSPORT_ETHERNET)).`when`(connectivity).getNetworkCapabilities(network)
+        `when`(wifi.connectionInfo).thenThrow(SecurityException("no Wi-Fi"))
+        manager(preferredInterface = iface.name).use {
+            val result = start(it)
+            assertEquals("192.0.2.10", result.hostAddress!!.hostAddress)
+            assertEquals(iface.name, result.interfaceName)
+            assertEquals(0, result.channel)
+            assertNull(result.accessPointBssid)
+            assertEquals(Iap2WirelessSecurity.WPA_WPA2, result.security)
+            val line = DiagnosticRedactor.redact(diagnostics.single { it.contains("Existing Wi-Fi attached") })!!
+            assertTrue(line.contains("configuredInterface=${iface.name}"))
+        }
+        verify(wifi, never()).connectionInfo
+    }
+
+    @Test fun missingConfiguredInterfaceIsNamedInTheTimeoutFailure() {
+        `when`(connectivity.allNetworks).thenReturn(emptyArray())
+        manager(preferredInterface = "eth9").use {
+            val error = assertThrows(IOException::class.java) { start(it, 1) }
+            assertTrue(error.message!!.contains("eth9"))
+        }
+    }
+
+    private fun manager(password: String = "pocket-password", preferredInterface: String? = null) =
+        ExistingWifiManager(context, "Pocket Wi-Fi", password, diagnostics::add, { changes++ }, preferredInterface)
 
     private fun link(address: String) = LinkProperties().apply {
         interfaceName = iface.name
@@ -235,6 +273,15 @@ class ExistingWifiManagerTest {
 
     private fun capabilities(vararg transports: Int): NetworkCapabilities = mock(NetworkCapabilities::class.java).also {
         `when`(it.hasTransport(anyInt())).thenAnswer { call -> call.getArgument<Int>(0) in transports }
+    }
+
+    private fun assertNeedsPassword(attempt: () -> Unit): WirelessStartupException {
+        val failure = assertThrows(WirelessStartupException::class.java) { attempt() }
+        assertEquals(WirelessStartupFailure.HOTSPOT_CONFIGURATION, failure.reason)
+        assertFalse(failure.reason.retryable)
+        assertEquals(ConnectionFailureCause.EXISTING_WIFI_NEEDS_PASSWORD, failure.knownCause)
+        assertTrue(diagnostics.none { it.contains("Existing Wi-Fi attached") })
+        return failure
     }
 
     private fun start(manager: ExistingWifiManager, timeout: Long = 1000): WirelessHotspotInfo {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.shilapi.xcertplay.hud.BydAmbientLightClient
 import com.shilapi.xcertplay.hud.BydAmbientLightPolicy
+import com.shilapi.xcertplay.hud.BydCarMusicRhythm
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -30,6 +31,8 @@ object AmbientMusicController {
     private var appliedCount = 0L
     private var lastLogMillis = 0L
     private var idleSinceMillis: Long? = null
+    /** The open sink's diagnostic report; lamp pause and resume lines go there as well as to logcat. */
+    @Volatile private var diagnosticSink: ((String) -> Unit)? = null
 
     private val lampSession = AmbientLampSession(
         factory = {
@@ -42,7 +45,12 @@ object AmbientMusicController {
                 override fun begin(seed: BydAmbientLightPolicy.Snapshot?) = real.begin(seed?.let {
                     BydAmbientLightClient.State(it.frontColor, it.backColor, it.frontBrightness, it.backBrightness, it.area)
                 }).thenApply { BydAmbientLightPolicy.Snapshot(it.frontColor, it.backColor, it.frontBrightness, it.backBrightness, it.area) }
-                override fun apply(desired: Triple<Int, Int, Int>) = real.apply(desired.first, desired.second, desired.third).thenApply { Unit }
+                override fun apply(desired: Triple<Int, Int, Int>) = real.apply(desired.first, desired.second, desired.third).thenApply {
+                    if (!it.held) AmbientLampSession.Outcome.WRITTEN else AmbientLampSession.Outcome(held = true, lamp = it.state.let { s ->
+                        BydAmbientLightPolicy.Snapshot(s.frontColor, s.backColor, s.frontBrightness, s.backBrightness, s.area)
+                    })
+                }
+                override fun rebase() = real.rebase()
                 override fun stop() = real.stop().thenApply { Unit }
                 // stop's future completes only after closeTransport, including its failure path.
                 override fun close() = real.close()
@@ -59,14 +67,24 @@ object AmbientMusicController {
                 Log.i("DiPlay-Ambient", "applied=$appliedCount area=${desired.first} color=${desired.second} brightness=${desired.third} colorMode=${settings.colorMode} estimatedBpm=${colors.estimatedBpm?.toInt() ?: 0}")
             }
         },
+        diagnostic = { line ->
+            Log.i("DiPlay-Ambient", line)
+            runCatching { diagnosticSink?.invoke(line) }
+        },
     )
 
-    // The 20 Hz lamp update, scheduled only while the feature is on; turning it off restores the lamps by itself.
+    /** Ends any lamp hold (#1332), on the executor; tests record the calls. */
+    @Volatile internal var rebaseLamp: (String) -> Unit = { reason -> lampSession.rebase(reason) }
+
+    // The 20 Hz lamp update, scheduled only while the feature (or the car's own rhythm) is on; turning it off
+    // restores the lamps by itself.
     private var ticking: ScheduledFuture<*>? = null
+    private const val BAND_INTERVAL_MILLIS = 90L
 
     /** On the executor, after [settings] changed. */
     private fun updateTicking() {
-        if (!settings.enabled) {
+        if (!settings.carRhythm) context?.let { BydCarMusicRhythm.setPlaying(it, false) }
+        if (!settings.enabled && !settings.carRhythm) {
             ticking?.cancel(false)
             ticking = null
         } else if (ticking == null) {
@@ -77,10 +95,11 @@ object AmbientMusicController {
         }
     }
 
-    @Synchronized fun openSink(context: Context?): Long {
+    @Synchronized fun openSink(context: Context?, diagnostic: (String) -> Unit = {}): Long {
         if (context == null) return 0L
         val token = sequence.incrementAndGet()
         activeSink.set(token)
+        diagnosticSink = diagnostic
         activeRenderer.set(0L)
         executor.execute {
             if (activeSink.get() != token) return@execute
@@ -90,7 +109,8 @@ object AmbientMusicController {
             brightnessEnvelope = AmbientMusicBrightness(settings.speed)
             allowed = settings.enabled; envelope = null; playback = null
             idleSinceMillis = longIdle()
-            if (!settings.enabled) restoreOriginal()
+            // A hold never carries into the next CarPlay session, and this session's report says so if it ends one.
+            if (!settings.enabled) restoreOriginal() else rebaseLamp("new CarPlay session")
             updateTicking()
         }
         return token
@@ -110,7 +130,22 @@ object AmbientMusicController {
         return token
     }
 
-    internal fun wantsPcm(token: Long): Boolean = token != 0L && token == activeRenderer.get() && settings.enabled && settings.music
+    /**
+     * The same stream goes on with a new track or envelope: passes the lamps on from its own [token]. Checked and
+     * passed on in one step with [closeRenderer] and [openRenderer], so a stream that was closed, or that a newer one
+     * has replaced, gets 0 and takes nothing from the newer one.
+     */
+    @Synchronized internal fun reopenRenderer(sink: Long, token: Long, envelope: AmbientMusicEnvelope,
+        playback: () -> Pair<Int, Boolean>): Long =
+        if (token == 0L || token != activeRenderer.get()) 0L else openRenderer(sink, envelope, playback)
+
+    private fun feeding() = settings.carRhythm && settings.carRhythmFeed
+
+    internal fun wantsPcm(token: Long): Boolean = token != 0L && token == activeRenderer.get() &&
+        ((settings.enabled && settings.music) || feeding())
+
+    /** Whether the played PCM should also be reduced to the 16 rhythm bands for the car. */
+    internal fun wantsBands(token: Long): Boolean = token != 0L && token == activeRenderer.get() && feeding()
 
     /** Binds phone playback callbacks to the current CarPlay media owner. */
     @Synchronized fun claimPlaybackOwner(owner: Any) {
@@ -183,7 +218,8 @@ object AmbientMusicController {
             resetColors()
             brightnessEnvelope = AmbientMusicBrightness(settings.speed)
             allowed = settings.enabled
-            if (!settings.enabled) restoreOriginal()
+            // The driver's own DiPlay choice always takes effect again, even during a hold.
+            if (!settings.enabled) restoreOriginal() else rebaseLamp("DiPlay settings changed")
             updateTicking()
         }
     }
@@ -204,6 +240,7 @@ object AmbientMusicController {
     @Synchronized fun closeSink(token: Long) {
         if (token == 0L || !activeSink.compareAndSet(token, 0L)) return
         activeRenderer.set(0L)
+        diagnosticSink = null
         executor.execute {
             if (activeSink.get() != 0L) return@execute
             allowed = settings.enabled
@@ -214,6 +251,7 @@ object AmbientMusicController {
 
     private fun tick() {
         val values = settings
+        if (values.carRhythm) { carRhythm(); return }
         if (!allowed) return
         if (!values.enabled) { restoreOriginal(); return }
         if (context == null) return
@@ -252,4 +290,25 @@ object AmbientMusicController {
     }
 
     private fun restoreOriginal() { lampSession.setEnabled(false) }
+
+    // The car's own rhythm follows CarPlay music while it plays; DiPlay does not set the lamps meanwhile. On head
+    // units whose audio service makes no spectrum of its own, the feed option sends the played music's 16 bands.
+    private var lastBandsMillis = 0L
+    private fun carRhythm() {
+        restoreOriginal()
+        val app = context ?: return
+        val rendererActive = activeRenderer.get() != 0L && playback != null
+        val playbackState = if (rendererActive) playback?.invoke() else null
+        val playing = carRhythmPlaying(rendererActive, playbackState?.second, phonePlayback.current())
+        BydCarMusicRhythm.setPlaying(app, playing)
+        if (!settings.carRhythmFeed) return
+        val (head, headPlaying) = playbackState ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        // Not read between two sends: what plays then stays in the envelope's peak for the next send.
+        if (playing && now - lastBandsMillis < BAND_INTERVAL_MILLIS) return
+        val bands = envelope?.playedBands(head, playing && headPlaying)
+        if (!playing || bands == null) return
+        lastBandsMillis = now
+        BydCarMusicRhythm.sendBands(app, bands)
+    }
 }

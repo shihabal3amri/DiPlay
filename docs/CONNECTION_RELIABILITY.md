@@ -1,6 +1,6 @@
 # Connection reliability validation
 
-Android 7.1 / API 25 is the installation minimum. A head unit's firmware, USB driver,
+Android 7.0 / API 24 is the installation minimum. A head unit's firmware, USB driver,
 Bluetooth service, Wi-Fi implementation and video compositor also determine whether
 a CarPlay session can run. Record the actual firmware and failed connection stage;
 the Android version or vehicle model alone is not a compatibility verdict.
@@ -36,7 +36,7 @@ whitespace checks pass. These are automated source checks, not vehicle acceptanc
 
 ## Vehicle acceptance before release
 
-Use a [standalone test build](BUILD.md#standalone-car-test-apk) with an explicit runtime
+Use a [standalone test build](BUILD.md#build-a-standalone-car-test-apk) with an explicit runtime
 identity. An identity-free source/CI APK cannot establish iPhone connection success.
 Keep each test attributable to its exact commit, APK digest, signing/update path,
 firmware fingerprint, head-unit hardware, Android API, iPhone/iOS and connection mode.

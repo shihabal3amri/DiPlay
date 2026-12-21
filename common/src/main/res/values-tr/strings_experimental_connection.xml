@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_experimental_connection">Bağlantı (deneysel)</string>
+    <string name="settings_wireless_offer_all_addresses">iPhone\'a IPv4 ve IPv6 adreslerini birlikte gönder (deneysel)</string>
+    <string name="settings_wireless_offer_all_addresses_description">Kablosuz CarPlay normalde iPhone\'a bu ana ünitenin tek bir adresini (IPv4 veya IPv6) verir ve başarısız bir denemeden sonra diğerine geçer. Bu açıkken DiPlay, dinlediği tüm adresleri tek seferde gönderir. Henüz hiçbir araçta doğrulanmadı: kablosuz CarPlay bağlanmaz olursa bunu kapatın. Sonraki bağlantıda geçerli olur.</string>
+</resources>
