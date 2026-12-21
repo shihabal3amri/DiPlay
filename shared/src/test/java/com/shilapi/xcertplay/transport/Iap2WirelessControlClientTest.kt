@@ -199,8 +199,8 @@ class Iap2WirelessControlClientTest {
         val wireless = parameters(start.single { it.id == 1 }.payload)
         val ipParams = wireless.filter { it.id == 3 }
         assertEquals(2, ipParams.size)
-        assertEquals("192.168.43.1", ipParams[0].payload.decodeToString().replace(" ", ""))
-        assertEquals("fe80::1234", ipParams[1].payload.decodeToString().replace(" ", ""))
+        assertArrayEquals("192.168.43.1\u0000".encodeToByteArray(), ipParams[0].payload)
+        assertArrayEquals("fe80::1234\u0000".encodeToByteArray(), ipParams[1].payload)
     }
 
     @Test fun securedSessionStillRejectsAnEmptyCredential() {
