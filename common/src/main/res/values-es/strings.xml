@@ -121,6 +121,10 @@
     <string name="settings_permission_overlay_missing">Mostrar sobre otras aplicaciones: no permitido.</string>
     <string name="settings_permission_overlay_open">Permitir mostrar sobre otras aplicaciones</string>
     <string name="settings_permission_accessibility_missing">El servicio de accesibilidad está desactivado. Los avisos USB no se pueden confirmar automáticamente.</string>
+    <string name="usb_auto_confirm_status_on">Confirmación automática del aviso USB: activada</string>
+    <string name="btn_open_accessibility_setting">Abrir los ajustes de accesibilidad del sistema</string>
+    <string name="center_map_auto_hide_active">Ocultar automáticamente al salir de la pantalla de inicio: activado</string>
+    <string name="center_map_auto_hide_needed">Ocultar automáticamente al salir de la pantalla de inicio: no activo. Concede el acceso al uso por ADB o mediante el servicio de accesibilidad.</string>
     <string name="settings_permission_grant_adb_hint">Concede accesibilidad, acceso al uso y mostrar sobre otras aplicaciones por ADB local. Los ajustes del sistema y los permisos de la aplicación usan los botones de arriba.</string>
     <string name="settings_permission_grant_adb">Conceder permisos por ADB</string>
     <string name="settings_permission_open">Abrir Permisos</string>

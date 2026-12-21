@@ -124,6 +124,10 @@
     <string name="settings_permission_overlay_missing">Показ поверх інших застосунків: не дозволено.</string>
     <string name="settings_permission_overlay_open">Дозволити показ поверх інших застосунків</string>
     <string name="settings_permission_accessibility_missing">Служба спеціальних можливостей вимкнена. Підтвердження USB не можна прийняти автоматично.</string>
+    <string name="usb_auto_confirm_status_on">Автопідтвердження запиту USB: увімкнено</string>
+    <string name="btn_open_accessibility_setting">Відкрити системні налаштування спеціальних можливостей</string>
+    <string name="center_map_auto_hide_active">Автоматичне приховування поза головним екраном: увімкнено</string>
+    <string name="center_map_auto_hide_needed">Автоматичне приховування поза головним екраном: не працює. Надайте доступ до даних використання через ADB або службу спеціальних можливостей.</string>
     <string name="settings_permission_grant_adb_hint">Надає спеціальні можливості, доступ до даних використання й показ поверх інших застосунків через локальний ADB. Системні налаштування й дозволи застосунку — кнопками вище.</string>
     <string name="settings_permission_grant_adb">Надати дозволи через ADB</string>
     <string name="settings_permission_open">Відкрити дозволи</string>
