@@ -3,6 +3,7 @@ package com.shilapi.xcertplay
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.os.Build
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -26,6 +27,10 @@ import android.widget.Switch
 import android.widget.RadioButton
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.savedstate.SavedStateRegistryController
 import com.shilapi.xcertplay.airplay.*
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.orchestration.*
@@ -772,6 +777,84 @@ class CarPlayHostSettingsTest {
         assertEquals(AirPlayPersistence.loadDebugLogsEnabled(activity), switch(R.string.show_on_screen_debug_logs).isChecked)
     }
 
+    // Android and the session can change what the menu is built from while it is open.
+    @Test fun aMenuBuiltForAnotherDensityIsNotReused() {
+        attachController()
+        invoke("openSettingsMenu")
+        val density = activity.resources.displayMetrics.densityDpi
+        val textSize = saveButton().textSize
+        setDensity(density * 2)
+        invoke("cancelSettingsEdits")
+        invoke("openSettingsMenu")
+        assertEquals(textSize * 2, saveButton().textSize, 0.5f)
+        setDensity(density)
+        invoke("cancelSettingsEdits")
+        invoke("openSettingsMenu")
+        assertEquals(textSize, saveButton().textSize, 0.5f)
+    }
+
+    @Test fun aMenuBuiltBeforeTheSessionHadASidePanelIsNotReused() {
+        attachController()
+        invoke("openSettingsMenu")
+        val sidePanel = activity.getString(R.string.side_panel_show)
+        fun hasSidePanelButton() = views(menu()).filterIsInstance<Button>().any { it.text == sidePanel }
+        assertFalse(hasSidePanelButton())
+        // The session that was starting when the menu opened has a side panel.
+        setField("sessionDisplay", CarPlaySessionDisplay(2560, 1440, android.view.Surface.ROTATION_0, true, true, 2560, 1440,
+            viewAreas = CarPlayViewAreas.build(2560, 1440, CarPlayDock.AUTOMATIC, null, sidePanel = true)))
+        invoke("cancelSettingsEdits")
+        invoke("openSettingsMenu")
+        assertTrue(hasSidePanelButton())
+        val built = menu()
+        invoke("cancelSettingsEdits")
+        invoke("openSettingsMenu")
+        assertSame(built, menu())
+    }
+
+    @Test fun aLocationRefusalWhileTheMenuIsClosedDoesNotLeaveItsSwitchBehind() {
+        val location = R.string.report_android_location_to_the_iphone
+        AirPlayPersistence.saveLocationReportingEnabled(activity, true)
+        invoke("loadPersistedSettings")
+        invoke("buildContentView")
+        attachController()
+        // Permission answers reach a started activity only, and onCreate() did not run here.
+        val savedState = ComponentActivity::class.java.declaredFields
+            .single { it.type == SavedStateRegistryController::class.java }.apply { isAccessible = true }
+        (savedState.get(activity) as SavedStateRegistryController).performRestore(null)
+        (activity.lifecycle as LifecycleRegistry).currentState = Lifecycle.State.STARTED
+        invoke("requestLocationPermission")
+        val request = shadowOf(activity).lastRequestedPermission
+        activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions,
+            IntArray(request.requestedPermissions.size) { PackageManager.PERMISSION_DENIED })
+        assertFalse(AirPlayPersistence.loadLocationReportingEnabled(activity))
+        assertFalse(switch(location).isChecked)
+
+        // The driver turns it on in the full settings, which ask for the permission themselves.
+        AirPlayPersistence.saveLocationReportingEnabled(activity, true)
+        invoke("openSettingsMenu")
+        assertTrue(switch(location).isChecked)
+    }
+
+    // A host that takes over a running session learns its hotspot without a status message.
+    @Test fun aReusedMenuNamesTheHotspotOfAnAdoptedSession() {
+        AirPlayPersistence.saveWirelessEnabled(activity, true)
+        invoke("loadPersistedSettings")
+        val before = field("hotspotStatus")
+        activity.javaClass.getDeclaredMethod("updateHotspotStatus", CarPlayStatus::class.java)
+            .apply { isAccessible = true }
+            .invoke(activity, CarPlayStatus.HotspotReady("DIRECT-dp-test", "5 GHz", 36, "", "192.168.49.1", "Wi-Fi P2P"))
+        val adopted = field("hotspotStatus")
+        setField("hotspotStatus", before)
+        invoke("buildContentView")
+        val built = menu()
+        setField("hotspotStatus", adopted)
+        attachController()
+        invoke("openSettingsMenu")
+        assertSame(built, menu())
+        val line = (field("hotspotStatusView") as TextView).text.toString()
+        assertTrue(line, line.contains("DIRECT-dp-test"))
+    }
+
     @Test fun aReusedMenuDropsTheMessageOfARejectedSave() {
         AirPlayPersistence.saveWirelessEnabled(activity, false)
         AirPlayPersistence.saveWirelessHotspotMode(activity, WirelessHotspotMode.MANUAL)
@@ -1288,6 +1371,16 @@ class CarPlayHostSettingsTest {
         assertEquals(24, mask.radiusDp)
         assertEquals(24, AirPlayPersistence.loadBlackCornerRadiusDp(activity))
         invoke("cancelSettingsEdits")
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setDensity(dpi: Int) {
+        val metrics = android.util.DisplayMetrics().apply { setTo(activity.resources.displayMetrics) }
+        metrics.densityDpi = dpi
+        metrics.density = dpi / 160f
+        metrics.scaledDensity = metrics.density * activity.resources.configuration.fontScale
+        activity.resources.updateConfiguration(
+            Configuration(activity.resources.configuration).apply { densityDpi = dpi }, metrics)
     }
 
     private fun resizeWindow(width: Int, height: Int) {

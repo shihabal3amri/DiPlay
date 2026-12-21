@@ -296,6 +296,8 @@ open class CarPlayHostActivity : ComponentActivity() {
                     )
                 }
                 locationReportingSwitch?.isChecked = false
+                // Written past the menu, also while it is closed: the next opening builds it again.
+                settingsMenuShows = null
                 val approximateOnly =
                     grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
                 appendLog(
@@ -427,6 +429,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     // The [settingsMenuState] the built menu's controls show, or null once they may show something else.
     // Values, not a hash: a collision would show a discarded edit. It holds the fields' own strings.
     private var settingsMenuShows: List<Any?>? = null
+    // The [settingsMenuSurroundings] it was built in. No control changes them, so only a new menu follows them.
+    private var settingsMenuBuiltIn: List<Any?>? = null
     private var mfiTargetGroup: RadioGroup? = null
     private var mfiI2cFields: View? = null
     private var mfiRemoteFields: View? = null
@@ -3623,16 +3627,25 @@ open class CarPlayHostActivity : ComponentActivity() {
         updateHotspotStatusBlock()
         updateResolutionMenu()
         settingsMenuShows = settingsMenuState()
+        settingsMenuBuiltIn = settingsMenuSurroundings()
         return overlay
     }
 
     /**
-     * Everything [buildSettingsMenu] reads that a driver or the session can change. While it equals
-     * [settingsMenuShows], the built menu already shows it.
+     * Everything the menu's own controls change. While it equals [settingsMenuShows], and
+     * [settingsMenuSurroundings] is still what the menu was built in, the built menu already shows it all.
      */
     private fun settingsMenuState(): List<Any?> = menuSettingsValues() + listOf(
-        hideBydCallPopup, sidePanelShown, sessionDisplay?.viewAreas?.sidePanel() != null,
-        advancedAudioChannelMappingSupported, appNight, settingsMenuCategoryKey,
+        hideBydCallPopup, settingsMenuCategoryKey,
+    )
+
+    /**
+     * What else [buildSettingsMenu] reads. The session, the car or Android can change it, also while the
+     * menu is open, and a menu built before does not show that.
+     */
+    private fun settingsMenuSurroundings(): List<Any?> = listOf(
+        sidePanelShown, sessionDisplay?.viewAreas?.sidePanel() != null,
+        advancedAudioChannelMappingSupported, appNight,
         resources.configuration.densityDpi, resources.configuration.fontScale,
         resources.configuration.locales.toLanguageTags(), resources.configuration.layoutDirection,
     )
@@ -6513,7 +6526,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         // Rebuild controls from saved values only when they may show something else, so a cancelled edit
         // cannot reappear. Building every control froze a Nexus 7 for most of a second on each opening.
         settingsMenu?.let { previous ->
-            if (settingsMenuShows == settingsMenuState()) {
+            if (settingsMenuShows == settingsMenuState() && settingsMenuBuiltIn == settingsMenuSurroundings()) {
                 refreshReusedSettingsMenu()
                 return@let
             }
