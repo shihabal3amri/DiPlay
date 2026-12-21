@@ -546,7 +546,8 @@ class AirPlaySession(
                                 "bodyHex=${request.body.toHex()}"
                         }
                         val response = try {
-                            if (cipher == null && !allowedBeforePairVerify(request)) {
+                            // activeCipher, not cipher: a request read together with pair-verify M3 also arrived in clear.
+                            if (activeCipher == null && !allowedBeforePairVerify(request)) {
                                 debugLog(
                                     AirPlayControlDiagnostics.request(request.method, request.path, request.body.size) +
                                         " refused before pair-verify",

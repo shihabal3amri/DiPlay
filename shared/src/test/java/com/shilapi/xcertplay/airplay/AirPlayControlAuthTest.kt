@@ -38,6 +38,8 @@ class AirPlayControlAuthTest {
     private val controllerId = "controller-under-test"
     private var clientCipher: ControlCipher? = null
     private var cseq = 0
+    /** Bytes that arrived behind the last reply: the accessory can answer two requests in one packet. */
+    private var unread = ByteArray(0)
 
     @Before fun connect() {
         server = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
@@ -100,27 +102,32 @@ class AirPlayControlAuthTest {
         val raw = ByteArrayOutputStream()
         val chunk = ByteArray(4096)
         val input = client.getInputStream()
-        var pending = ByteArray(0)
+        var pending = unread
+        unread = ByteArray(0)
         while (true) {
-            val count = input.read(chunk)
-            check(count >= 0) { "connection closed before a full reply" }
             val cipher = clientCipher
             if (cipher != null) {
-                pending += chunk.copyOf(count)
                 val decrypted = cipher.decrypt(pending)
                 pending = decrypted.rest
                 raw.write(decrypted.data)
             } else {
-                raw.write(chunk, 0, count)
+                raw.write(pending)
+                pending = ByteArray(0)
             }
             val bytes = raw.toByteArray()
             val end = indexOf(bytes, "\r\n\r\n".toByteArray())
-            if (end < 0) continue
-            val head = String(bytes, 0, end, Charsets.US_ASCII)
-            val length = Regex("(?i)content-length:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
-            if (bytes.size < end + 4 + length) continue
-            val status = head.lineSequence().first().split(' ')[1].toInt()
-            return Reply(status, bytes.copyOfRange(end + 4, end + 4 + length))
+            if (end >= 0) {
+                val head = String(bytes, 0, end, Charsets.US_ASCII)
+                val length = Regex("(?i)content-length:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
+                if (bytes.size >= end + 4 + length) {
+                    unread = if (cipher != null) pending else bytes.copyOfRange(end + 4 + length, bytes.size)
+                    val status = head.lineSequence().first().split(' ')[1].toInt()
+                    return Reply(status, bytes.copyOfRange(end + 4, end + 4 + length))
+                }
+            }
+            val count = input.read(chunk)
+            check(count >= 0) { "connection closed before a full reply" }
+            pending += chunk.copyOf(count)
         }
     }
 
@@ -141,8 +148,11 @@ class AirPlayControlAuthTest {
     private val screenStream = mapOf("type" to 110)
     private val microphoneStream = mapOf("type" to 100, "audioType" to "speechrecognition", "dataPort" to 40000)
 
-    /** Pair-verify as the iPhone does it: M1, M3. Returns once the accessory has answered M3. */
-    private fun pairVerify() {
+    /**
+     * Pair-verify as the iPhone does it: M1, M3. Returns once the accessory has answered M3.
+     * [behindM3] goes out in the same write as M3, in clear.
+     */
+    private fun pairVerify(behindM3: ByteArray = ByteArray(0)) {
         val ephemeral = AirPlayCrypto.x25519Generate()
         val m2 = exchange(request("POST", "/pair-verify", tlv(6 to byteArrayOf(1), 3 to ephemeral.publicKey),
             "application/octet-stream"))
@@ -155,7 +165,7 @@ class AirPlayControlAuthTest {
         val signature = AirPlayCrypto.ed25519Sign(controllerKeys.privateKey, concatBytes(ephemeral.publicKey, id, accessoryEphemeral))
         val sealed = AirPlayCrypto.chachaSeal(encryptionKey, AirPlayCrypto.nonceLabel("PV-Msg03"),
             tlv(1 to id, 0x0a to signature))
-        val m4 = exchange(request("POST", "/pair-verify", tlv(6 to byteArrayOf(3), 5 to sealed), "application/octet-stream"))
+        val m4 = exchange(request("POST", "/pair-verify", tlv(6 to byteArrayOf(3), 5 to sealed), "application/octet-stream") + behindM3)
         assertEquals(200, m4.status)
         assertEquals(4, Tlv8Codec.decode(m4.body).getValue(6).single().toInt())
         clientCipher = ControlCipher(
@@ -226,6 +236,16 @@ class AirPlayControlAuthTest {
         val teardown = exchange(request("TEARDOWN", "rtsp://127.0.0.1/1", BplistCodec.encode(mapOf<String, Any?>()),
             "application/x-apple-binary-plist"))
         assertEquals(470, teardown.status)
+    }
+
+    // Whoever can write into the connection can put a request behind the iPhone's last clear message.
+    @Test fun aPlaintextSetupInTheSamePacketAsTheLastPairVerifyMessageIsRefused() {
+        pairVerify(behindM3 = setup(listOf(screenStream)))
+
+        assertEquals(470, readReply().status)
+        assertEquals("a request that arrived in clear was handled as verified", 0, screenSetups.get())
+        assertEquals("the iPhone's own encrypted request still works", 200, exchange(setup(listOf(screenStream))).status)
+        assertEquals(1, screenSetups.get())
     }
 
     @Test fun infoAndThePairingRoutesStillAnswerBeforePairVerify() {
