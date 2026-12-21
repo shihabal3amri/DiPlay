@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -223,8 +224,13 @@ private fun BoxScope.DragAffordances(palette: TilePalette, size: TileSize) {
     )
 }
 
-/** The hero's content for single-value tiles: label line, oversized value with inline unit, subline and arc. */
+/**
+ * The hero's content for single-value tiles: label line, oversized value with inline unit, subline and arc.
+ * Its values (the clock, the repository's readings) are not Compose state, and its arguments stay equal from
+ * one refresh to the next, so a skippable hero would keep the first values it drew: it runs on every refresh.
+ */
 @Composable
+@NonSkippableComposable
 private fun HeroValueTile(kind: TileKind, palette: TilePalette) {
     val readout = readoutFor(kind, android.text.format.DateFormat.is24HourFormat(LocalContext.current))
     val accent = accentColor(readout, palette)
