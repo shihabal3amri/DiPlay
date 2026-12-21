@@ -76,6 +76,16 @@ class UpdateAvailabilityTest {
         )
     }
 
+    @Test fun aWithdrawnReleaseIsNotOfferedTwice() {
+        UpdateAvailability.recordPrompt(context, release("v0.2.17"))
+
+        // v0.2.17 was withdrawn: the older release that takes its place is not news,
+        assertFalse(UpdateAvailability.shouldPrompt(context, release("v0.2.16")))
+        // and v0.2.17 is not offered a second time when it returns.
+        assertFalse(UpdateAvailability.shouldPrompt(context, release("v0.2.17")))
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.18")))
+    }
+
     @Test fun aRetaggedReleaseIsNotOfferedAgain() {
         UpdateAvailability.recordPrompt(context, release("v0.2.16"))
 

@@ -56,12 +56,14 @@ internal object UpdateAvailability {
      * **Later** keeps the notice on Home without being interrupted on every return to it (#945).
      * The record survives [clear]: a release that disappears and comes back is not news again.
      * Versions are compared, not tag spellings, so a release retagged `v0.3.0` -> `0.3.0` is not re-offered.
+     * Only a version above the one already offered is news: when a release is withdrawn, the older one
+     * that takes its place is not offered, and neither is the withdrawn one when it returns.
      */
     fun shouldPrompt(context: Context, release: UpdateRelease): Boolean {
         val prompted = preferences(context).getString(PROMPTED_TAG, null) ?: return true
         val promptedVersion = UpdateVersion.parse(prompted)
         val releaseVersion = UpdateVersion.parse(release.tagName)
-        return if (promptedVersion != null && releaseVersion != null) promptedVersion != releaseVersion
+        return if (promptedVersion != null && releaseVersion != null) UpdateVersion.isNewer(release.tagName, prompted)
         else prompted != release.tagName
     }
 
