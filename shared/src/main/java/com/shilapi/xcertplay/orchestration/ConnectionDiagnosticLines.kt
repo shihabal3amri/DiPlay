@@ -86,6 +86,33 @@ object ConnectionDiagnosticLines {
     fun ncmPumpPriority(pump: String, nice: Int?, refused: String? = null): String =
         "NCM pump priority pump=$pump nice=${nice ?: "unknown"}" + (refused?.let { " refused=$it" } ?: "")
 
+    /**
+     * One of the first notifications of the iPhone's wired USB network function, as DiPlay read it (#889): its
+     * number on this connection, its size, the CDC notification [code] and [value] (code 0x0 with value 1 says the
+     * network is connected, 0x2a gives its speed; `unknown` when it is too short to have them), and the time since
+     * DiPlay opened the USB network bridge.
+     */
+    fun ncmStatusNotification(number: Int, bytes: Int, code: Int?, value: Int?, sinceBridgeMs: Long): String =
+        "NCM status notification number=$number bytes=$bytes " +
+            "code=${code?.let { "0x" + it.toString(16) } ?: "unknown"} value=${value ?: "unknown"} " +
+            "sinceBridgeMs=$sinceBridgeMs"
+
+    /**
+     * When the iPhone took DiPlay's first frame on the wired USB network, or that it had taken none when DiPlay
+     * closed the bridge (#889). [statusReads] and [statusNotifications] count the reads of the status endpoint and
+     * the notifications they brought until then, so a report shows whether the link waited for them.
+     * [statusInterval] is the endpoint's raw bInterval: at high speed 11 means a poll every 128 ms.
+     */
+    fun ncmLinkOpening(
+        opened: Boolean,
+        sinceBridgeMs: Long,
+        statusReads: Int,
+        statusNotifications: Int,
+        statusInterval: Int,
+    ): String =
+        "NCM bulk-out opened=$opened sinceBridgeMs=$sinceBridgeMs statusReads=$statusReads " +
+            "statusNotifications=$statusNotifications statusInterval=$statusInterval"
+
     fun bond(bondState: Int): String = when (bondState) {
         BluetoothDevice.BOND_NONE -> "NONE"
         BluetoothDevice.BOND_BONDING -> "BONDING"

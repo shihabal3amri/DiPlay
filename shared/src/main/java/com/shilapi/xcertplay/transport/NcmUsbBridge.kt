@@ -7,6 +7,7 @@ import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbRequest
 import android.os.Build
 import android.util.Log
+import com.shilapi.xcertplay.orchestration.ConnectionDiagnosticLines
 import java.io.Closeable
 import java.nio.ByteBuffer
 import java.util.ArrayDeque
@@ -31,7 +32,7 @@ class NcmUsbBridge internal constructor(
     private val claimedInterfaces: List<UsbInterface>,
     descriptorHostMac: ByteArray?,
     private val onDiagnostic: (String) -> Unit = {},
-    nanoTime: () -> Long = System::nanoTime,
+    private val nanoTime: () -> Long = System::nanoTime,
 ) : Closeable {
     private val descriptorMac = descriptorHostMac?.copyOf()
     val hostMac: ByteArray? get() = descriptorMac?.copyOf()
@@ -75,6 +76,10 @@ class NcmUsbBridge internal constructor(
     private val readRequests = UsbRequestQueue(connection, "ncm-read-reaper")
     private val traffic = NcmTrafficCounter()
     private val linkStats = NcmLinkStats(onDiagnostic, nanoTime)
+    private val bridgeOpenedAtNanos = nanoTime()
+    // The status thread counts these for the report line about when the link opened (#889).
+    @Volatile private var statusReads = 0
+    @Volatile private var statusNotifications = 0
     private val statusRunning = AtomicBoolean(statusEndpoint != null)
     private val statusThread = statusEndpoint?.let { endpoint ->
         Thread({ drainStatus(endpoint) }, "ncm-status-in").apply {
@@ -142,6 +147,7 @@ class NcmUsbBridge internal constructor(
             bulkOutAccepted = true
             linkOpenedAtNanos = System.nanoTime()
             runCatching { onDiagnostic("NCM bulk-out ready after $notReadyFrames dropped frames") }
+            reportLinkOpening(opened = true)
         }
         if (transferred != block.size) {
             throw IphoneUsbException.DeviceUnavailable(
@@ -204,11 +210,13 @@ class NcmUsbBridge internal constructor(
             statusThread?.let { thread ->
                 thread.interrupt()
                 try {
-                    thread.join(STATUS_POLL_TIMEOUT_MILLIS + 250L)
+                    // A pending bulkTransfer() cannot be interrupted; wait out the longest read.
+                    thread.join(STATUS_START_READ_TIMEOUT_MILLIS + 250L)
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
                 }
             }
+            if (!bulkOutAccepted) reportLinkOpening(opened = false)
             for (usbInterface in claimedInterfaces.asReversed()) {
                 try {
                     connection.releaseInterface(usbInterface)
@@ -225,17 +233,29 @@ class NcmUsbBridge internal constructor(
         }
     }
 
+    /**
+     * Reads the notifications of the iPhone's USB network function. DiPlay only logs them, but the iPhone seems to
+     * keep bulk OUT closed until the host has taken them. The USB controller asks for them only while a read is
+     * pending, once per polling interval of the endpoint. Linux cdc_ncm always keeps a read pending; a 20 ms read
+     * every 520 ms misses most polls. One #889 reporter measured an interval of 128 ms, and the first accepted frame
+     * after 16 to 17 s with 20 ms reads, after 0.5 s with 300 ms reads and not within 22 s without reads. So the
+     * reads are long until the iPhone takes the first frame, and short again after it, while audio and video run.
+     */
     private fun drainStatus(endpoint: UsbEndpoint) {
-        val buffer = ByteArray(endpoint.maxPacketSize.coerceAtLeast(64))
-        var loggedFirst = false
+        val length = endpoint.maxPacketSize.coerceAtLeast(64)
+        // Up to Android 15 bulkTransfer() pins its byte[] for the whole wait, and a pinned array that the garbage
+        // collector may move holds up the collector and every other USB transfer. ART never moves an array of 12 KB
+        // or more (it goes to the large object space), so this one costs nothing while a read waits.
+        val buffer = ByteArray(maxOf(length, STATUS_BUFFER_BYTES))
         while (statusRunning.get()) {
-            // Short synchronous polls keep this thread out of JNI critical sections most of the time;
-            // notifications are rare, small interrupt packets that are only logged.
+            val timeoutMillis =
+                if (linkOpenedAtNanos == null) STATUS_START_READ_TIMEOUT_MILLIS else STATUS_POLL_TIMEOUT_MILLIS
             val transferred = try {
-                connection.bulkTransfer(endpoint, buffer, buffer.size, STATUS_POLL_TIMEOUT_MILLIS)
+                connection.bulkTransfer(endpoint, buffer, length, timeoutMillis)
             } catch (_: RuntimeException) {
                 return
             }
+            statusReads++
             if (transferred <= 0) {
                 try {
                     Thread.sleep(STATUS_POLL_INTERVAL_MILLIS)
@@ -244,15 +264,43 @@ class NcmUsbBridge internal constructor(
                 }
                 continue
             }
-            if (!loggedFirst) {
-                loggedFirst = true
+            val number = ++statusNotifications
+            if (number == 1) {
                 Log.i(
                     IphoneCarPlayConfiguration.TAG,
                     "ncm status notification bytes=$transferred data=${buffer.copyOf(transferred).hex(32)}",
                 )
             }
+            if (number <= REPORTED_STATUS_NOTIFICATIONS) {
+                diagnostic(
+                    ConnectionDiagnosticLines.ncmStatusNotification(
+                        number = number,
+                        bytes = transferred,
+                        // CDC notification header: request type, code, then the value in little-endian order.
+                        code = if (transferred >= 4) buffer[1].toInt() and 0xff else null,
+                        value = if (transferred >= 4) readU16(buffer, 2) else null,
+                        sinceBridgeMs = millisSinceBridgeOpened(),
+                    ),
+                )
+            }
         }
     }
+
+    /** With no status endpoint there is nothing to compare the opening with, so there is no line. */
+    private fun reportLinkOpening(opened: Boolean) {
+        val endpoint = statusEndpoint ?: return
+        diagnostic(
+            ConnectionDiagnosticLines.ncmLinkOpening(
+                opened = opened,
+                sinceBridgeMs = millisSinceBridgeOpened(),
+                statusReads = statusReads,
+                statusNotifications = statusNotifications,
+                statusInterval = endpoint.interval,
+            ),
+        )
+    }
+
+    private fun millisSinceBridgeOpened(): Long = (nanoTime() - bridgeOpenedAtNanos) / NANOS_PER_MILLISECOND
 
     private fun ByteArray.hex(limit: Int): String =
         take(limit).joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
@@ -466,8 +514,12 @@ class NcmUsbBridge internal constructor(
         private const val LOGGED_RESYNCS = 5
         internal const val USB_SETUP_ATTEMPTS = 5
         private const val USB_SETUP_RETRY_MILLIS = 100L
-        private const val STATUS_POLL_TIMEOUT_MILLIS = 20
+        /** The status read until the iPhone takes the first frame, and the one after it (see drainStatus). */
+        internal const val STATUS_START_READ_TIMEOUT_MILLIS = 300
+        internal const val STATUS_POLL_TIMEOUT_MILLIS = 20
         private const val STATUS_POLL_INTERVAL_MILLIS = 500L
+        private const val STATUS_BUFFER_BYTES = 16 * 1024
+        private const val REPORTED_STATUS_NOTIFICATIONS = 4
         internal const val NOT_READY_WRITE_TIMEOUT_MILLIS = 20
         private const val MAX_QUEUED_FRAMES = 256
         private const val MAX_QUEUED_BYTES = 1 shl 20

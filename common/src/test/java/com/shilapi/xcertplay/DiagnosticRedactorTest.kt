@@ -94,6 +94,27 @@ class DiagnosticRedactorTest {
         } finally { folder.deleteRecursively() }
     }
 
+    // #889: when the iPhone's USB network notifications were read, and when its link opened.
+    @Test fun wiredStatusNotificationAndLinkOpeningReachTheSavedLog() {
+        val prefix = "12:00:00.000  CONNECTION_DIAGNOSTIC attempt=2147483647 run=2147483647 phase=USB_DISCOVERY "
+        val lines = listOf(
+            ConnectionDiagnosticLines.ncmStatusNotification(number = 1, bytes = 16, code = 0x2a, value = 0, sinceBridgeMs = 130),
+            ConnectionDiagnosticLines.ncmStatusNotification(number = 4, bytes = 1, code = null, value = null, sinceBridgeMs = Long.MAX_VALUE),
+            ConnectionDiagnosticLines.ncmLinkOpening(true, 458, statusReads = 2, statusNotifications = 2, statusInterval = 11),
+            ConnectionDiagnosticLines.ncmLinkOpening(false, Long.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE),
+        ).map { prefix + it }
+        val folder = Files.createTempDirectory("diplay-wired-status").toFile()
+        try {
+            val file = folder.resolve("diplay.log")
+            SessionLogFile(file).use { log ->
+                log.reset("header")
+                lines.forEach(log::append)
+                assertTrue(log.awaitIdle(10_000))
+            }
+            assertEquals(listOf("header") + lines, file.readLines())
+        } finally { folder.deleteRecursively() }
+    }
+
     // #1177: the lines that show where a wired picture waited, at the largest values they can carry.
     @Test fun wiredLinkStatsPumpPriorityAndVideoSenderLagReachTheSavedLog() {
         val prefix = "12:00:00.000  CONNECTION_DIAGNOSTIC attempt=2147483647 run=2147483647 phase=USB_DISCOVERY "
