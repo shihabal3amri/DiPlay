@@ -6197,7 +6197,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         val frame = (videoView as? TextureView)?.let { runCatching { it.bitmap }.getOrNull() }
         // SurfaceView and failed captures keep the upstream switch; never invent a black cover.
         if (frame == null || frame.isRecycled) { bridge.clear(); return }
-        controller?.sendTouch(emptyList())
+        // Also drops a press still held back for the settings swipe: sent after this release, it would stay
+        // down on the iPhone, because its own release is suppressed below.
+        releaseCarPlayTouches()
         resizeTouchSuppressed = true
         bridge.show(frame) { (sink?.liveVideoCounters()?.rendered ?: -1L) > baseline }
     }

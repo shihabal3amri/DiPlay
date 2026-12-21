@@ -93,6 +93,35 @@ class SplitResizeBridgeTest {
         assertEquals("a fresh sequence is restored after reveal", 3, forwarded())
     }
 
+    @Test fun bridgeDropsAPressHeldBackForTheSettingsSwipe() {
+        val activity = org.robolectric.Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
+        val controller = org.mockito.Mockito.mock(com.shilapi.xcertplay.orchestration.CarPlayController::class.java)
+        val bridge = SplitResizeBridge(activity)
+        val view = View(activity).apply { layout(0, 0, 400, 400) }
+        org.robolectric.util.ReflectionHelpers.setField(activity, "controller", controller)
+        org.robolectric.util.ReflectionHelpers.setField(activity, "resizeBridge", bridge)
+        fun touch(action: Int) {
+            val event = android.view.MotionEvent.obtain(0, 0, action, 100f, 100f, 0)
+            try {
+                org.robolectric.util.ReflectionHelpers.callInstanceMethod<Boolean>(activity, "onHostTouch",
+                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(View::class.java, view),
+                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.view.MotionEvent::class.java, event))
+            } finally { event.recycle() }
+        }
+        // The press is held back for the settings swipe (three fingers by default) when the area switches.
+        touch(android.view.MotionEvent.ACTION_DOWN)
+        org.mockito.Mockito.verifyNoInteractions(controller)
+        val texture = org.mockito.Mockito.mock(android.view.TextureView::class.java)
+        org.mockito.Mockito.`when`(texture.bitmap).thenReturn(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))
+        org.robolectric.util.ReflectionHelpers.setField(activity, "videoView", texture)
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod<Unit>(activity, "showSplitResizeBridge")
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        touch(android.view.MotionEvent.ACTION_UP)
+        val sent = org.mockito.Mockito.mockingDetails(controller).invocations
+            .filter { it.method.name == "sendTouch" }.map { (it.arguments[0] as List<*>).size }
+        assertEquals("only the release reaches the iPhone, never the held press after it", listOf(0), sent)
+    }
+
     @Test fun nullAndRecycledSnapshotsNeverCoverLiveVideo() {
         val bridge = SplitResizeBridge(RuntimeEnvironment.getApplication())
         assertTrue(bridge.show(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)) { false })
