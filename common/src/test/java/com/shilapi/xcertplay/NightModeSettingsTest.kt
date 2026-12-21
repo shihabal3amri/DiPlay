@@ -28,6 +28,8 @@ import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowSensor
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28, 33], qualifiers = "en", manifest = Config.NONE)
@@ -259,6 +261,74 @@ class NightModeSettingsTest {
         assertTrue(lightListeners().isEmpty())
         renderCategory(SettingsCategory.DISPLAY)
         assertEquals(1, lightListeners().size)
+    }
+
+    @Test fun lightSensorLineNamesTheOtherModesWhenTheSensorSendsNothing() {
+        val sensor = lightSensor()
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.AMBIENT)
+        renderCategory(SettingsCategory.DISPLAY)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+
+        // Opening the page again starts the wait again.
+        renderCategory(SettingsCategory.DISPLAY)
+        val waiting = activity.getString(R.string.settings_ambient_sensor_waiting)
+        val status = line(waiting)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        assertEquals(waiting, status.text.toString())
+        // A value the app cannot use does not count as a reading.
+        emit(sensor, Float.NaN)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        val silent = activity.getString(R.string.settings_ambient_sensor_silent,
+            activity.getString(R.string.carplay_night_system), activity.getString(R.string.carplay_night_schedule))
+        assertTrue(silent, "“Follow Android system” or “Scheduled”" in silent)
+        assertEquals(silent, status.text.toString())
+
+        // The sensor is still read, so a late value replaces the advice.
+        emit(sensor, 40f)
+        assertEquals(activity.getString(R.string.settings_ambient_sensor_reading, 40), status.text.toString())
+    }
+
+    @Test fun lightSensorReadingStaysWhenTheLightDoesNotChange() {
+        val sensor = lightSensor()
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.AMBIENT)
+        renderSettings()
+        emit(sensor, 40f)
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+
+        assertTrue(line(activity.getString(R.string.settings_ambient_sensor_reading, 40)).isShown)
+    }
+
+    @Test fun lightSensorThatRefusesTheListenerIsShownAsUnavailable() {
+        lightSensor()
+        sensors().setForceListenersToFail(true)
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.AMBIENT)
+        renderSettings()
+
+        val unavailable = activity.getString(R.string.settings_ambient_sensor_unavailable,
+            activity.getString(R.string.carplay_night_system), activity.getString(R.string.carplay_night_schedule))
+        val status = line(unavailable)
+        assertTrue(status.isShown)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+        assertEquals(unavailable, status.text.toString())
+    }
+
+    @Test fun aLineThatLeavesLateDoesNotStopTheSensorForTheLineThatReplacedIt() {
+        val sensor = lightSensor()
+        AirPlayPersistence.saveCarPlayNightMode(activity, CarPlayNightMode.AMBIENT)
+        renderSettings()
+        val old = line(activity.getString(R.string.settings_ambient_sensor_waiting))
+        val replacement = LinearLayout(activity)
+        ReflectionHelpers.callInstanceMethod<Unit>(activity, "ambientLightStatusControl",
+            ClassParameter.from(LinearLayout::class.java, replacement))
+        activity.addContentView(replacement, ViewGroup.LayoutParams(-1, -2))
+
+        (old.parent as ViewGroup).removeView(old)
+
+        assertEquals(1, lightListeners().size)
+        emit(sensor, 40f)
+        assertEquals(activity.getString(R.string.settings_ambient_sensor_reading, 40),
+            (replacement.getChildAt(0) as TextView).text.toString())
     }
 
     @Test fun buildingTheSearchIndexLeavesNoLightSensorListenerBehind() {
