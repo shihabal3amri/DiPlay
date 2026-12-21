@@ -10,6 +10,7 @@ import com.shilapi.xcertplay.orchestration.MfiTarget
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -136,7 +137,7 @@ class WirelessPermissionRefusalTest {
         assertTrue(log, log.lines().any { it.endsWith("Wireless startup permissions denied missing=NEARBY_WIFI_DEVICES") })
     }
 
-    // The answer to the shorter request is judged on every permission the start needs, not on the answer alone.
+    // Allowing the one permission that was asked for is enough for the start to go on.
     @Config(sdk = [33])
     @Test fun allowingTheMissingPermissionCompletesWhatTheStartNeeds() {
         shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
@@ -146,6 +147,20 @@ class WirelessPermissionRefusalTest {
         assertTrue(ReflectionHelpers.getField<Boolean>(activity, "wirelessPermissionsReady"))
         val log = log(activity)
         assertTrue(log, log.lines().any { it.endsWith("Wireless startup permissions granted") })
+    }
+
+    // The answer to the shorter request is judged on every permission the start needs, not on the answer alone:
+    // Location was allowed when the request went out and no longer is when the answer comes.
+    @Config(sdk = [32])
+    @Test fun theAnswerIsJudgedOnEverythingTheStartNeeds() {
+        val location = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+        shadowOf(context).grantPermissions(*location)
+        val activity = open()
+        shadowOf(context).denyPermissions(*location)
+        assertEquals(listOf(Manifest.permission.BLUETOOTH_CONNECT),
+            answer(activity, granted = setOf(Manifest.permission.BLUETOOTH_CONNECT)))
+        assertFalse(ReflectionHelpers.getField<Boolean>(activity, "wirelessPermissionsReady"))
+        assertEquals(activity.getString(R.string.allow_precise_location_for_diplay_in_the_head_unit_s_app_p), stage(activity))
     }
 
     // Android 12 with Nearby devices already allowed: only Location is asked for.
