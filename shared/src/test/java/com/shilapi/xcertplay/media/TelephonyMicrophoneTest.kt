@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -321,6 +322,44 @@ class TelephonyMicrophoneTest {
     @Config(shadows = [FailingRestoreAudioManager::class])
     fun failedModeRestoreAndModeGetterCannotEscapeMicrophoneTeardown() {
         verifyRestoreFailure(failGetter = true)
+    }
+
+    @Test fun aMicrophoneWhoseStreamAlreadyEndedNeverRecords() {
+        val diagnostics = CopyOnWriteArrayList<String>()
+        val uplink = MicrophoneUplink(config("speechrecognition"), onDiagnostic = diagnostics::add)
+        uplink.close()
+        try {
+            assertFalse(uplink.start())
+            assertFalse(uplink.start())
+            assertTrue(diagnostics.joinToString("\n"), diagnostics.isEmpty())
+        } finally { uplink.close() }
+    }
+
+    @Test
+    @Config(shadows = [SlowRestoreAudioManager::class])
+    fun aSlowMicrophoneStopReportsHowLongEachPartTook() {
+        val diagnostics = recordDiagnostics()
+        sink.onMicrophoneStarted(telephony, config("telephony"))
+        awaitCapture()
+        sink.onMicrophoneStopped(telephony)
+        val line = diagnostics.last()
+        val times = Regex("Audio: slow microphone stop elapsedMs=(\\d+) recorderMs=(\\d+) modeMs=(\\d+) " +
+            "stream=AudioStreamId\\(type=100, audioType=telephony\\)").matchEntire(line)
+        assertNotNull(diagnostics.joinToString("\n"), times)
+        val (elapsed, _, mode) = times!!.destructured
+        assertTrue(line, mode.toLong() >= SlowRestoreAudioManager.RESTORE_MILLIS)
+        assertTrue(line, elapsed.toLong() >= mode.toLong())
+    }
+
+    @Test fun aNormalMicrophoneStopIsNotReportedAsSlow() {
+        val diagnostics = recordDiagnostics()
+        sink.onMicrophoneStarted(telephony, config("telephony"))
+        awaitCapture()
+        val startNs = System.nanoTime()
+        sink.onMicrophoneStopped(telephony)
+        // On a machine so loaded that this stop took a second, the line would be right.
+        assumeTrue(System.nanoTime() - startNs < 1_000_000_000L)
+        assertTrue(diagnostics.joinToString("\n"), diagnostics.none { it.contains("slow microphone stop") })
     }
 
     private fun verifyRestoreFailure(failGetter: Boolean) {
@@ -638,6 +677,17 @@ class TelephonyMicrophoneTest {
         @Implementation
         override fun setMode(mode: Int) {
             throw SecurityException("Mode change denied")
+        }
+    }
+
+    @Implements(AudioManager::class)
+    class SlowRestoreAudioManager : ShadowAudioModeRequests() {
+        @Implementation override fun setMode(mode: Int) {
+            if (mode == AudioManager.MODE_NORMAL) Thread.sleep(RESTORE_MILLIS)
+            super.setMode(mode)
+        }
+        companion object {
+            const val RESTORE_MILLIS = 1_100L
         }
     }
 
