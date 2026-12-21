@@ -221,4 +221,3 @@ object TileFormatter {
     private fun trim(v: Double) = if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
     private fun thousands(v: Int) = "%,d".format(v)
 }
-
