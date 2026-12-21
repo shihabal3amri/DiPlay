@@ -161,7 +161,8 @@ internal class AudioFocusCoordinator(
         requestedChannel = primary.channel
         val result = manager?.let(next::request)
         if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) setMediaVolume(FULL_VOLUME)
-        val line = "Audio: focus requested channel=${primary.channel} gain=$gain granted=$result activeTracks=${active.size}"
+        val line = "Audio: focus requested channel=${primary.channel.reportName()} gain=$gain granted=$result " +
+            "activeTracks=${active.size}"
         Log.i(TAG, line)
         runCatching { report(line) }
     }
@@ -2299,7 +2300,7 @@ private class AudioRenderer(
         if (requestedDb == 0 && appliedCallAttenuationDb == null) return
         if (appliedCallAttenuationDb == requestedDb) return
         appliedCallAttenuationDb = requestedDb
-        runCatching { report("Audio: call attenuation=" + requestedDb + "dB channel=" + mappedChannel + " applied=true") }
+        runCatching { report("Audio: call attenuation=" + requestedDb + "dB channel=" + mappedChannel.reportName() + " applied=true") }
     }
 
     /** Lowers a call in the PCM itself, whichever output it plays on; other streams and 0 dB pass through untouched. */
