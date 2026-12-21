@@ -100,8 +100,8 @@ class DiagnosticRedactorTest {
         val lines = listOf(
             ConnectionDiagnosticLines.ncmStatusNotification(number = 1, bytes = 16, code = 0x2a, value = 0, sinceBridgeMs = 130),
             ConnectionDiagnosticLines.ncmStatusNotification(number = 4, bytes = 1, code = null, value = null, sinceBridgeMs = Long.MAX_VALUE),
-            ConnectionDiagnosticLines.ncmLinkOpening(true, 458, statusReads = 2, statusNotifications = 2, statusInterval = 11),
-            ConnectionDiagnosticLines.ncmLinkOpening(false, Long.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE),
+            ConnectionDiagnosticLines.ncmLinkOpening(true, 458, droppedFrames = 0, statusReads = 2, statusNotifications = 2, statusInterval = 11),
+            ConnectionDiagnosticLines.ncmLinkOpening(false, Long.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE),
         ).map { prefix + it }
         val folder = Files.createTempDirectory("diplay-wired-status").toFile()
         try {

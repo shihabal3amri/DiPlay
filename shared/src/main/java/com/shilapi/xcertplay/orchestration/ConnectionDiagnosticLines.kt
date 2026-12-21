@@ -99,19 +99,22 @@ object ConnectionDiagnosticLines {
 
     /**
      * When the iPhone took DiPlay's first frame on the wired USB network, or that it had taken none when DiPlay
-     * closed the bridge (#889). [statusReads] and [statusNotifications] count the reads of the status endpoint and
-     * the notifications they brought until then, so a report shows whether the link waited for them.
-     * [statusInterval] is the endpoint's raw bInterval: at high speed 11 means a poll every 128 ms.
+     * closed the bridge (#889). [droppedFrames] counts the frames it did not take before that: 0 on a link that never
+     * opened means DiPlay had nothing to send yet, and 0 on an opened one that it may have been open earlier.
+     * [statusReads] and [statusNotifications] count the reads of the status endpoint and the notifications they
+     * brought until then, so a report shows whether the link waited for them. [statusInterval] is the endpoint's raw
+     * bInterval: at high speed 11 means a poll every 128 ms.
      */
     fun ncmLinkOpening(
         opened: Boolean,
         sinceBridgeMs: Long,
+        droppedFrames: Int,
         statusReads: Int,
         statusNotifications: Int,
         statusInterval: Int,
     ): String =
-        "NCM bulk-out opened=$opened sinceBridgeMs=$sinceBridgeMs statusReads=$statusReads " +
-            "statusNotifications=$statusNotifications statusInterval=$statusInterval"
+        "NCM bulk-out opened=$opened sinceBridgeMs=$sinceBridgeMs droppedFrames=$droppedFrames " +
+            "statusReads=$statusReads statusNotifications=$statusNotifications statusInterval=$statusInterval"
 
     fun bond(bondState: Int): String = when (bondState) {
         BluetoothDevice.BOND_NONE -> "NONE"

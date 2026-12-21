@@ -133,8 +133,8 @@ class NcmUsbBridge internal constructor(
         )
         traffic.sent(frame, delivered = transferred == block.size)
         linkStats.wrote(frame.size, writeStarted, delivered = transferred == block.size)
-        // Before StartCarPlaySession the phone keeps the NCM data path NAKed. Android reports the
-        // resulting timeout as -1; it is not a detach and later packets must be allowed to retry.
+        // Until the iPhone opens its side of the link (see drainStatus) it keeps this pipe NAKed. Android reports
+        // the resulting timeout as -1; it is not a detach and later packets must be allowed to retry.
         if (transferred <= 0) {
             if (!bulkOutAccepted) notReadyFrames++
             if (!loggedWriteTimeout) {
@@ -255,7 +255,9 @@ class NcmUsbBridge internal constructor(
      * reads are long until the iPhone takes the first frame, and short again after it, while audio and video run.
      */
     private fun drainStatus(endpoint: UsbEndpoint) {
-        val length = endpoint.maxPacketSize.coerceAtLeast(64)
+        // One packet per read, as Linux usbnet asks. A 16-byte notification fills a 16-byte packet, and a longer read
+        // does not end with a full packet: it would join it to the next notification, or lose it at the timeout.
+        val length = endpoint.maxPacketSize.takeIf { it > 0 } ?: DEFAULT_STATUS_PACKET_BYTES
         // Up to Android 15 bulkTransfer() pins its byte[] for the whole wait, and a pinned array that the garbage
         // collector may move holds up the collector and every other USB transfer. ART never moves an array of 12 KB
         // or more (it goes to the large object space), so this one costs nothing while a read waits.
@@ -299,13 +301,14 @@ class NcmUsbBridge internal constructor(
         }
     }
 
-    /** With no status endpoint there is nothing to compare the opening with, so there is no line. */
+    /** Runs under [writeLock]. With no status endpoint there is nothing to compare the opening with, so no line. */
     private fun reportLinkOpening(opened: Boolean) {
         val endpoint = statusEndpoint ?: return
         diagnostic(
             ConnectionDiagnosticLines.ncmLinkOpening(
                 opened = opened,
                 sinceBridgeMs = millisSinceBridgeOpened(),
+                droppedFrames = notReadyFrames,
                 statusReads = statusReads,
                 statusNotifications = statusNotifications,
                 statusInterval = endpoint.interval,
@@ -532,6 +535,7 @@ class NcmUsbBridge internal constructor(
         internal const val STATUS_POLL_TIMEOUT_MILLIS = 20
         private const val STATUS_POLL_INTERVAL_MILLIS = 500L
         private const val STATUS_BUFFER_BYTES = 16 * 1024
+        private const val DEFAULT_STATUS_PACKET_BYTES = 64
         private const val REPORTED_STATUS_NOTIFICATIONS = 4
         internal const val NOT_READY_WRITE_TIMEOUT_MILLIS = 20
         private const val MAX_QUEUED_FRAMES = 256

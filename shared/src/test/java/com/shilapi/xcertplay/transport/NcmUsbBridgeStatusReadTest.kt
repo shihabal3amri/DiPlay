@@ -51,7 +51,7 @@ class NcmUsbBridgeStatusReadTest {
         withBridge {
             val read = nextRead()
             assertTrue("buffer of ${read.bufferSize} bytes", read.bufferSize >= 12 * 1024)
-            assertEquals("the USB request itself stays small", 64, read.length)
+            assertEquals("the USB request asks for one packet", NcmStatusReplay.PACKET_BYTES, read.length)
         }
     }
 
@@ -96,7 +96,8 @@ class NcmUsbBridgeStatusReadTest {
                 "NCM status notification number=1 bytes=16 code=0x2a value=0 sinceBridgeMs=130",
                 "NCM status notification number=2 bytes=8 code=0x0 value=1 sinceBridgeMs=258",
                 "NCM bulk-out ready after 0 dropped frames",
-                "NCM bulk-out opened=true sinceBridgeMs=458 statusReads=2 statusNotifications=2 statusInterval=11",
+                "NCM bulk-out opened=true sinceBridgeMs=458 droppedFrames=0 statusReads=2 statusNotifications=2 " +
+                    "statusInterval=11",
                 NcmUsbBridge.resyncTotals(0, 0, 0),
             ),
             diagnostics,
@@ -112,7 +113,8 @@ class NcmUsbBridgeStatusReadTest {
         }
         assertEquals(
             listOf(
-                "NCM bulk-out opened=false sinceBridgeMs=30000 statusReads=1 statusNotifications=0 statusInterval=11",
+                "NCM bulk-out opened=false sinceBridgeMs=30000 droppedFrames=1 statusReads=1 statusNotifications=0 " +
+                    "statusInterval=11",
                 NcmUsbBridge.resyncTotals(0, 0, 0),
             ),
             diagnostics,
@@ -151,7 +153,8 @@ class NcmUsbBridgeStatusReadTest {
                 ClassParameter.from(Int::class.javaPrimitiveType, interval))
         val diagnostics = CopyOnWriteArrayList<String>()
         val ncm = NcmUsbBridge(connection, endpoint(0x06, 2, 512, 0), endpoint(0x88, 2, 512, 0),
-            endpoint(NcmStatusReplay.STATUS_ENDPOINT, 3, 16, 11), emptyList(), null, diagnostics::add) {
+            endpoint(NcmStatusReplay.STATUS_ENDPOINT, 3, NcmStatusReplay.PACKET_BYTES, 11), emptyList(), null,
+            diagnostics::add) {
             NcmStatusReplay.clock
         }
         try { block(ncm) } finally {
@@ -175,6 +178,8 @@ object NcmStatusReplay {
     class Read(val timeout: Int, val length: Int, val bufferSize: Int)
 
     const val STATUS_ENDPOINT = 0x87
+    /** The size of a ConnectionSpeedChange notification, which therefore fills a packet. */
+    const val PACKET_BYTES = 16
     /** The read lasts its whole timeout and brings nothing. */
     val TIMES_OUT = ByteArray(0)
     /** The read ends at once and brings nothing. */
@@ -182,7 +187,7 @@ object NcmStatusReplay {
 
     /** Every status read, as soon as it is pending. */
     val reads = LinkedBlockingQueue<Read>()
-    /** What each pending status read brings; it stays pending until there is an entry. */
+    /** The packets for the pending status read, or how it ends without one; it waits until there is an entry. */
     val results = LinkedBlockingQueue<ByteArray>()
     @Volatile var linkTakesFrames = true
     @Volatile var clock = 0L
@@ -212,21 +217,27 @@ object NcmStatusReplay {
         pending = true
         try {
             reads.add(Read(timeout, length, buffer.size))
-            val result = uninterruptibly { results.take() }
-            if (result === TIMES_OUT) {
-                waiting = true
-                val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout.toLong())
-                uninterruptibly {
-                    while (true) {
-                        val left = deadline - System.nanoTime()
-                        if (left <= 0) break
-                        TimeUnit.NANOSECONDS.sleep(left)
+            var received = 0
+            while (true) {
+                val packet = uninterruptibly { results.take() }
+                if (packet === TIMES_OUT) {
+                    waiting = true
+                    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout.toLong())
+                    uninterruptibly {
+                        while (true) {
+                            val left = deadline - System.nanoTime()
+                            if (left <= 0) break
+                            TimeUnit.NANOSECONDS.sleep(left)
+                        }
                     }
                 }
+                // Linux returns an error for a read that did not end by itself, also when it had taken a packet.
+                if (packet.isEmpty()) return -1
+                packet.copyInto(buffer, received)
+                received += packet.size
+                // As on the bus: a full packet does not end a read that asked for more.
+                if (packet.size < PACKET_BYTES || received >= length) return received
             }
-            if (result.isEmpty()) return -1
-            result.copyInto(buffer)
-            return result.size
         } finally { pending = false }
     }
 
