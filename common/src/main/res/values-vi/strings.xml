@@ -912,6 +912,11 @@
     <string name="update_failed">Cập nhật thất bại</string>
     <string name="update_available_home">Có bản cập nhật</string>
     <string name="update_saved_to">Đã lưu vào %1$s</string>
+    <string name="update_installed_version">Phiên bản đã cài đặt: %1$s</string>
+    <string name="update_latest_version">Phiên bản mới nhất hiện có: %1$s</string>
+    <string name="update_release_notes">Ghi chú phát hành:</string>
+    <string name="update_no_release_notes">Không có ghi chú phát hành.</string>
+    <string name="update_no_internet">Không có kết nối Internet. Hãy kiểm tra mạng rồi thử lại.</string>
     <string name="backup_title">Sao lưu cài đặt</string>
     <string name="backup_open">Sao lưu hoặc khôi phục trên điện thoại</string>
     <string name="backup_open_description">Hiện mã QR để trình duyệt trên điện thoại cùng mạng có thể xuất hoặc nhập cài đặt DiPlay. Dịch vụ sẽ dừng khi bạn rời trang này.</string>

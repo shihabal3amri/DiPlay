@@ -904,6 +904,11 @@
     <string name="update_failed">A atualização falhou</string>
     <string name="update_available_home">Atualização disponível</string>
     <string name="update_saved_to">Salvo em %1$s</string>
+    <string name="update_installed_version">Versão instalada: %1$s</string>
+    <string name="update_latest_version">Última versão disponível: %1$s</string>
+    <string name="update_release_notes">Notas da versão:</string>
+    <string name="update_no_release_notes">Não há notas da versão disponíveis.</string>
+    <string name="update_no_internet">Sem conexão com a internet. Verifique a rede e tente de novo.</string>
     <string name="backup_title">Fazer backup das configurações</string>
     <string name="backup_open">Fazer backup ou restaurar em um telefone</string>
     <string name="backup_open_description">Mostra um código QR para que um navegador de telefone na mesma rede possa exportar ou importar as configurações do DiPlay. O serviço para quando você sai da página.</string>
