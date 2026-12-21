@@ -6012,7 +6012,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (width <= 0 || height <= 0 || shuttingDown.get()) return
         val size = DisplaySize(width, height)
         if (size == pendingDisplaySize) return
-        splitHistoryGeneration++
         mainHandler.removeCallbacks(applyDisplaySize)
         if (size == activeDisplaySize && !displayLayoutChanged()) {
             pendingDisplaySize = null
@@ -6020,6 +6019,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             maybeStartCarPlay()
             return
         }
+        // Only another size cancels a pending split-size save; the same size again (onResume posts one) keeps it.
+        splitHistoryGeneration++
         // The player covering the host now may close before the debounced apply runs; still check the window
         // again once the bars it hid are back, or that apply reconnects at the player's size (#1180).
         if (sessionDisplay != null && videoPlayerCoversHost()) videoPlayerHeldSize = true

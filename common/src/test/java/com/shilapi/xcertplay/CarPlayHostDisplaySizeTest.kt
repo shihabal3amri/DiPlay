@@ -628,6 +628,18 @@ class CarPlayHostDisplaySizeTest {
         assertEquals(0, getField("restartGeneration"))
     }
 
+    // Advanced → Display (experimental) remembers a split window once it is stable for a second. The same size
+    // again (onResume posts one, for example as focus moves between split-screen apps) must not cancel that save.
+    @Test fun theSameWindowSizeAgainKeepsAPendingSplitSizeSave() {
+        startSession()
+        setField("displayTransitions", true)
+        setField("splitHistoryGeneration", 7L)
+        scheduleSize(1920, 990)
+        assertEquals(7L, getField("splitHistoryGeneration"))
+        scheduleSize(700, 990)
+        assertEquals("another size still cancels it", 8L, getField("splitHistoryGeneration"))
+    }
+
     @Test fun anOngoingHandshakeResetOnlyRecordsTheNewSize() {
         setField("handshakeResetInProgress", true)
         applySize(700, 990)
