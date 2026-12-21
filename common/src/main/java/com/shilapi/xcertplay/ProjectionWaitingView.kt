@@ -9,6 +9,24 @@ import android.os.Looper
 import android.view.View
 import com.shilapi.xcertplay.host.R
 
+/**
+ * Settings → Advanced → Display (experimental). Gates this waiting screen on the head unit and the
+ * cluster, the remembered split-screen sizes and the still frame over a window change ([SplitResizeBridge]).
+ * Off by default: none of it has run on a car since it was ported, so the head unit and the cluster keep
+ * main's placeholders until a driver turns it on. Read when a session starts and when a cluster window opens.
+ */
+internal object DisplayTransitionSettings {
+    private const val PREFS = "xcertplay_airplay"
+    private const val KEY = "display_transitions"
+
+    fun enabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, enabled).apply()
+    }
+}
+
 /** DiPlay artwork drawn locally. The animation stops after five seconds, even without video. */
 internal class ProjectionWaitingView(context: Context, dark: Boolean = true) : View(context) {
     val waitingBackgroundColor = if (dark) Color.BLACK else Color.rgb(233, 238, 246)

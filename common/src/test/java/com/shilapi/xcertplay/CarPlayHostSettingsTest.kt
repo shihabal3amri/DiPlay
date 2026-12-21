@@ -372,6 +372,7 @@ class CarPlayHostSettingsTest {
         bridge.show(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)) { false }
         setField("resizeTouchSuppressed", true)
         setField("restartGeneration", 1)
+        setField("displayTransitions", true)
         fun stream(generation: Int, active: Boolean) {
             activity.javaClass.getDeclaredMethod("onScreenStreamStateChanged", Int::class.javaPrimitiveType,
                 Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
@@ -394,6 +395,7 @@ class CarPlayHostSettingsTest {
 
     @Test fun declaredViewAreaResizeKeepsTheSessionClusterAndWaitingState() {
         val controller = attachController()
+        setField("displayTransitions", true)
         org.mockito.Mockito.`when`(controller.showViewArea(org.mockito.ArgumentMatchers.anyInt())).thenReturn(true)
         val cluster = mock(ClusterMapPresentation::class.java)
         setField("clusterPresentation", cluster)
@@ -419,6 +421,35 @@ class CarPlayHostSettingsTest {
         org.mockito.Mockito.verifyNoInteractions(cluster)
         (field("resizeBridge") as SplitResizeBridge).clear()
         setField("clusterPresentation", null)
+    }
+
+    // Advanced → Display (experimental) off, the default: a stream start and an area switch behave as on main.
+    @Test fun withoutDisplayTransitionsNoWaitingScreenStillFrameOrTouchPause() {
+        val controller = attachController()
+        org.mockito.Mockito.`when`(controller.showViewArea(org.mockito.ArgumentMatchers.anyInt())).thenReturn(true)
+        assertFalse(field("displayTransitions") as Boolean)
+        val waiting = field("projectionWaiting") as ProjectionWaitingView
+        val bridge = field("resizeBridge") as SplitResizeBridge
+        activity.javaClass.getDeclaredMethod("onScreenStreamStateChanged", Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+            .invoke(activity, field("restartGeneration"), 110, true)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(110 in (field("activeScreenStreamTypes") as Collection<*>))
+        assertEquals(View.GONE, waiting.visibility)
+        val areas = CarPlayViewAreas.build(1920, 990, CarPlayDock.AUTOMATIC, .5f to 1f)!!
+        areas.use(areas.indexFor(960, 990, splitScreen = true)!!)
+        val display = CarPlaySessionDisplay(1920, 990, 0, true, true, 1920, 990, viewAreas = areas)
+        setField("sessionDisplay", display)
+        val texture = mock(android.view.TextureView::class.java)
+        org.mockito.Mockito.`when`(texture.bitmap).thenReturn(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))
+        setField("videoView", texture)
+        val size = field("activeDisplaySize")!!
+        assertEquals(true, activity.javaClass.getDeclaredMethod("applyViewArea", size.javaClass, CarPlaySessionDisplay::class.java)
+            .apply { isAccessible = true }.invoke(activity, size, display))
+        org.mockito.Mockito.verify(controller).showViewArea(areas.current)
+        assertEquals(View.GONE, bridge.visibility)
+        assertFalse(field("resizeTouchSuppressed") as Boolean)
+        org.mockito.Mockito.verify(controller, org.mockito.Mockito.never()).sendTouch(emptyList())
     }
 
     @Test fun releasingFingersAfterBarPeekCannotGenerateStrayCarPlayTouches() {

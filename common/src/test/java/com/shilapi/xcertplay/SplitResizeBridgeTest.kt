@@ -47,6 +47,7 @@ class SplitResizeBridgeTest {
         val activity = org.robolectric.Robolectric.buildActivity(CarPlayHostActivity::class.java).get()
         val current = View(activity).apply { layout(0, 0, 600, 720) }
         org.robolectric.util.ReflectionHelpers.setField(activity, "videoView", current)
+        org.robolectric.util.ReflectionHelpers.setField(activity, "displayTransitions", true)
         org.robolectric.util.ReflectionHelpers.callInstanceMethod<Unit>(activity, "scheduleDisplaySize",
             org.robolectric.util.ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType!!, 400),
             org.robolectric.util.ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType!!, 720))

@@ -2159,6 +2159,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 SplitScreenSettings.setEnabled(this, it)
                 markReconnectNeeded()
             }
+            toggle(card, getString(R.string.settings_display_transitions),
+                getString(R.string.settings_display_transitions_description), DisplayTransitionSettings.enabled(this)) {
+                DisplayTransitionSettings.setEnabled(this, it)
+                markReconnectNeeded()
+            }
             toggle(card, getString(R.string.carplay_rotation), getString(R.string.carplay_rotation_description),
                 CarPlayRotation.enabled(this)) {
                 CarPlayRotation.setEnabled(this, it)

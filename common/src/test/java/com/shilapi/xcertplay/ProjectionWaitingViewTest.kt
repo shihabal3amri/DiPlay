@@ -20,6 +20,16 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [29], qualifiers = "zh-rCN", manifest = Config.NONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ProjectionWaitingViewTest {
+    @Test fun displayTransitionsStayOffUntilTheDriverTurnsThemOn() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("xcertplay_airplay", 0).edit().clear().commit()
+        assertFalse(DisplayTransitionSettings.enabled(app))
+        DisplayTransitionSettings.setEnabled(app, true)
+        assertTrue(DisplayTransitionSettings.enabled(app))
+        DisplayTransitionSettings.setEnabled(app, false)
+        assertFalse(DisplayTransitionSettings.enabled(app))
+    }
+
     @Test fun firstPresentationAndDeadlineBothYieldToTheMap() {
         val view = ProjectionWaitingView(RuntimeEnvironment.getApplication())
         view.waitForFrame()

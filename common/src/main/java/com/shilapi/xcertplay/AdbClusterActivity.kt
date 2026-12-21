@@ -12,13 +12,16 @@ import android.view.Surface
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.TextView
 import com.shilapi.xcertplay.host.R
 import java.lang.ref.WeakReference
 
 /** A separate task for stream 111. Routing is control traffic; video stays in the app process. */
 class AdbClusterActivity : Activity() {
+    // A black page until the stream starts, or with the opt-in display transitions (Advanced → Display)
+    // the bounded waiting artwork that yields to the first presented frame.
     // 平台21仪表等待视图与实际呈现衔接。
-    private var waiting: ProjectionWaitingView? = null
+    private var waiting: View? = null
     private var surface: Surface? = null
     private var videoTexture: ClusterVideoTexture? = null
     private var turnCard: ClusterTurnCardView? = null
@@ -41,7 +44,8 @@ class AdbClusterActivity : Activity() {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT) }
         // 只有当前流已有有效首帧时才解除仪表等待。
         val video = ClusterVideoTexture(this, onPresented = {
-            if (ClusterActivityOutput.streamActive && ClusterActivityOutput.firstFrameReady) waiting?.presented()
+            if (ClusterActivityOutput.streamActive && ClusterActivityOutput.firstFrameReady)
+                (waiting as? ProjectionWaitingView)?.presented()
             ClusterActivityOutput.presented(this)
         }) { next ->
             surface?.let { ClusterActivityOutput.detach(this, it) }
@@ -64,7 +68,15 @@ class AdbClusterActivity : Activity() {
                 }
             }
         }
-        waiting = ProjectionWaitingView(this).apply { waitForFrame(hideAtDeadline = false) }
+        waiting = if (DisplayTransitionSettings.enabled(this)) {
+            ProjectionWaitingView(this).apply { waitForFrame(hideAtDeadline = false) }
+        } else TextView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            setTextColor(Color.WHITE)
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setPadding(24, 24, 24, 24)
+        }
         videoRegion.addView(waiting, FrameLayout.LayoutParams(-1, -1))
         turnCard = ClusterTurnCardView(this).apply { visibility = View.GONE }
         root.addView(turnCard, FrameLayout.LayoutParams(-1, -1))
@@ -89,10 +101,16 @@ class AdbClusterActivity : Activity() {
     }
 
     internal fun updateStream() {
-        // 以首帧而非流公告解除等待，断线保留静态页。
-        // A stream announcement precedes actual pixels. Wait for TextureView presentation.
-        if (!ClusterActivityOutput.streamActive) waiting?.waitForFrame(hideAtDeadline = false)
-        else if (waiting?.visibility == View.VISIBLE) waiting?.waitForFrame()
+        val waiting = waiting
+        if (waiting is ProjectionWaitingView) {
+            // 以首帧而非流公告解除等待，断线保留静态页。
+            // A stream announcement precedes actual pixels. Wait for TextureView presentation.
+            if (!ClusterActivityOutput.streamActive) waiting.waitForFrame(hideAtDeadline = false)
+            else if (waiting.visibility == View.VISIBLE) waiting.waitForFrame()
+        } else {
+            waiting?.visibility = if (ClusterActivityOutput.streamActive) View.GONE else View.VISIBLE
+            (waiting as? TextView)?.text = ""
+        }
         updateTurnCard()
     }
 

@@ -577,6 +577,12 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var pendingViewAreas: CarPlayViewAreas? = null
     // 分屏衔接状态，独立于上游旋转和侧边栏。
     private var resizeBridge: SplitResizeBridge? = null
+    /**
+     * The opt-in display transitions (Advanced → Display) as the running session read them: the waiting
+     * screen until the first frame, the remembered split sizes and the still frame over a window change.
+     * Off, the head unit keeps main's behaviour.
+     */
+    private var displayTransitions = false
     private var splitHistoryGeneration = 0L
     private var resizeTouchSuppressed = false
     /** The dock the running session declared; null before the first connection. */
@@ -809,7 +815,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         // 应用排队尺寸前再确认当前窗口，拒绝过期事件。
         // A queued old resize must not select an area after the window has already changed again.
         val view = videoView
-        if (view != null && view.width > 0 && view.height > 0 &&
+        if (displayTransitions && view != null && view.width > 0 && view.height > 0 &&
             (view.width != size.width || view.height != size.height)) {
             scheduleDisplaySize(view.width, view.height)
             return@Runnable
@@ -5147,6 +5153,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         // between live. A session that starts in split screen sizes its canvas to that window, so it keeps
         // the plain canvas and one area for it.
         val inSplitScreen = isMultiWindowActive()
+        displayTransitions = DisplayTransitionSettings.enabled(this)
+        if (displayTransitions) appendLog("Display transitions (experimental) on: waiting screen, split sizes, window-change still")
         val dock = CarPlayDock.load(this).also { sessionDock = it }
         // The whole screen and CarPlay's full window in each orientation: the system bars take their
         // place in both, so a remembered split window is sized against the window of its orientation.
@@ -5172,7 +5180,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         // 把多档已见分屏尺寸接入上游现有区域声明。
         val splitHistory: (Boolean) -> List<Pair<Float, Float>> = { portrait ->
-            if (!SplitScreenSettings.enabled(this) || inSplitScreen) emptyList() else {
+            if (!displayTransitions || !SplitScreenSettings.enabled(this) || inSplitScreen) emptyList() else {
                 val window = if (portrait) portraitWindow else landscapeWindow
                 SplitScreenSettings.history(this, portrait).map {
                     SplitScreenSettings.ofWindow(it, if (portrait) screenShort else screenLong,
@@ -6136,16 +6144,19 @@ open class CarPlayHostActivity : ComponentActivity() {
             val screenLong = maxOf(screen.widthPixels, screen.heightPixels).toFloat()
             val screenShort = minOf(screen.widthPixels, screen.heightPixels).toFloat()
             if (screenLong > 0 && screenShort > 0) {
-                // 窗口稳定一秒后才记住比例，避免保存转场尺寸。
-                val token = ++splitHistoryGeneration
-                mainHandler.postDelayed({
-                    val view = videoView
-                    if (!isDestroyed && token == splitHistoryGeneration && isMultiWindowActive() &&
-                        view != null && view.width == size.width && view.height == size.height) {
-                        if (portrait) SplitScreenSettings.saveWindow(this, true, size.width / screenShort, size.height / screenLong)
-                        else SplitScreenSettings.saveWindow(this, false, size.width / screenLong, size.height / screenShort)
-                    }
-                }, 1_000L)
+                val save = {
+                    if (portrait) SplitScreenSettings.saveWindow(this, true, size.width / screenShort, size.height / screenLong)
+                    else SplitScreenSettings.saveWindow(this, false, size.width / screenLong, size.height / screenShort)
+                }
+                if (!displayTransitions) save() else {
+                    // 窗口稳定一秒后才记住比例，避免保存转场尺寸。
+                    val token = ++splitHistoryGeneration
+                    mainHandler.postDelayed({
+                        val view = videoView
+                        if (!isDestroyed && token == splitHistoryGeneration && isMultiWindowActive() &&
+                            view != null && view.width == size.width && view.height == size.height) save()
+                    }, 1_000L)
+                }
             }
         }
         val target = areas.indexFor(size.width, size.height, split, portrait) ?: return false
@@ -6158,7 +6169,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         val changed = target != areas.current
         val sent = if (!changed) true else controller?.showViewArea(target) == true
         if (sent) {
-            if (changed) {
+            if (changed && displayTransitions) {
                 showSplitResizeBridge()
             }
             areas.use(target)
@@ -7030,7 +7041,9 @@ open class CarPlayHostActivity : ComponentActivity() {
                 // A snapshot belongs to the previous stream; never cover a new waiting page with it.
                 resizeBridge?.clear()
                 splitHistoryGeneration++
-                if (active) projectionWaiting?.waitForFrame() else {
+                if (active) {
+                    if (displayTransitions) projectionWaiting?.waitForFrame()
+                } else {
                     projectionWaiting?.presented()
                     clearIphoneCornerMask()
                 }

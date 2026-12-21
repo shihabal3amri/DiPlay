@@ -933,8 +933,8 @@ class AdaptiveSettingsUiTest {
         assertFalse(text(R.string.settings_ambient_title) in vehicle)
         assertFalse(text(R.string.settings_ambient_title) in display)
         assertTrue(text(R.string.side_panel) in advanced)
-        // Opt-in and not confirmed on a car (#1418): with the other experimental connection switches.
-        listOf(R.string.settings_wireless_performance).forEach {
+        // Opt-in and not confirmed on a car (#1418): with the other experimental display and connection switches.
+        listOf(R.string.settings_display_transitions, R.string.settings_wireless_performance).forEach {
             assertTrue(text(it), text(it) in advanced)
             assertFalse(text(it), text(it) in display)
             assertFalse(text(it), text(it) in connection)
