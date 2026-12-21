@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Switch
@@ -167,6 +169,24 @@ class UpdatePromptDialogTest {
 
         assertEquals(1, offers().size)
         assertFalse(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+    }
+
+    /** A hand that brushes the screen beside the dialog has not answered it: the offer stays, and is not spent. */
+    @Test fun aTouchBesideTheOfferIsNoAnswer() {
+        UpdateAvailability.save(context, release("v0.2.99"))
+        openHome()
+        val offer = offers().single()
+
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val touch = MotionEvent.obtain(now, now, action, -500f, -500f, 0)
+            offer.onTouchEvent(touch)
+            touch.recycle()
+        }
+        idle()
+
+        assertTrue(offer.isShowing)
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
     }
 
     /** A driver on CarPlay is not interrupted: Home can be in front while the session runs behind it. */

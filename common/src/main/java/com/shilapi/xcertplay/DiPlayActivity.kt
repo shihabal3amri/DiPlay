@@ -2961,6 +2961,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             .setNegativeButton(getString(R.string.later)) { _, _ -> answered() }
             .setOnCancelListener { answered() }
             .create()
+        // A stray touch beside the dialog is not an answer; it would use up the one offer for this release.
+        dialog.setCanceledOnTouchOutside(false)
         dialog.setOnDismissListener { if (updateDialog === dialog) updateDialog = null }
         updateDialog = dialog
         runCatching { dialog.show() }.onFailure {
