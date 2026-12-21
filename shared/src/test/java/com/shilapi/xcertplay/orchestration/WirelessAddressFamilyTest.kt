@@ -100,6 +100,32 @@ class WirelessAddressFamilyTest {
         assertEquals("IPv4 0 wlan0", prefs.getString(MANUAL_KEY, null))
     }
 
+    // The first connection has moved the next attempt to IPv6. The session shows that IPv4 works after all.
+    @Test fun aSessionLaterInTheAttemptTakesTheMoveBack() {
+        repeat(2) {
+            attempt {
+                setupWithoutEventConnection(IPV4_PEER)
+                assertEquals("IPv6", nextFamily())
+                session(IPV4_PEER)
+            }
+            assertEquals("IPv4", nextFamily())
+            assertEquals("IPv4 0 wlan0", prefs.getString(MANUAL_KEY, null))
+            attempt { firstTcpTimeout() } // Now proven, with one failure: the next one moves it again.
+        }
+        attempt {
+            setupWithoutEventConnection(IPV4_PEER)
+            session(IPV6_PEER)
+        }
+        assertEquals("the session came over the family of the move", "IPv6", nextFamily())
+    }
+
+    @Test fun theSessionProvesItsOwnFamilyNotThePublishedOne() {
+        assertEquals("IPv4", attempt { session(IPV6_PEER) })
+        assertEquals("IPv6 0 wlan0", prefs.getString(MANUAL_KEY, null))
+        assertTrue(logs.toString(), logs.contains("wireless address family proven=IPv6 published=IPv4"))
+        assertFalse("the published family is left as it was", prefs.contains("hotspot_address_family"))
+    }
+
     @Test fun aWifiDirectGroupWithANewNumberKeepsItsProof() {
         attempt(WirelessHotspotBackend.WIFI_P2P, "p2p-wlan0-0") { session(IPV4_PEER) }
         attempt(WirelessHotspotBackend.WIFI_P2P, "p2p-wlan0-1") { setupWithoutEventConnection(IPV4_PEER) }
@@ -110,13 +136,25 @@ class WirelessAddressFamilyTest {
     @Test fun aMissingEventConnectionOverTheFamilyThatIsNotPublishedChangesNothing() {
         assertEquals("IPv4", attempt { setupWithoutEventConnection(IPV6_PEER) })
         assertFalse(prefs.contains("hotspot_address_family"))
+        assertTrue(logs.toString(), logs.contains(
+            "wireless address family flip skipped published=IPv4 alternate=true connectedOver=IPv6"))
+    }
+
+    // Someone else on the network can reach SETUP before DiPlay has asked the iPhone for a session.
+    @Test fun aMissingEventConnectionBeforeStartSessionChangesNothing() {
+        attempt {
+            field<WirelessAirPlayHandshake>("wirelessAirPlayHandshake").run { begin(0); noteTcpAccepted(0) }
+            setupWithoutEventConnection(IPV4_PEER)
+        }
+        assertFalse(prefs.contains("hotspot_address_family"))
     }
 
     @Test fun aSingleFamilyHotspotKeepsWhatIsSaved() {
         attempt(addresses = listOf(ipv4)) { firstTcpTimeout() }
         attempt(addresses = listOf(ipv4)) { setupWithoutEventConnection(IPV4_PEER) }
         assertTrue(prefs.all.toString(), prefs.all.isEmpty())
-        assertEquals(2, logs.count { it == "wireless address family flip skipped published=IPv4 alternate=false" })
+        assertEquals(listOf("connectedOver=none", "connectedOver=IPv4"), logs.filter {
+            it.startsWith("wireless address family flip skipped published=IPv4 alternate=false ") }.map { it.substringAfterLast(' ') })
     }
 
     @Test fun proofIsKeptPerBackendAndHoldsForOneInterface() {

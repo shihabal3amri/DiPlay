@@ -16,6 +16,9 @@ The report includes:
 | `connectProbe2xx`, `lastProbe` | Successful HTTP response count and latest probe outcome. |
 | `airplay TCP accepted`, `tcpAccepted` | Incoming TCP reached DiPlay's AirPlay listener. This alone does not prove CarPlay negotiation succeeded or identify the peer as the selected iPhone. |
 | `airplay control request/response` | Fixed method/route category, byte counts and response status for protocol negotiation. Payloads, headers, query strings and unknown path values are omitted. Frequent feedback/command traffic is excluded. |
+| `airplay SETUP ports` | The event (TCP), timing and keep-alive (UDP) ports that the session SETUP gave the iPhone. |
+| `airplay control ended without an event connection` | The iPhone reached the session SETUP but never connected to the event port. `waitedMs` is the time since SETUP. |
+| `wireless address family` | The family that carried a session (`proven=`), and after a failed attempt the family the next one publishes (`flip` or `kept`) with the cause. `flip skipped`: nothing to choose, because the hotspot has one family or the iPhone came over the one that was not published. |
 | `iap2 availability` | Decoded wired/wireless/theme availability flags, without transport identifiers. Malformed metadata is logged without changing the existing reply behavior. |
 | `sessionActive`, `waitingFor` | Whether AirPlay established a session and the next startup milestone still missing. |
 
@@ -25,6 +28,7 @@ The report includes:
 - Resolved control endpoint, followed by `CONNECTING` failure: inspect TCP reachability and source-interface/address-family binding.
 - `REQUEST_SENT`, followed by a response timeout: TCP worked, but the control endpoint did not return a usable response in time.
 - Incoming AirPlay TCP, followed by an authentication or SETUP error: use the safe request/response milestones to identify the failing protocol exchange.
+- `airplay control ended without an event connection` with `waitedMs` near 30000: the control port is reachable but the event port is not. Check whether a firewall on the head unit drops high ports of that address family (#1408). The `wireless address family` line after it shows which family the next attempt uses.
 
 After a requested Bluetooth handoff, the 45-second watchdog keeps a session whose
 tunneled iAP2 channel never became ready only when the session has shown that it
