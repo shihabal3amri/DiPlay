@@ -2706,6 +2706,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             toggle(card, getString(R.string.settings_background_update_checks),
                 getString(R.string.settings_background_update_checks_description),
                 UpdateAvailability.backgroundChecksEnabled(this)) { UpdateAvailability.saveBackgroundChecksEnabled(this, it) }
+            // Off by default: a dialog on a car screen is the driver's choice (#945).
+            toggle(card, getString(R.string.settings_update_offer_dialog),
+                getString(R.string.settings_update_offer_dialog_description),
+                UpdateAvailability.offerDialogEnabled(this)) { UpdateAvailability.saveOfferDialogEnabled(this, it) }
         }
         section(content, getString(R.string.backup_title)) { card ->
             card.addView(button(getString(R.string.backup_open), false) { openBackup() }, settingsButtonLayout())
@@ -2907,9 +2911,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
      *
      * One offer per version: **Later** keeps the notice on Home and is not asked again until a newer
      * version appears. The offer belongs to Home, so it never interrupts another page.
+     *
+     * It is off unless the driver turned it on in About.
      */
     private fun maybeShowUpdateDialog() {
         if (isFinishing || isDestroyed || page != "home") return
+        if (!UpdateAvailability.offerDialogEnabled(this)) return
         if (updateDialog?.isShowing == true || usbPermissionDialog?.isShowing == true ||
             homeDialog?.isShowing == true) return
         // The driver turned the check off; a release cached before that stays on the home notice.

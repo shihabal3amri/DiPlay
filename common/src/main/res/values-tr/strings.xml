@@ -902,6 +902,8 @@
     <string name="backup_import_invalid">Bu dosya bir DiPlay ayar yedeği değildir.</string>
     <string name="settings_background_update_checks">Arka planda güncellemeleri kontrol et</string>
     <string name="settings_background_update_checks_description">DiPlay günde bir kez GitHub\'da yeni bir sürüm olup olmadığını kontrol eder ve bunu ana ekranda gösterir. Siz dokunmadan asla indirme yapmaz.</string>
+    <string name="settings_update_offer_dialog">Güncelleme bulunduğunda iletişim kutusu göster</string>
+    <string name="settings_update_offer_dialog_description">Günlük kontrol yeni bir sürüm bulduğunda DiPlay, ana ekranında bunu indirmek isteyip istemediğinizi de bir kez sorar. CarPlay çalışırken veya başlatılırken sormaz.</string>
     <string name="setup_guide">Kurulum kılavuzu</string>
     <string name="setup_guide_description">DiLink sürümünüzü bulun, bir bağlantı seçin ve aracınıza uygun özellikleri açın.</string>
     <string name="setup_step_of">ADIM %1$d / %2$d</string>

@@ -41,7 +41,7 @@ class UpdateAvailabilityTest {
 
     @Test fun reportShowsStateWithRelativeAges() {
         assertEquals(
-            "Update check: background=on; lastSuccess=never; cachedRelease=none; promptedFor=none; " +
+            "Update check: background=on; lastSuccess=never; cachedRelease=none; offerDialog=off; promptedFor=none; " +
                 "lastResult=none (never); lastInstall=none (never)",
             UpdateAvailability.report(context, 10_000_000L),
         )
@@ -51,7 +51,7 @@ class UpdateAvailabilityTest {
         UpdateAvailability.recordInstall(context, 10_000_000L - 2 * 60_000, "chooser uri=public installers=2")
         UpdateAvailability.saveBackgroundChecksEnabled(context, false)
         assertEquals(
-            "Update check: background=off; lastSuccess=5 min ago; cachedRelease=v0.2.16; promptedFor=none; " +
+            "Update check: background=off; lastSuccess=5 min ago; cachedRelease=v0.2.16; offerDialog=off; promptedFor=none; " +
                 "lastResult=no validated network (attempt 2) (1 min ago); " +
                 "lastInstall=chooser uri=public installers=2 (2 min ago)",
             UpdateAvailability.report(context, 10_000_000L),
@@ -70,10 +70,20 @@ class UpdateAvailabilityTest {
         UpdateAvailability.clear(context)
         assertFalse(UpdateAvailability.shouldPrompt(context, release))
         assertEquals(
-            "Update check: background=on; lastSuccess=never; cachedRelease=none; promptedFor=v0.2.16; " +
+            "Update check: background=on; lastSuccess=never; cachedRelease=none; offerDialog=off; promptedFor=v0.2.16; " +
                 "lastResult=none (never); lastInstall=none (never)",
             UpdateAvailability.report(context, 10_000_000L),
         )
+    }
+
+    @Test fun theOfferDialogIsOffUntilTurnedOn() {
+        assertFalse(UpdateAvailability.offerDialogEnabled(context))
+        UpdateAvailability.saveOfferDialogEnabled(context, true)
+        assertTrue(UpdateAvailability.offerDialogEnabled(context))
+        assertTrue("offerDialog=on" in UpdateAvailability.report(context, 10_000_000L))
+        // Clearing a release that is gone keeps the driver's choice.
+        UpdateAvailability.clear(context)
+        assertTrue(UpdateAvailability.offerDialogEnabled(context))
     }
 
     @Test fun aWithdrawnReleaseIsNotOfferedTwice() {

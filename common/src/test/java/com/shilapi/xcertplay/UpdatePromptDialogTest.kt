@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Switch
 import android.widget.TextView
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.setup.SetupGuide
@@ -17,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -32,12 +34,19 @@ import org.robolectric.util.ReflectionHelpers
  * A release the background check found is offered in a dialog when the driver comes back to Home (#945).
  * The offer interrupts once per version, so **Later** leaves the notice on Home without asking again on
  * every later visit, and only a newer release is news.
+ *
+ * The dialog is off until the driver turns it on in About.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1000dp-h700dp-land")
 class UpdatePromptDialogTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private var home: ActivityController<DiPlayActivity>? = null
+
+    @Before fun setUp() {
+        // Most cases are about a driver who turned the dialog on; the default is covered on its own.
+        UpdateAvailability.saveOfferDialogEnabled(context, true)
+    }
 
     @After fun tearDown() {
         home?.let { controller -> runCatching { controller.get().finish() } }
@@ -94,6 +103,35 @@ class UpdatePromptDialogTest {
         offer.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+    }
+
+    /** Off by default: Home keeps its notice, and nothing interrupts a driver who never asked for the dialog. */
+    @Test fun nothingIsOfferedUntilTheDriverTurnsTheDialogOn() {
+        UpdateAvailability.clearAllForTest(context)
+        UpdateAvailability.save(context, release("v0.2.99"))
+
+        val controller = openHome()
+
+        assertFalse(UpdateAvailability.offerDialogEnabled(context))
+        assertTrue(offers().isEmpty())
+        assertNotNull(homeNotice(controller.get()))
+        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.99")))
+    }
+
+    @Test fun theSwitchInAboutTurnsTheDialogOn() {
+        UpdateAvailability.clearAllForTest(context)
+        val state = Bundle().apply { putString("settings_category", "ABOUT") }
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java,
+            Intent(context, DiPlayActivity::class.java).putExtra("page", "settings"))
+            .create(state).start().resume().also { home = it }
+        val title = context.getString(R.string.settings_update_offer_dialog)
+        val switch = descendants(controller.get().window.decorView).filterIsInstance<Switch>()
+            .single { it.contentDescription == title }
+
+        assertFalse(switch.isChecked)
+        switch.performClick()
+
+        assertTrue(UpdateAvailability.offerDialogEnabled(context))
     }
 
     @Test fun nothingIsOfferedWithoutASavedRelease() {

@@ -900,7 +900,9 @@
     <string name="backup_summary">已导入 %1$d 项设置，跳过 %2$d 项。</string>
     <string name="backup_import_invalid">这不是 DiPlay 设置备份文件。</string>
     <string name="settings_background_update_checks">在后台检查更新</string>
-    <string name="settings_background_update_checks_description">DiPlay 每天会在 GitHub 上检查一次新版本，发现后显示在主屏幕并只提醒一次。未经你点击，绝不会下载。</string>
+    <string name="settings_background_update_checks_description">DiPlay 每天会在 GitHub 上检查一次新版本，并显示在主屏幕上。未经你点击，绝不会下载。</string>
+    <string name="settings_update_offer_dialog">发现更新时弹窗提示</string>
+    <string name="settings_update_offer_dialog_description">每日检查发现新版本后，DiPlay 还会在自己的主屏幕上询问一次是否下载。CarPlay 运行或启动期间不会询问。</string>
     <string name="setup_guide">设置向导</string>
     <string name="setup_guide_description">识别 DiLink 版本，选择连接方式，并开启适合你车辆的功能。</string>
     <string name="setup_step_of">第 %1$d 步，共 %2$d 步</string>

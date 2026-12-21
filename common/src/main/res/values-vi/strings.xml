@@ -925,6 +925,8 @@
     <string name="backup_import_invalid">Tệp này không phải bản sao lưu cài đặt DiPlay.</string>
     <string name="settings_background_update_checks">Kiểm tra cập nhật trong nền</string>
     <string name="settings_background_update_checks_description">Mỗi ngày một lần, DiPlay kiểm tra phiên bản mới trên GitHub và hiện nó trên màn hình chính. Ứng dụng không bao giờ tải xuống nếu bạn chưa nhấn.</string>
+    <string name="settings_update_offer_dialog">Hiện hộp thoại khi tìm thấy bản cập nhật</string>
+    <string name="settings_update_offer_dialog_description">Khi lần kiểm tra hằng ngày tìm thấy phiên bản mới, DiPlay cũng hỏi một lần trên màn hình chính của ứng dụng xem bạn có muốn tải xuống không. Ứng dụng không hỏi khi CarPlay đang chạy hoặc đang khởi động.</string>
     <string name="setup_guide">Hướng dẫn thiết lập</string>
     <string name="setup_guide_description">Tìm phiên bản DiLink, chọn cách kết nối và bật các tính năng phù hợp với xe của bạn.</string>
     <string name="setup_step_of">BƯỚC %1$d / %2$d</string>

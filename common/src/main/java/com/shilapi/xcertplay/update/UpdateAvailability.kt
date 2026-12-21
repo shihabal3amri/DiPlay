@@ -16,6 +16,7 @@ internal object UpdateAvailability {
     private const val LAST_INSTALL = "last_install"
     private const val LAST_INSTALL_MILLIS = "last_install_millis"
     private const val PROMPTED_TAG = "prompted_tag"
+    private const val OFFER_DIALOG = "offer_dialog"
 
     internal const val CHECK_INTERVAL_MILLIS = 24L * 60 * 60 * 1000
 
@@ -27,6 +28,17 @@ internal object UpdateAvailability {
 
     fun saveBackgroundChecksEnabled(context: Context, enabled: Boolean) {
         preferences(context).edit().putBoolean(BACKGROUND_CHECKS, enabled).apply()
+    }
+
+    /**
+     * Whether Home may interrupt with a dialog for a release the background check found. Off unless the
+     * driver turns it on in About: a dialog on a car screen is their choice, and Home's notice needs none.
+     */
+    fun offerDialogEnabled(context: Context): Boolean =
+        preferences(context).getBoolean(OFFER_DIALOG, false)
+
+    fun saveOfferDialogEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(OFFER_DIALOG, enabled).apply()
     }
 
     fun available(context: Context, installedVersion: String): UpdateRelease? {
@@ -104,6 +116,7 @@ internal object UpdateAvailability {
             ?.let { "${(nowMillis - it).coerceAtLeast(0L) / 60_000} min ago" } ?: "never"
         return "Update check: background=${if (backgroundChecksEnabled(context)) "on" else "off"}; " +
             "lastSuccess=${age(LAST_ATTEMPT_MILLIS)}; cachedRelease=${values.getString(TAG, null) ?: "none"}; " +
+            "offerDialog=${if (offerDialogEnabled(context)) "on" else "off"}; " +
             "promptedFor=${values.getString(PROMPTED_TAG, null) ?: "none"}; " +
             "lastResult=${values.getString(LAST_RESULT, null) ?: "none"} (${age(LAST_RESULT_MILLIS)}); " +
             "lastInstall=${values.getString(LAST_INSTALL, null) ?: "none"} (${age(LAST_INSTALL_MILLIS)})"
