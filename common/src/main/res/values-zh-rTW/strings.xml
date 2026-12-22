@@ -176,6 +176,8 @@
     <string name="connect_when_diplay_opens">開啟 DiPlay 時連線</string>
     <string name="connect_when_iphone_bluetooth_connects">所選 iPhone 重新連上藍牙時自動連線</string>
     <string name="connect_when_iphone_bluetooth_connects_description">車機喚醒後，所選 iPhone 連上藍牙時開啟 DiPlay 並啟動無線 CarPlay。部分車機會限制背景啟動。</string>
+    <string name="settings_bluetooth_auto_on">自動開啟藍牙</string>
+    <string name="settings_bluetooth_auto_on_description">適合在車輛休眠時關閉 Android 藍牙的車機。開啟 DiPlay 或啟動無線 CarPlay 時，如果藍牙已關閉，DiPlay 會將它開啟。如果你在 DiPlay 執行期間關閉藍牙，藍牙會保持關閉，直到車機休眠後喚醒或 DiPlay 重新啟動。Android 13 及更高版本需要 ADB。</string>
     <string name="connect_with_usb">透過 USB 連線</string>
     <string name="connect_your_iphone_with_a_usb_cable">請使用 USB 傳輸線連線 iPhone</string>
     <string name="connecting_bluetooth">正在連線藍牙</string>
@@ -841,7 +843,13 @@
     <string name="update_install">安裝 %1$s</string>
     <string name="update_failed">更新失敗</string>
     <string name="update_available_home">有可用更新</string>
+    <string name="update_available_dialog_message">DiPlay %1$s 已可下載。可以現在下載，也可以稍後在「設定 → 關於」中安裝。</string>
     <string name="update_saved_to">已儲存至 %1$s</string>
+    <string name="update_installed_version">已安裝版本：%1$s</string>
+    <string name="update_latest_version">最新可用版本：%1$s</string>
+    <string name="update_release_notes">更新說明：</string>
+    <string name="update_no_release_notes">暫無更新說明。</string>
+    <string name="update_no_internet">DiPlay 無法連線至 GitHub。請檢查網路連線後重試。</string>
     <string name="backup_title">備份設定</string>
     <string name="backup_open">在手機上備份或還原</string>
     <string name="backup_open_description">顯示 QR 碼，同一網路內的手機瀏覽器即可匯出或匯入 DiPlay 設定。離開頁面後服務自動停止。</string>
@@ -854,6 +862,8 @@
     <string name="backup_import_invalid">這不是 DiPlay 設定備份檔。</string>
     <string name="settings_background_update_checks">在背景檢查更新</string>
     <string name="settings_background_update_checks_description">DiPlay 每天會在 GitHub 上檢查一次新版本，並顯示在主畫面上。未經你點選，絕不會下載。</string>
+    <string name="settings_update_offer_dialog">發現更新時顯示對話框</string>
+    <string name="settings_update_offer_dialog_description">每日檢查發現新版本後，DiPlay 還會在自己的主畫面上詢問一次是否下載。CarPlay 執行或啟動期間不會詢問。DiPlay 不會檢查車輛是否正在行駛。</string>
     <string name="setup_guide">設定精靈</string>
     <string name="setup_guide_description">識別 DiLink 版本，選擇連線方式，並開啟適合你車輛的功能。</string>
     <string name="setup_step_of">第 %1$d 步，共 %2$d 步</string>
@@ -942,8 +952,8 @@
     <string name="settings_ambient_colors_hint_follow">點選燈光可以使用的顏色。燈光會在你選的顏色之間變化。</string>
     <string name="settings_ambient_colors_hint_fixed">點選要使用的顏色。固定模式只顯示一種顏色。</string>
     <string name="settings_ambient_colors_hint_album">顏色取自專輯封面。關閉「跟隨專輯封面」即可自行選擇顏色。</string>
-    <string name="settings_ambient_swatch">顏色 %1$d</string>
-    <string name="settings_ambient_swatch_selected">顏色 %1$d，已選</string>
+    <string name="settings_ambient_swatch">顏色 %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">顏色 %1$d · %2$s，已選</string>
     <string name="settings_ambient_brightness_value">第 %1$d 檔，共 6 檔</string>
     <string name="settings_ambient_select_one">請至少選擇一個顏色</string>
     <string name="settings_ambient_brightness">最高亮度</string>
@@ -1069,6 +1079,8 @@
     <string name="settings_launcher_bubble_unlocked">位置已解鎖</string>
     <string name="settings_launcher_bubble_hold_to_lock">長按 鎖定</string>
     <string name="settings_launcher_bubble_hold_to_unlock">長按 解鎖</string>
+    <string name="settings_video_lifecycle_guard">視訊解碼器交接保護（實驗性）</string>
+    <string name="settings_video_lifecycle_guard_description">依序處理視訊解碼器啟動與釋放，原生操作忙碌時延後重複申請。無法取消已卡住的驅動程式呼叫。預設關閉，下次連線生效。</string>
 
     <string name="settings_hotspot_interface">熱點網路介面（選填）</string>
     <string name="settings_hotspot_interface_description">僅用於把熱點放在 Android 不認為是 Wi-Fi 熱點的網路介面上的車機，例如部分吉利、領克及其它高通車機上的 eth0.3。留空則自動尋找。</string>
@@ -1086,4 +1098,11 @@
     <string name="settings_wifi_direct_unavailable">無法使用</string>
     <string name="settings_wifi_direct_unsupported_help">請在「連線設定」選擇「車載熱點」或「現有 Wi-Fi / 同一區域網路」，再重試。</string>
     <string name="wired_teardown_pending">USB 清理仍在進行中。請拔除 iPhone，稍候，然後點按「%1$s」。</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">儀表板音樂卡片顯示歌手</string>
+    <string name="settings_cluster_song_artist_hint">只影響儀表板音樂卡片，Android 媒體資訊仍保留歌手。立即生效。</string>
+    <string name="settings_cluster_song_worker">常駐儀表寫入程序（實驗性）</string>
+    <string name="settings_cluster_song_worker_hint">透過 ADB 保持一個寫入程序常駐，不再每次更新都啟動新程序，並從車機自身的軟體讀取音樂來源 ID。音樂卡片不更新時可以試試；已經正常顯示就保持關閉。立即生效。</string>
+    <string name="settings_ambient_short_beats">保留短拍</string>
+    <string name="settings_ambient_short_beats_description">落在兩次燈光寫入之間的短拍也會顯示到燈上，燈光可能閃動得更頻繁。儲存後生效。</string>
 </resources>

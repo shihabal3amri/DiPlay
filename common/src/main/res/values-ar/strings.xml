@@ -177,6 +177,8 @@
     <string name="connect_when_diplay_opens">الاتصال عند فتح DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">الاتصال عند عودة اتصال iPhone المحدد</string>
     <string name="connect_when_iphone_bluetooth_connects_description">بعد تنشيط السيارة، افتح DiPlay وشغّل CarPlay اللاسلكي عند اتصال iPhone المحدد عبر Bluetooth. قد تمنع بعض الأجهزة التشغيل في الخلفية.</string>
+    <string name="settings_bluetooth_auto_on">تشغيل البلوتوث تلقائيًا</string>
+    <string name="settings_bluetooth_auto_on_description">لوحدات القيادة التي توقف بلوتوث Android أثناء سكون السيارة. إذا كان البلوتوث متوقفًا عند فتح DiPlay أو بدء CarPlay اللاسلكي، يشغّله DiPlay. إذا أوقفت البلوتوث أثناء عمل DiPlay، يبقى متوقفًا حتى تنشط السيارة بعد السكون أو يُعاد تشغيل DiPlay. أندرويد 13 والأحدث يحتاج ADB.</string>
     <string name="connect_with_usb">الاتصال عبر USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">وصّل iPhone بكابل USB</string>
     <string name="connecting_bluetooth">جارٍ الاتصال بالبلوتوث</string>
@@ -777,7 +779,13 @@
     <string name="update_install">تثبيت %1$s</string>
     <string name="update_failed">فشل التحديث</string>
     <string name="update_available_home">يتوفر تحديث</string>
+    <string name="update_available_dialog_message">يتوفر DiPlay %1$s. نزّله الآن أو ثبّته لاحقاً من الإعدادات ← حول.</string>
     <string name="update_saved_to">تم الحفظ في %1$s</string>
+    <string name="update_installed_version">الإصدار المثبت: %1$s</string>
+    <string name="update_latest_version">أحدث إصدار متاح: %1$s</string>
+    <string name="update_release_notes">ملاحظات الإصدار:</string>
+    <string name="update_no_release_notes">لا توجد ملاحظات إصدار متاحة.</string>
+    <string name="update_no_internet">تعذّر على DiPlay الوصول إلى GitHub. يرجى التحقق من الاتصال بالإنترنت والمحاولة مرة أخرى.</string>
     <string name="backup_title">نسخة احتياطية من الإعدادات</string>
     <string name="backup_open">نسخ احتياطي أو استعادة عبر هاتف</string>
     <string name="backup_open_description">يعرض رمز QR ليتمكن متصفح الهاتف في نفس الشبكة من تصدير إعدادات DiPlay أو استيرادها. تتوقف الخدمة عند مغادرة الصفحة.</string>
@@ -790,6 +798,8 @@
     <string name="backup_import_invalid">هذا الملف ليس نسخة احتياطية لإعدادات DiPlay.</string>
     <string name="settings_background_update_checks">التحقق من التحديثات في الخلفية</string>
     <string name="settings_background_update_checks_description">مرة كل يوم، يتحقق DiPlay من GitHub عن إصدار جديد ويعرضه في الشاشة الرئيسية. لا يتم التنزيل أبدًا دون نقرتك.</string>
+    <string name="settings_update_offer_dialog">إظهار نافذة حوار عند العثور على تحديث</string>
+    <string name="settings_update_offer_dialog_description">عندما يعثر التحقق اليومي على إصدار جديد، يسألك DiPlay أيضًا مرة واحدة في شاشته الرئيسية إن كنت تريد تنزيله. لا يسأل أثناء تشغيل CarPlay أو أثناء بدء تشغيله. ولا يتحقق مما إذا كانت السيارة تتحرك.</string>
     <string name="setup_guide">دليل الإعداد</string>
     <string name="setup_guide_description">اعرف إصدار DiLink، واختر طريقة الاتصال، وفعّل الميزات المناسبة لسيارتك.</string>
     <string name="setup_step_of">الخطوة %1$d من %2$d</string>
@@ -882,8 +892,8 @@
     <string name="settings_ambient_colors_hint_follow">اضغط على الألوان التي يمكن للإضاءة استخدامها. تتنقل الإضاءة بين اختيارك.</string>
     <string name="settings_ambient_colors_hint_fixed">اضغط على اللون المطلوب. الوضع الثابت يعرض لونًا واحدًا.</string>
     <string name="settings_ambient_colors_hint_album">تؤخذ الألوان من غلاف الألبوم. أوقف اتباع غلاف الألبوم لاختيار الألوان بنفسك.</string>
-    <string name="settings_ambient_swatch">اللون %1$d</string>
-    <string name="settings_ambient_swatch_selected">اللون %1$d، محدد</string>
+    <string name="settings_ambient_swatch">اللون %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">اللون %1$d · %2$s، محدد</string>
     <string name="settings_ambient_brightness_value">المستوى %1$d من 6</string>
     <string name="settings_ambient_select_one">حدد لونًا واحدًا على الأقل</string>
     <string name="settings_ambient_brightness">أقصى سطوع</string>
@@ -1058,6 +1068,8 @@
     <string name="settings_launcher_bubble_unlocked">تم تحرير الموضع</string>
     <string name="settings_launcher_bubble_hold_to_lock">اضغط مطولاً للتثبيت</string>
     <string name="settings_launcher_bubble_hold_to_unlock">اضغط مطولاً للتحرير</string>
+    <string name="settings_video_lifecycle_guard">حماية دورة فك ترميز الفيديو (تجريبي)</string>
+    <string name="settings_video_lifecycle_guard_description">تنفذ بدء فك ترميز الفيديو وتحرير موارده بالتتابع، وتؤجل الطلبات المتكررة أثناء انشغال عملية أصلية. لا يمكنها إلغاء استدعاء برنامج تشغيل عالق. معطلة افتراضياً؛ تسري عند الاتصال التالي.</string>
 
     <string name="settings_hotspot_interface">واجهة نقطة الاتصال (اختياري)</string>
     <string name="settings_hotspot_interface_description">لوحدات الرأس التي تشغّل نقطة الاتصال على واجهة شبكة لا يبلّغ عنها أندرويد كنقطة اتصال Wi-Fi، مثل eth0.3 في بعض وحدات Geely وLynk &amp; Co وغيرها من وحدات Qualcomm. اتركه فارغاً للعثور عليها تلقائياً.</string>
@@ -1075,4 +1087,11 @@
     <string name="settings_wifi_direct_unavailable">غير متاح</string>
     <string name="settings_wifi_direct_unsupported_help">اختر «نقطة اتصال السيارة المدمجة» أو «شبكة Wi-Fi موجودة / نفس الشبكة المحلية» في «إعداد الاتصال»، ثم أعد المحاولة.</string>
     <string name="wired_teardown_pending">لا يزال تنظيف USB جارياً. افصل iPhone وانتظر، ثم اضغط على «%1$s».</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">إظهار الفنان في بطاقة الموسيقى على لوحة العدادات</string>
+    <string name="settings_cluster_song_artist_hint">يغيّر بطاقة الموسيقى على لوحة العدادات فقط. تبقى معلومات الفنان في وسائط Android. يُطبَّق فورًا.</string>
+    <string name="settings_cluster_song_worker">كاتب دائم للوحة العدادات (تجريبي)</string>
+    <string name="settings_cluster_song_worker_hint">يُبقي كاتبًا واحدًا يعمل عبر ADB بدلًا من تشغيل كاتب جديد لكل تحديث، ويأخذ معرّف مصدر الموسيقى من برنامج السيارة نفسه. جرّبه إذا لم تتحدّث بطاقة الموسيقى، واتركه متوقفًا إذا كانت تعمل. يُطبَّق فورًا.</string>
+    <string name="settings_ambient_short_beats">الاحتفاظ بالإيقاعات القصيرة</string>
+    <string name="settings_ambient_short_beats_description">الإيقاع الذي يقع بين تحديثين للإضاءة يصل إليها أيضًا. قد تنبض الإضاءة أكثر. تُطبق التغييرات بعد الحفظ.</string>
 </resources>

@@ -32,6 +32,19 @@ class SettingsBackupCodecTest {
     }
 
     @Test
+    fun videoLifecycleGuardTravelsWithTheOtherDecoderSwitches() {
+        AirPlayPersistence.saveVideoLifecycleGuard(context, true)
+        val document = SettingsBackupCodec.export(context, "0.2.22")
+        val airplay = JSONObject(String(document)).getJSONObject("settings").getJSONObject("xcertplay_airplay")
+        assertTrue(airplay.getBoolean("video_lifecycle_guard"))
+        prefs("xcertplay_airplay").edit().clear().commit()
+
+        assertFalse(SettingsBackupCodec.import(context, document).invalid)
+
+        assertTrue(AirPlayPersistence.loadVideoLifecycleGuard(context))
+    }
+
+    @Test
     fun exportOmitsSensitiveAndNavigationKeys() {
         prefs("xcertplay_airplay").edit()
             .putInt("display_fps", 60)
@@ -127,6 +140,7 @@ class SettingsBackupCodecTest {
         AirPlayPersistence.saveLegacyClusterEnabled(context, true)
         AirPlayPersistence.saveLauncherBubble(context, true)
         AirPlayPersistence.saveLauncherBubbleSize(context, 16)
+        AirPlayPersistence.saveLimitControlConnections(context, true)
         val document = SettingsBackupCodec.export(context, "0.2.21")
         prefs("xcertplay_airplay").edit().clear().commit()
 
@@ -139,6 +153,7 @@ class SettingsBackupCodecTest {
         assertTrue(AirPlayPersistence.loadLegacyClusterEnabled(context))
         assertTrue(AirPlayPersistence.loadLauncherBubble(context))
         assertEquals(16, AirPlayPersistence.loadLauncherBubbleSize(context))
+        assertTrue(AirPlayPersistence.loadLimitControlConnections(context))
     }
 
     @Test
@@ -338,7 +353,7 @@ class SettingsBackupCodecTest {
         fun import(key: String, value: String) = SettingsBackupCodec.import(context,
             """{"format": "diplay-settings", "version": 1, "settings": {"xcertplay_airplay": {"$key": $value}}}""".toByteArray())
         // Read with getBoolean: a String or number kept here would throw ClassCastException in Settings or at connect.
-        for (key in listOf("car_music_link_drop", "fit_screen_shape")) {
+        for (key in listOf("car_music_link_drop", "limit_control_connections", "fit_screen_shape")) {
             for (wrong in listOf("\"yes\"", "1", "1.5")) {
                 prefs("xcertplay_airplay").edit().clear().commit()
                 val outcome = import(key, wrong)
@@ -350,6 +365,9 @@ class SettingsBackupCodecTest {
             assertEquals(key, 1, import(key, "true").applied)
         }
         assertTrue(AirPlayPersistence.loadFitScreenShape(context))
+        assertEquals(0, import("bluetooth_auto_on", "1").applied)
+        assertEquals(1, import("bluetooth_auto_on", "true").applied)
+        assertTrue(AirPlayPersistence.loadBluetoothAutoOn(context))
         // Read with getInt.
         for (wrong in listOf("\"-6\"", "-6.5", "true")) {
             prefs("xcertplay_airplay").edit().clear().commit()

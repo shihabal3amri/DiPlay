@@ -84,6 +84,7 @@ object AirPlayPersistence {
     private const val KEY_CALL_AT_CALL_RATE = "call_at_call_rate"
     private const val KEY_WHEEL_LONG_PRESS_SEEK = "wheel_long_press_seek"
     private const val KEY_DECLARE_AUTOMATIC_APPEARANCE = "declare_automatic_appearance"
+    private const val KEY_LIMIT_CONTROL_CONNECTIONS = "limit_control_connections"
     private const val KEY_CAR_BLUETOOTH_AUDIO = "car_bluetooth_audio"
     /** Read by CarPlayController under the same name. */
     private const val KEY_CAR_MUSIC_LINK_DROP = "car_music_link_drop"
@@ -99,6 +100,7 @@ object AirPlayPersistence {
     private const val KEY_WEAK_DEVICE_PREV_WIRELESS_MUSIC_BUFFER_MILLIS = "weak_device_prev_wireless_music_buffer_millis"
     private const val KEY_DIRECT_VIDEO_OUTPUT = "direct_video_output"
     private const val KEY_LOW_LATENCY_DECODER = "low_latency_decoder"
+    private const val KEY_VIDEO_LIFECYCLE_GUARD = "video_lifecycle_guard"
     private const val KEY_FPS_COUNTER = "fps_counter"
     private const val KEY_CLUSTER_MAP = "cluster_map_enabled"
 
@@ -146,6 +148,7 @@ object AirPlayPersistence {
     private const val KEY_BT_SUSPEND_DURING_CARPLAY = "bt_suspend_during_carplay"
     private const val KEY_HIDE_BYD_CALL_POPUP = "hide_byd_call_popup"
     private const val KEY_BT_SUSPEND_DELAY = "bt_suspend_delay_seconds"
+    private const val KEY_BLUETOOTH_AUTO_ON = "bluetooth_auto_on"
     private const val KEY_LOCATION_REPORTING_ENABLED = "location_reporting_enabled"
     private const val KEY_EXTERNAL_CONTROLLER = "external_controller"
     private const val KEY_USB_CHARGING_CURRENT = "usb_charging_current"
@@ -379,6 +382,15 @@ object AirPlayPersistence {
             .putInt(KEY_NAVIGATION_AUDIO_CHANNEL, channel)
             .apply()
         return true
+    }
+
+    fun loadVehicleMediaMutePauseEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("vehicle_media_mute_pause_enabled", false)
+
+    fun saveVehicleMediaMutePauseEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("vehicle_media_mute_pause_enabled", enabled).apply()
     }
 
     fun loadWirelessEnabled(context: Context): Boolean =
@@ -634,6 +646,16 @@ object AirPlayPersistence {
             .putInt(KEY_BT_SUSPEND_DELAY, if (seconds in listOf(5, 10, 15, 30)) seconds else 10).apply()
     }
 
+    /** Turn Android Bluetooth on when DiPlay opens or wireless CarPlay starts (#918); CarPlayController reads it too. */
+    fun loadBluetoothAutoOn(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_BLUETOOTH_AUTO_ON, false)
+
+    fun saveBluetoothAutoOn(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_BLUETOOTH_AUTO_ON, enabled).apply()
+    }
+
     /** Keys from a paired keyboard, remote or rotary controller drive CarPlay's knob alongside touch. */
     fun loadExternalController(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_EXTERNAL_CONTROLLER, false)
@@ -825,6 +847,19 @@ object AirPlayPersistence {
             .putBoolean(KEY_DECLARE_AUTOMATIC_APPEARANCE, enabled).apply()
     }
 
+    /**
+     * Bound the connections the AirPlay listener keeps and close one that does not pair in time
+     * ([com.shilapi.xcertplay.airplay.AirPlayConfig.limitControlConnections]). Off by default: it has
+     * not run on a car over USB yet, and over Wi-Fi only together with other changes. Experimental, applies at reconnect.
+     */
+    fun loadLimitControlConnections(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_LIMIT_CONTROL_CONNECTIONS, false)
+
+    fun saveLimitControlConnections(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_LIMIT_CONTROL_CONNECTIONS, enabled).apply()
+    }
+
     /** Offer no CarPlay audio, so the iPhone keeps audio on its Bluetooth link with the car; applies at reconnect. */
     fun loadCarBluetoothAudio(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CAR_BLUETOOTH_AUDIO, false)
@@ -936,6 +971,14 @@ object AirPlayPersistence {
 
     fun saveFpsCounter(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FPS_COUNTER, enabled).apply()
+    }
+
+    /** Video decoder lifecycle guard (Advanced → Media): off by default, read when a connection starts. */
+    fun loadVideoLifecycleGuard(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_VIDEO_LIFECYCLE_GUARD, false)
+
+    fun saveVideoLifecycleGuard(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_VIDEO_LIFECYCLE_GUARD, enabled).apply()
     }
 
     fun loadLowLatencyDecoder(context: Context): Boolean =

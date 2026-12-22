@@ -119,6 +119,14 @@ class CarPlayHostResolutionTest {
         assertTrue(config(100).declareAutomaticAppearance)
     }
 
+    @Test fun theConnectionLimitsFollowTheirSettingAndAreOffUntilTheDriverTurnsThemOn() {
+        assertFalse(config(100).limitControlConnections)
+        AirPlayPersistence.saveLimitControlConnections(activity, true)
+        assertTrue(config(100).limitControlConnections)
+        AirPlayPersistence.saveLimitControlConnections(activity, false)
+        assertFalse(config(100).limitControlConnections)
+    }
+
     // Advanced → Display (experimental) is read once per session. Off, the default, a remembered split size other
     // than the last one is not declared, as on main.
     @Test fun displayTransitionsFollowTheirSettingAndOnlyThenDeclareEarlierSplitSizes() {
