@@ -1,0 +1,23 @@
+<resources>
+    <string name="home_apps">التطبيقات</string>
+    <string name="home_byd_home">شاشة BYD الرئيسية</string>
+    <string name="home_edit">تعديل</string>
+    <string name="home_done">تم</string>
+    <string name="home_widgets">الأدوات المصغّرة</string>
+    <string name="home_add">＋ إضافة</string>
+    <string name="home_close">إغلاق</string>
+    <string name="home_byd_unavailable">شاشة BYD الرئيسية غير متاحة</string>
+    <string name="home_no_widgets">لا توجد أدوات مصغّرة مثبّتة</string>
+    <string name="home_add_widget">إضافة أداة مصغّرة</string>
+    <string name="home_allow_widgets">السماح بالأدوات المصغّرة</string>
+    <string name="home_allow_widgets_description">لا توجد في وحدة القيادة هذه شاشة للسماح بالأدوات المصغّرة. اسمح لـ DiPlay Home مرة واحدة عبر ADB:\n\nadb shell appwidget grantbind --package %1$s --user 0</string>
+    <string name="home_remove_widget">إزالة الأداة المصغّرة</string>
+    <string name="home_map_stopped">توقف DiPlay</string>
+    <string name="home_map_not_installed">تطبيق DiPlay غير مثبّت</string>
+    <string name="home_map_connecting">جارٍ الاتصال بـ DiPlay…</string>
+    <string name="home_map_refused">رفض DiPlay الاتصال</string>
+    <string name="home_map_missing">لم يرسل DiPlay أي خريطة</string>
+    <string name="home_map_disabled">في DiPlay، شغّل\n«مشاركة الخريطة المباشرة مع المشغّلات الأخرى»</string>
+    <string name="home_map_unsupported">وحدة القيادة هذه أقدم من أن تعرض الخريطة المباشرة</string>
+    <string name="home_map_error">تعذّر على DiPlay عرض الخريطة</string>
+</resources>
