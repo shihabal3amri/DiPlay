@@ -914,8 +914,8 @@
     <string name="settings_ambient_colors_hint_follow">ライトに使う色をタップしてください。選んだ色の間で変化します。</string>
     <string name="settings_ambient_colors_hint_fixed">使う色をタップしてください。固定モードでは1色だけ表示されます。</string>
     <string name="settings_ambient_colors_hint_album">色はアルバムアートから決まります。自分で選ぶには「アルバムアートに合わせる」をオフにしてください。</string>
-    <string name="settings_ambient_swatch">色 %1$d</string>
-    <string name="settings_ambient_swatch_selected">色 %1$d、選択中</string>
+    <string name="settings_ambient_swatch">色 %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">色 %1$d · %2$s、選択中</string>
     <string name="settings_ambient_brightness_value">レベル %1$d / 6</string>
     <string name="settings_ambient_select_one">少なくとも1色を選んでください</string>
     <string name="settings_ambient_brightness">最大輝度</string>
@@ -1140,4 +1140,11 @@
     <string name="settings_wifi_direct_unavailable">利用不可</string>
     <string name="settings_wifi_direct_unsupported_help">「接続設定」で「車載ホットスポット」または「既存のWi-Fi／同一LAN」を選んでから再試行してください。</string>
     <string name="wired_teardown_pending">USBの終了処理が続いています。iPhoneを外して待ち、「%1$s」をタップしてください。</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">メーターの音楽カードにアーティストを表示</string>
+    <string name="settings_cluster_song_artist_hint">メーターの音楽カードだけに反映します。Android のメディア情報にはアーティストを保持します。変更はすぐに反映されます。</string>
+    <string name="settings_cluster_song_worker">メーター書き込みの常駐プロセス（実験的機能）</string>
+    <string name="settings_cluster_song_worker_hint">更新のたびに書き込みプロセスを起動する代わりに、ADB で 1 つのプロセスを動かし続け、音楽ソース ID を車両自身のソフトウェアから取得します。音楽カードが更新されない場合に試し、すでに動作している場合はオフのままにしてください。変更はすぐに反映されます。</string>
+    <string name="settings_ambient_short_beats">短いビートを保持</string>
+    <string name="settings_ambient_short_beats_description">ライトの 2 回の更新の間に入った短いビートもライトに反映されます。ライトの点滅が増えることがあります。保存後に反映されます。</string>
 </resources>

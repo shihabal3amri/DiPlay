@@ -46,6 +46,7 @@ internal class AmbientLampSession(
     /** Counts rebases, so a held reply to an apply sent before one does not start a new hold. */
     private var rebases = 0L
     private val cadence = AmbientMusicApplyCadence()
+    private var pendingPeak = 0
 
     /** Called on the owning controller executor; an active worker need not be probed again. */
     fun isReady(): Boolean = ready && !stopping && client?.unhealthy() == false
@@ -54,6 +55,7 @@ internal class AmbientLampSession(
         if (enabled == value) return
         enabled = value
         if (!value) {
+            pendingPeak = 0
             if (client == null && !stopping && !restoreUnconfirmed) {
                 original = null; failures = 0; retryAt = now()
             }
@@ -65,8 +67,11 @@ internal class AmbientLampSession(
     }
 
     /** Called before desired-value deduplication, even if music stays on one color indefinitely. */
-    fun update(desired: Triple<Int, Int, Int>) {
+    fun update(desired: Triple<Int, Int, Int>, preserveMusicalPeak: Boolean = false) {
         if (!enabled || stopping) return
+        // Preserve a short played onset until the next allowed hardware write. Pause/static
+        // callers clear it so an old beat cannot light up after playback stops.
+        pendingPeak = if (preserveMusicalPeak) maxOf(pendingPeak, desired.third) else 0
         val owned = client
         if (owned != null && owned.unhealthy()) { failOwned("inactive"); return }
         if (owned == null) {
@@ -91,13 +96,18 @@ internal class AmbientLampSession(
             } }
             return
         }
-        if (!ready || applying || lastApplied == desired) return
+        if (!ready || applying) return
+        // A peak already sent must not hide its following valley behind deduplication.
+        if (preserveMusicalPeak && pendingPeak == lastApplied?.third) pendingPeak = desired.third
+        val command = desired.copy(third = maxOf(desired.third, pendingPeak))
+        if (lastApplied == command) return
         // While held, the worker is asked again for the same value only every RETRY_MILLIS; a new value goes at once.
-        if (heldSince != null && desired == heldDesired && now() < heldRetryAt) return
+        if (heldSince != null && command == heldDesired && now() < heldRetryAt) return
         if (!cadence.trySubmit(now())) return
+        pendingPeak = 0
         applying = true
         val sentAt = rebases
-        val future = try { owned.apply(desired) } catch (error: Throwable) {
+        val future = try { owned.apply(command) } catch (error: Throwable) {
             CompletableFuture<Outcome>().also { it.completeExceptionally(error) }
         }
         future.whenComplete { outcome, error -> dispatch {
@@ -107,7 +117,7 @@ internal class AmbientLampSession(
                 // The worker was rebased after this apply was read; the next tick asks again at once.
                 if (sentAt != rebases) return@dispatch
                 // lastApplied stays, so a later tick asks again and the worker reads the lamp again first.
-                heldDesired = desired
+                heldDesired = command
                 heldRetryAt = now() + BydAmbientLampHold.RETRY_MILLIS
                 if (heldSince == null) {
                     heldSince = now()
@@ -117,12 +127,14 @@ internal class AmbientLampSession(
             } else if (error == null) {
                 heldSince?.let { diagnostic("Ambient: lamp writes resumed after ${now() - it} ms") }
                 heldSince = null; heldDesired = null
-                lastApplied = desired
+                lastApplied = command
                 failures = 0
-                applied(desired)
+                applied(command)
             } else if (!ambientApplyCancelled(error)) failOwned("apply")
         } }
     }
+
+    fun clearMusicalPeak() { pendingPeak = 0 }
 
     /**
      * Ends a hold: the worker takes the lamp as read now as its baseline, so the next apply writes. Called for a
@@ -165,7 +177,7 @@ internal class AmbientLampSession(
         val old = client ?: return
         stopping = true
         client = null // All old begin/apply callbacks immediately lose ownership.
-        ready = false; applying = false; lastApplied = null; cadence.reset()
+        ready = false; applying = false; lastApplied = null; pendingPeak = 0; cadence.reset()
         // The stop restores the car's original lamp values, which ends the hold.
         heldSince?.let { diagnostic("Ambient: lamp hold ended after ${now() - it} ms, lamp session stopping") }
         heldSince = null; heldDesired = null

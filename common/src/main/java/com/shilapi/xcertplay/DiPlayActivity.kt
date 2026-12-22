@@ -2242,6 +2242,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // Opt-in controls that can cost sound or video on some head units.
         filteredSection(content, SettingsSection.ADVANCED_MEDIA,
             getString(R.string.settings_advanced_media), R.drawable.ic_dp_media) { card ->
+            vehicleMuteSwitch(card)
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && CarHotspotSetup.isBydHeadUnit(this)) {
                 toggle(card, getString(R.string.settings_hide_byd_call_popup),
                     getString(R.string.settings_hide_byd_call_popup_description),
@@ -5338,6 +5340,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         return action != WheelZoomKeys.Action.PASS || super.dispatchKeyEvent(event)
     }
 
+    private fun vehicleMuteSwitch(card: LinearLayout) {
+        toggle(card, getString(R.string.settings_vehicle_mute), getString(R.string.settings_vehicle_mute_hint),
+            AirPlayPersistence.loadVehicleMediaMutePauseEnabled(this)) {
+            AirPlayPersistence.saveVehicleMediaMutePauseEnabled(this, it)
+        }
+    }
+
     /** The 0.2.9 Dashboard song setting, shown once: in the BYD navigation card, or under Advanced vehicle data. */
     private fun clusterSongSwitch(card: LinearLayout) {
         lockedDuringAdbApproval(card, R.string.cluster_song, R.string.cluster_song_description,
@@ -5354,6 +5363,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 read = { BydOutputSettings.clusterSongGate(this) }) {
                 BydOutputSettings.setClusterSongGate(this, it)
             }
+            // Off keeps the one-shot writer that Dashboard song has used since 0.2.9; a change rewrites the card.
+            lockedDuringAdbApproval(card, R.string.settings_cluster_song_worker, R.string.settings_cluster_song_worker_hint,
+                read = { BydOutputSettings.clusterSongWorker(this) }) {
+                BydOutputSettings.setClusterSongWorker(this, it)
+                BydNavigationOutputs.clusterSongOnChangeChanged()
+            }
+        }
+        // Rewrites the card through ADB at once, so it waits for an approval like the switches around it.
+        lockedDuringAdbApproval(card, R.string.settings_cluster_song_artist, R.string.settings_cluster_song_artist_hint,
+            read = { BydOutputSettings.clusterSongArtist(this) }) {
+            BydOutputSettings.setClusterSongArtist(this, it)
+            BydNavigationOutputs.clusterSongOnChangeChanged()
         }
         lockedDuringAdbApproval(card, R.string.cluster_song_on_change, R.string.cluster_song_on_change_description,
             read = { BydOutputSettings.clusterSongOnChange(this) }) {
@@ -7611,6 +7632,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         musicOptions.addView(modeNote)
         choice(musicOptions, getString(R.string.settings_ambient_speed), listOf(getString(R.string.settings_ambient_slow), getString(R.string.settings_ambient_standard), getString(R.string.settings_ambient_fast)), draft.speed.ordinal, reconnects = false) {
             draft = draft.copy(speed = AmbientColorSpeed.entries[it])
+        }
+        toggle(musicOptions, getString(R.string.settings_ambient_short_beats),
+            getString(R.string.settings_ambient_short_beats_description), draft.keepShortBeats) {
+            draft = draft.copy(keepShortBeats = it)
         }
         body.addView(musicOptions)
         choice(body, getString(R.string.settings_ambient_idle), listOf(getString(R.string.settings_ambient_idle_steady), getString(R.string.settings_ambient_idle_car), getString(R.string.settings_ambient_idle_off)), draft.idle.ordinal, reconnects = false) {

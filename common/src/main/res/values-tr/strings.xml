@@ -873,8 +873,8 @@
     <string name="settings_ambient_colors_hint_follow">Lambaların kullanabileceği renklere dokunun. Seçiminiz arasında değişirler.</string>
     <string name="settings_ambient_colors_hint_fixed">Kullanılacak renge dokunun. Sabit mod tek bir renk gösterir.</string>
     <string name="settings_ambient_colors_hint_album">Renkler albüm kapağından gelir. Renkleri kendiniz seçmek için Albüm kapağını takip et seçeneğini kapatın.</string>
-    <string name="settings_ambient_swatch">Renk %1$d</string>
-    <string name="settings_ambient_swatch_selected">Renk %1$d, seçildi</string>
+    <string name="settings_ambient_swatch">Renk %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Renk %1$d · %2$s, seçildi</string>
     <string name="settings_ambient_brightness_value">Seviye %1$d / 6</string>
     <string name="settings_ambient_select_one">En az bir renk seçin</string>
     <string name="settings_ambient_brightness">Maksimum parlaklık</string>
@@ -1126,4 +1126,11 @@
     <string name="settings_wifi_direct_unavailable">Kullanılamıyor</string>
     <string name="settings_wifi_direct_unsupported_help">Bağlantı kurulumunda Aracın dahili erişim noktası veya Mevcut Wi-Fi / Aynı Yerel Ağ seçeneğini seçin, ardından tekrar deneyin.</string>
     <string name="wired_teardown_pending">USB temizliği hâlâ sürüyor. iPhone bağlantısını kesin, bekleyin ve “%1$s” seçeneğine dokunun.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Gösterge panelindeki müzik kartında sanatçıyı göster</string>
+    <string name="settings_cluster_song_artist_hint">Yalnızca gösterge panelindeki müzik kartını değiştirir. Android medya bilgilerinde sanatçı kalır. Hemen uygulanır.</string>
+    <string name="settings_cluster_song_worker">Kalıcı gösterge paneli yazıcısı (deneysel)</string>
+    <string name="settings_cluster_song_worker_hint">Her güncellemede yeni bir yazıcı başlatmak yerine ADB üzerinden tek bir yazıcıyı çalışır tutar ve müzik kaynağı kimliğini aracın kendi yazılımından alır. Müzik kartı güncellenmiyorsa deneyin; zaten çalışıyorsa kapalı bırakın. Hemen uygulanır.</string>
+    <string name="settings_ambient_short_beats">Kısa vuruşları koru</string>
+    <string name="settings_ambient_short_beats_description">İki lamba güncellemesi arasına düşen bir vuruş da lambalara ulaşır. Lambalar daha sık yanıp sönebilir. Değişiklikler kaydedildikten sonra geçerli olur.</string>
 </resources>

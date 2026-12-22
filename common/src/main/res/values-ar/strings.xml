@@ -892,8 +892,8 @@
     <string name="settings_ambient_colors_hint_follow">اضغط على الألوان التي يمكن للإضاءة استخدامها. تتنقل الإضاءة بين اختيارك.</string>
     <string name="settings_ambient_colors_hint_fixed">اضغط على اللون المطلوب. الوضع الثابت يعرض لونًا واحدًا.</string>
     <string name="settings_ambient_colors_hint_album">تؤخذ الألوان من غلاف الألبوم. أوقف اتباع غلاف الألبوم لاختيار الألوان بنفسك.</string>
-    <string name="settings_ambient_swatch">اللون %1$d</string>
-    <string name="settings_ambient_swatch_selected">اللون %1$d، محدد</string>
+    <string name="settings_ambient_swatch">اللون %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">اللون %1$d · %2$s، محدد</string>
     <string name="settings_ambient_brightness_value">المستوى %1$d من 6</string>
     <string name="settings_ambient_select_one">حدد لونًا واحدًا على الأقل</string>
     <string name="settings_ambient_brightness">أقصى سطوع</string>
@@ -1087,4 +1087,11 @@
     <string name="settings_wifi_direct_unavailable">غير متاح</string>
     <string name="settings_wifi_direct_unsupported_help">اختر «نقطة اتصال السيارة المدمجة» أو «شبكة Wi-Fi موجودة / نفس الشبكة المحلية» في «إعداد الاتصال»، ثم أعد المحاولة.</string>
     <string name="wired_teardown_pending">لا يزال تنظيف USB جارياً. افصل iPhone وانتظر، ثم اضغط على «%1$s».</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">إظهار الفنان في بطاقة الموسيقى على لوحة العدادات</string>
+    <string name="settings_cluster_song_artist_hint">يغيّر بطاقة الموسيقى على لوحة العدادات فقط. تبقى معلومات الفنان في وسائط Android. يُطبَّق فورًا.</string>
+    <string name="settings_cluster_song_worker">كاتب دائم للوحة العدادات (تجريبي)</string>
+    <string name="settings_cluster_song_worker_hint">يُبقي كاتبًا واحدًا يعمل عبر ADB بدلًا من تشغيل كاتب جديد لكل تحديث، ويأخذ معرّف مصدر الموسيقى من برنامج السيارة نفسه. جرّبه إذا لم تتحدّث بطاقة الموسيقى، واتركه متوقفًا إذا كانت تعمل. يُطبَّق فورًا.</string>
+    <string name="settings_ambient_short_beats">الاحتفاظ بالإيقاعات القصيرة</string>
+    <string name="settings_ambient_short_beats_description">الإيقاع الذي يقع بين تحديثين للإضاءة يصل إليها أيضًا. قد تنبض الإضاءة أكثر. تُطبق التغييرات بعد الحفظ.</string>
 </resources>

@@ -905,8 +905,8 @@
     <string name="settings_ambient_colors_hint_follow">Touchez les couleurs que les lampes peuvent utiliser. Elles alternent entre votre sélection.</string>
     <string name="settings_ambient_colors_hint_fixed">Touchez la couleur à utiliser. Le mode fixe affiche une seule couleur.</string>
     <string name="settings_ambient_colors_hint_album">Les couleurs viennent de la pochette de l’album. Désactivez Suivre la pochette de l’album pour choisir vous-même les couleurs.</string>
-    <string name="settings_ambient_swatch">Couleur %1$d</string>
-    <string name="settings_ambient_swatch_selected">Couleur %1$d, sélectionnée</string>
+    <string name="settings_ambient_swatch">Couleur %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Couleur %1$d · %2$s, sélectionnée</string>
     <string name="settings_ambient_brightness_value">Niveau %1$d sur 6</string>
     <string name="settings_ambient_select_one">Sélectionnez au moins une couleur</string>
     <string name="settings_ambient_brightness">Luminosité maximale</string>
@@ -1135,4 +1135,11 @@
     <string name="settings_call_media_output">Appels via la sortie multimédia (expérimental)</string>
     <string name="settings_call_media_output_description">Pour un autoradio où la musique s’entend mais où les appels CarPlay sont muets : diffuse les appels comme la musique, sans le mode appel d’Android, et les enregistre avec le micro simple. La réduction d’écho et de bruit propre à Android pour les appels ne fonctionne pas : activez donc l’annulation d’écho des appels si votre interlocuteur entend un écho. L’appel suit le volume multimédia. Sans effet tant que « Audio téléphone de la voiture pour les appels CarPlay » est activé. Laissez désactivé si les appels ont déjà du son. S’applique dès le prochain appel.</string>
     <string name="wired_teardown_pending">Le nettoyage USB est toujours en cours. Débranchez l’iPhone, attendez, puis touchez « %1$s ».</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Afficher l’artiste sur la fiche musique du tableau de bord</string>
+    <string name="settings_cluster_song_artist_hint">Ne change que la fiche musique du tableau de bord. Les informations multimédias d’Android gardent l’artiste. S’applique immédiatement.</string>
+    <string name="settings_cluster_song_worker">Écriture permanente vers le tableau de bord (expérimental)</string>
+    <string name="settings_cluster_song_worker_hint">Garde un seul processus d’écriture actif via ADB au lieu d’en lancer un à chaque mise à jour, et prend l’identifiant de la source musicale dans le logiciel de la voiture. Essayez-le si la fiche musique ne se met pas à jour ; laissez-le désactivé si elle fonctionne déjà. S’applique immédiatement.</string>
+    <string name="settings_ambient_short_beats">Garder les battements courts</string>
+    <string name="settings_ambient_short_beats_description">Un battement qui tombe entre deux mises à jour des lampes leur parvient quand même. Les lampes peuvent pulser plus souvent. Les changements s’appliquent après l’enregistrement.</string>
 </resources>

@@ -889,8 +889,8 @@
     <string name="settings_ambient_colors_hint_follow">Tocca i colori che le luci possono usare. Cambiano tra quelli selezionati.</string>
     <string name="settings_ambient_colors_hint_fixed">Tocca il colore da usare. La modalità fissa mostra un solo colore.</string>
     <string name="settings_ambient_colors_hint_album">I colori vengono dalla copertina dell’album. Disattiva Segui la copertina dell’album per scegliere i colori tu.</string>
-    <string name="settings_ambient_swatch">Colore %1$d</string>
-    <string name="settings_ambient_swatch_selected">Colore %1$d, selezionato</string>
+    <string name="settings_ambient_swatch">Colore %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Colore %1$d · %2$s, selezionato</string>
     <string name="settings_ambient_brightness_value">Livello %1$d di 6</string>
     <string name="settings_ambient_select_one">Seleziona almeno un colore</string>
     <string name="settings_ambient_brightness">Luminosità massima</string>
@@ -1128,4 +1128,11 @@
     <string name="wired_teardown_pending">La pulizia USB è ancora in corso. Scollega l’iPhone, attendi e tocca «%1$s».</string>
     <string name="settings_video_lifecycle_guard">Protezione dell’avvio e del rilascio del decoder video (sperimentale)</string>
     <string name="settings_video_lifecycle_guard_description">Esegue in sequenza l’avvio e il rilascio dei decoder video; rinvia i tentativi ripetuti quando un’operazione nativa è occupata. Non può annullare una chiamata bloccata nel driver. Disattivata per impostazione predefinita; si applica alla prossima connessione.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Mostra l’artista nella scheda musicale del cruscotto</string>
+    <string name="settings_cluster_song_artist_hint">Modifica solo la scheda musicale del cruscotto. Le informazioni multimediali Android conservano l’artista. Si applica subito.</string>
+    <string name="settings_cluster_song_worker">Scrittura permanente sul cruscotto (sperimentale)</string>
+    <string name="settings_cluster_song_worker_hint">Mantiene attivo un solo processo di scrittura via ADB invece di avviarne uno a ogni aggiornamento, e prende l’ID della sorgente musicale dal software dell’auto. Provalo se la scheda musicale non si aggiorna; lascialo disattivato se funziona già. Si applica subito.</string>
+    <string name="settings_ambient_short_beats">Mantieni i battiti brevi</string>
+    <string name="settings_ambient_short_beats_description">Un battito che cade tra due aggiornamenti delle luci arriva comunque alle luci. Le luci possono pulsare più spesso. Le modifiche si applicano dopo il salvataggio.</string>
 </resources>
