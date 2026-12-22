@@ -88,7 +88,7 @@ class SilentCallModeExitTest {
         assertTrue(check, check.endsWith("peakDbfs=silent audioMode=3 verdict=slow-capture " +
             "action=rebuild nextSource=MIC nextCaptureRate=16000"))
 
-        sink.onMicrophoneStopped(telephony)
+        sink.stopMicrophoneAndWait(telephony)
         assertEquals("the mode is given back once", 1, diagnostics.count { it.startsWith("Audio: mode restored") })
         assertEquals(AudioRecord.STATE_UNINITIALIZED, recorded.last().state)
     }
@@ -111,7 +111,7 @@ class SilentCallModeExitTest {
         assertFalse(leave())
         assertTrue(log(), diagnostics.contains("Audio: mode restored requested=0 now=3 stream=$telephony"))
         assertEquals(LEFT.replace("left=true", "left=false"), diagnostics.last { it.startsWith("Audio: ") })
-        sink.onMicrophoneStopped(telephony)
+        sink.stopMicrophoneAndWait(telephony)
         ShadowAudioModeRequests.otherProcess(AudioManager.MODE_NORMAL)
         assertEquals(AudioManager.MODE_NORMAL, manager.mode)
     }
@@ -124,7 +124,7 @@ class SilentCallModeExitTest {
         assertEquals(AudioManager.MODE_IN_COMMUNICATION, manager.mode)
 
         RefusingAudioManager.refuse = false
-        sink.onMicrophoneStopped(telephony)
+        sink.stopMicrophoneAndWait(telephony)
         assertEquals(AudioManager.MODE_NORMAL, manager.mode)
     }
 
@@ -155,7 +155,7 @@ class SilentCallModeExitTest {
     @Test fun aCaptureThreadThatOutlivesItsCallLeavesTheNextCallsModeAlone() {
         startCall()
         val previous = uplink()
-        sink.onMicrophoneStopped(telephony)
+        sink.stopMicrophoneAndWait(telephony)
         startCall()
 
         assertFalse(leave(previous))
@@ -166,7 +166,7 @@ class SilentCallModeExitTest {
 
     private fun log() = diagnostics.joinToString("\n")
 
-    private fun startCall() = sink.onMicrophoneStarted(telephony, MicrophoneConfig(
+    private fun startCall() = sink.startMicrophoneAndWait(telephony, MicrophoneConfig(
         audioType = "telephony",
         sampleRate = 16_000,
         channels = 1,
