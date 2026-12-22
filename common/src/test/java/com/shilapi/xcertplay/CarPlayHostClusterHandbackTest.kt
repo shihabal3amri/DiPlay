@@ -1,7 +1,9 @@
 package com.shilapi.xcertplay
 
+import android.os.Build
 import android.os.Looper
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -11,6 +13,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 import java.time.Duration
 
 // #883, #803: after the iPhone left, DiPlay kept holding the BYD cluster with no map, and the cluster
@@ -62,6 +65,24 @@ class CarPlayHostClusterHandbackTest {
         clusterStream(false)
         idle(15)
         assertFalse(released())
+    }
+
+    @Test fun theOtherDiLink51BuildsKeepTheirLayersButTheTangLHandsTheClusterBack() {
+        val original = Build.FINGERPRINT
+        try {
+            for (fingerprint in DiLink51Firmware.FINGERPRINTS) {
+                ShadowBuild.setFingerprint(fingerprint)
+                clusterStream(true)
+                clusterStream(false)
+                idle(15)
+                val tangL = fingerprint == DiLink51Firmware.TANG_L_FINGERPRINT
+                assertEquals(fingerprint, tangL, released())
+                clusterStream(true)
+                assertFalse(fingerprint, released())
+            }
+        } finally {
+            ShadowBuild.setFingerprint(original)
+        }
     }
 
     @Test fun stoppingMapForPlayerKeepsClusterUntilMainSessionStops() {

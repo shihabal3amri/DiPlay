@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay.hud
 
 import android.content.Context
+import com.shilapi.xcertplay.DiLink51Firmware
 import com.shilapi.xcertplay.transport.EvChargingConnectors
 
 /**
@@ -29,6 +30,7 @@ object BydOutputSettings {
     private const val KEY_PHONE_AUDIO_ROUTE_APPS = "phone_audio_route_apps_experimental"
     private const val KEY_FCE_CLUSTER = "fce_cluster_guidance_experimental"
     private const val KEY_OEM_CLUSTER_HOLD = "oem_cluster_hold"
+    private const val KEY_DIRECT_HUD = "direct_hud_experimental"
     private const val KEY_LEGACY_VEHICLE_PROBE = "legacy_vehicle_probe"
     const val DEFAULT_LOW_CHARGE_PERCENT = 20
     val lowChargePresets = listOf(10, 15, 20, 25, 30)
@@ -211,6 +213,24 @@ object BydOutputSettings {
         prefs(context).edit().putInt(KEY_LOW_CHARGE_PERCENT, percent).apply()
 
     fun standaloneHudAvailable(context: Context): Boolean = BydStandaloneHudOutput.available(context)
+
+    /** Whether this car has the verified HUD receiver but needs [directHud] before DiPlay uses it. */
+    fun directHudOffered(context: Context): Boolean =
+        DiLink51Firmware.hudReceiverNeedsOptIn() && BydStandaloneHudOutput.supported(context)
+
+    /**
+     * Opt-in for the stock HUD receiver on [DiLink51Firmware.HUD_RECEIVER_OPT_IN_FINGERPRINTS]. It replaces the
+     * usual HUD and dashboard outputs; turning it on applies at the next connection.
+     */
+    fun directHud(context: Context): Boolean = prefs(context).getBoolean(KEY_DIRECT_HUD, false)
+
+    fun setDirectHud(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_DIRECT_HUD, enabled).apply()
+
+    /** False only where the receiver needs [directHud] and it is off. Says nothing about the receiver itself. */
+    internal fun standaloneHudAllowed(context: Context): Boolean =
+        !DiLink51Firmware.hudReceiverNeedsOptIn() || directHud(context)
+
     fun standaloneHudDiagnosticReport(context: Context): String = BydStandaloneHudOutput.diagnostics(context)
 
     /** The report's "Dashboard song:" line: these settings, the gate, ADB access and the last write (#1110). */

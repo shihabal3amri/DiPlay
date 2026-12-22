@@ -1017,6 +1017,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Se il Bluetooth non resta attivo, questa head unit tiene il Bluetooth per le proprie chiamate e la propria musica, e le app non possono usarlo. In tal caso CarPlay wireless non può funzionare: usa un cavo USB.</string>
     <string name="settings_fce_cluster_guidance">Guida nel quadro strumenti FCE (sperimentale)</string>
     <string name="settings_fce_cluster_guidance_description">Mostra le frecce di CarPlay e la distanza dalla prossima svolta nella vista di navigazione del quadro strumenti su head unit FCE, scrivendo nel servizio veicolo della head unit. Testato su una sola auto; disattivalo se il quadro strumenti si comporta in modo imprevisto.</string>
+    <string name="settings_direct_hud">Guida diretta sull’HUD (sperimentale)</string>
+    <string name="settings_direct_hud_description">Invia frecce, distanza e nomi delle strade direttamente al ricevitore HUD dell’auto, al posto della normale uscita su HUD e cruscotto. Controlla che il cruscotto mostri ancora le frecce di svolta e disattivalo se manca qualcosa. Si applica alla prossima connessione CarPlay.</string>
     <string name="settings_cluster_music">Musica sul quadro strumenti (sperimentale)</string>
     <string name="settings_cluster_music_description">Mostra una copertina album quadrata sopra la mappa del quadro strumenti. Scegli copertina temporanea (8 secondi) o permanente; titolo e artista compaiono sempre sopra la copertina per 8 secondi quando il brano cambia. Posizione e dimensione si applicano subito. Richiede la proiezione sul quadro strumenti e i metadati dell’iPhone.</string>
     <string name="settings_cluster_music_mode">Visibilità della copertina dell’album</string>

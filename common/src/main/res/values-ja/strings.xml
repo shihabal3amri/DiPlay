@@ -1042,6 +1042,8 @@
     <string name="bluetooth_will_not_stay_on_hint">そこでBluetoothをオンのままにできない場合、この車載端末のBluetoothは端末自身の通話と音楽専用で、アプリからは利用できません。その場合ワイヤレスCarPlayは使用できないため、USBケーブルで接続してください。</string>
     <string name="settings_fce_cluster_guidance">FCEメーターへの案内表示（実験的機能）</string>
     <string name="settings_fce_cluster_guidance_description">FCE車載端末の車両サービスに情報を書き込み、CarPlayの案内矢印と次の曲がり角までの距離をメーターのナビ画面に表示します。実車検証は1台のみです。メーターに異常が起きたらオフにしてください。</string>
+    <string name="settings_direct_hud">HUDへの直接案内（実験的機能）</string>
+    <string name="settings_direct_hud_description">通常のHUDとメーターへの出力の代わりに、矢印、距離、道路名を車のHUD受信機能へ直接送信します。メーターに案内矢印が引き続き表示されることを確認し、表示されないものがあればオフにしてください。次回のCarPlay接続から反映されます。</string>
     <string name="settings_cluster_music">メーターに音楽を表示（実験的機能）</string>
     <string name="settings_cluster_music_description">メーターの地図上に正方形のアルバムアートを表示します。一時表示（8秒）または常時表示を選択できます。曲が変わると、タイトルとアーティストはどちらのモードでもアルバムアート上に8秒間表示されます。位置とサイズの変更はすぐに反映されます。メーターへの投影とiPhoneからの曲情報が必要です。</string>
     <string name="settings_cluster_music_mode">アルバムアートの表示</string>

@@ -1022,6 +1022,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Bluetooth를 켜도 유지되지 않는다면 이 헤드 유닛은 자체 통화와 음악용 Bluetooth를 유지하지만 앱에서는 사용할 수 없습니다. 이 경우 무선 CarPlay를 사용할 수 없으므로 USB 케이블을 사용하세요.</string>
     <string name="settings_fce_cluster_guidance">FCE 계기판 안내 (실험 기능)</string>
     <string name="settings_fce_cluster_guidance_description">헤드 유닛의 차량 서비스에 기록해 FCE 헤드 유닛 계기판 내비게이션 화면에 CarPlay 방향 화살표와 다음 회전까지의 거리를 표시합니다. 차량 한 대에서만 테스트했습니다. 계기판이 예상과 다르게 동작하면 끄세요.</string>
+    <string name="settings_direct_hud">HUD 직접 안내 (실험 기능)</string>
+    <string name="settings_direct_hud_description">기존 HUD 및 계기판 출력 대신 차량의 HUD 수신기로 화살표, 거리, 도로명을 직접 보냅니다. 계기판에 회전 화살표가 계속 표시되는지 확인하고, 표시되지 않는 항목이 있으면 끄세요. 다음 CarPlay 연결부터 적용됩니다.</string>
     <string name="settings_cluster_music">계기판 음악 표시 (실험 기능)</string>
     <string name="settings_cluster_music_description">계기판 지도 위에 정사각형 앨범 표지를 표시합니다. 임시(8초) 또는 계속 표시를 선택할 수 있으며, 곡이 바뀌면 제목과 아티스트가 표지 위에 항상 8초간 표시됩니다. 위치와 크기는 즉시 적용됩니다. 계기판 투영과 iPhone 메타데이터가 필요합니다.</string>
     <string name="settings_cluster_music_mode">앨범 표지 표시 방식</string>

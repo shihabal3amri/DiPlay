@@ -2634,6 +2634,27 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                             DiLink51ClusterLayout.saveContrast(this, contrasts[it])
                             markReconnectNeeded()
                         }
+                        // Not offered on these layers, but still in force when saved before the car got this layout
+                        // (a new DiPlay build that lists its firmware): each stays here until it is turned off.
+                        if (CarPlayClusterDisplay.usesCustomTurnCard(AirPlayPersistence.loadClusterContent(this))) {
+                            choice(card, getString(R.string.dashboard_shows), listOf(
+                                getString(R.string.dashboard_content_map),
+                                getString(R.string.dashboard_content_map_with_custom_turn_card),
+                            ), 1, reconnects = false) {
+                                if (it == 0) {
+                                    AirPlayPersistence.saveClusterContent(this, CarPlayClusterDisplay.Content.MAP)
+                                    render()
+                                    markReconnectNeeded()
+                                }
+                            }
+                        }
+                        if (BydOutputSettings.clusterStreamPause(this)) {
+                            toggle(card, getString(R.string.dashboard_map_only_in_small_and_full_navi),
+                                getString(R.string.dashboard_map_only_in_small_and_full_navi_description), true) {
+                                BydOutputSettings.setClusterStreamPause(this, it)
+                                render()
+                            }
+                        }
                     } else {
                         if (fullPanelCluster) clusterSafeAreaControls(card)
                         val sizes = CarPlayClusterDisplay.scalePresets
@@ -2854,6 +2875,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 toggle(card, getString(R.string.settings_fce_cluster_guidance),
                     getString(R.string.settings_fce_cluster_guidance_description),
                     BydOutputSettings.fceCluster(this)) { BydOutputSettings.setFceCluster(this, it) }
+            }
+            if (BydOutputSettings.directHudOffered(this)) {
+                toggle(card, getString(R.string.settings_direct_hud), getString(R.string.settings_direct_hud_description),
+                    BydOutputSettings.directHud(this)) {
+                    BydOutputSettings.setDirectHud(this, it)
+                    render() // The song switch below needs this receiver.
+                    markReconnectNeeded()
+                }
             }
             if (BydOutputSettings.standaloneHudAvailable(this)) {
                 toggle(card, getString(R.string.song_on_hud), getString(R.string.song_on_hud_description),
@@ -5066,7 +5095,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun wheelMapZoomAvailable(): Boolean {
         if (!AirPlayPersistence.loadClusterMapEnabled(this)) return false
         val adbCluster = AdbClusterRouter.enabled(this)
-        if (DiLink51ClusterLayout.supported() && !adbCluster) return false
+        // Not offered on the DiLink 5.1 layers. Turned on before the car got that layout, the keys still zoom,
+        // so the switch stays until it is turned off.
+        if (DiLink51ClusterLayout.supported() && !adbCluster) return WheelZoomSettings.enabled(this)
         // The wheel map zoom is driven by BYD media/custom keys; the Geely cluster has no such source yet.
         if (GeelyClusterDisplay.supported()) return false
         return adbCluster || ClusterMapPresentation.findDisplay(this) != null

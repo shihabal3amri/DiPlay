@@ -535,8 +535,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     private val releaseIdleCluster = Runnable {
         if (SCREEN_TYPE_ALT in activeScreenStreamTypes || isDestroyed || clusterReleasedWhileIdle ||
             (playerMode() && SCREEN_TYPE_MAIN in activeScreenStreamTypes)) return@Runnable
-        // DiLink 5.1 keeps its own cluster layers; nothing there has shown this problem.
-        if (DiLink51ClusterLayout.supported() || !AirPlayPersistence.loadClusterMapEnabled(this)) return@Runnable
+        // Most DiLink 5.1 builds keep their own cluster layers; nothing there has shown this problem.
+        if (DiLink51Firmware.keepsClusterWhenIdle() || !AirPlayPersistence.loadClusterMapEnabled(this)) return@Runnable
         clusterReleasedWhileIdle = true
         appendLog("Cluster map: no CarPlay map for ${CLUSTER_IDLE_RELEASE_MILLIS / 1000} s; handing the cluster back to the car")
         dismissClusterPresentation()

@@ -12,7 +12,8 @@ object BydNavigationOutputs {
         BydOemClusterNavi.restoreIfNeeded(context)
         BydDiLink3ClusterOutput.restoreIfNeeded(context)
         com.shilapi.xcertplay.network.WifiScanPause.restoreIfNeeded(context)
-        if (BydStandaloneHudOutput.available(context)) start(context)
+        // A session that runs on the usual outputs keeps them: the Tang L's opt-in waits for the next connection.
+        if (BydStandaloneHudOutput.available(context) && !hud.running && !cluster.running) start(context)
         // Read the battery early, so a reading is ready when CarPlay identifies (see batteryStatus).
         if (BydOutputSettings.batteryToIphoneActive(context)) BydBatteryStatus.start(context)
         // DiLink 3 creates its cluster map display only once the cluster has projected.
@@ -98,7 +99,11 @@ object BydNavigationOutputs {
 
     fun start(context: Context) {
         val app = context.applicationContext
-        useStandalone = BydStandaloneHudOutput.available(app)
+        val direct = BydStandaloneHudOutput.available(app)
+        // The opt-in can change the route while guidance shows; the outputs left behind get no more frames.
+        if (direct && !useStandalone) { hud.clear(); cluster.clear() }
+        if (!direct && useStandalone) standalone.clear()
+        useStandalone = direct
         if (useStandalone) standalone.start { BydStandaloneNavigationBridge.initialize(app) }
         else {
             hud.start { BydHudBridge.initialize(app) }

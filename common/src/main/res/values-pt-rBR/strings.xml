@@ -1012,6 +1012,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Se o Bluetooth não permanecer ligado ali, esta central mantém o Bluetooth para as próprias chamadas e música, e os apps não podem usá-lo. O CarPlay sem fio não pode funcionar nesse caso: use um cabo USB.</string>
     <string name="settings_fce_cluster_guidance">Orientação no cluster FCE (experimental)</string>
     <string name="settings_fce_cluster_guidance_description">Mostra as setas do CarPlay e a distância da próxima curva na visão de navegação do cluster em centrais FCE, gravando no serviço de veículo da central. Testado em um carro só; desligue se o cluster se comportar de forma inesperada.</string>
+    <string name="settings_direct_hud">Orientação direta no HUD (experimental)</string>
+    <string name="settings_direct_hud_description">Envia setas, distância e nomes das ruas direto para o receptor do HUD do carro, no lugar da saída normal para o HUD e o painel. Confira se o painel continua mostrando as setas de curva e desligue se faltar alguma coisa. Vale na próxima conexão do CarPlay.</string>
     <string name="settings_cluster_music">Música no cluster (experimental)</string>
     <string name="settings_cluster_music_description">Mostra uma capa de álbum quadrada sobre o mapa do cluster. Escolha arte temporária (8 segundos) ou permanente; o título e o artista sempre aparecem sobre a capa por 8 segundos quando a música muda. Posição e tamanho valem na hora. Exige projeção no cluster e metadados do iPhone.</string>
     <string name="settings_cluster_music_mode">Visibilidade da capa do álbum</string>
