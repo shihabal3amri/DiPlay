@@ -29,11 +29,12 @@ object AirPlayInfoPlist {
         if (config.disableAudioOutput) CARPLAY_FEATURES_NO_AUDIO else CARPLAY_FEATURES
 
     fun build(config: AirPlayConfig): Map<String, Any?> {
+        val appearanceMode = declaredAppearanceMode(config)
         val displays = arrayListOf<Any?>(
-            displayEntry(config.main, STREAM_TYPE_MAIN_SCREEN, MAIN_UUID, config.declareAutomaticAppearance),
+            displayEntry(config.main, STREAM_TYPE_MAIN_SCREEN, MAIN_UUID, appearanceMode),
         )
         config.cluster?.let {
-            displays.add(displayEntry(it, STREAM_TYPE_ALT_SCREEN, ALT_UUID, config.declareAutomaticAppearance))
+            displays.add(displayEntry(it, STREAM_TYPE_ALT_SCREEN, ALT_UUID, appearanceMode))
         }
 
         val info = linkedMapOf<String, Any?>(
@@ -195,15 +196,55 @@ object AirPlayInfoPlist {
         ),
     )
 
-    /** The appearance keys [AirPlayConfig.declareAutomaticAppearance] adds to each display; 0 means automatic. */
-    private val AUTOMATIC_APPEARANCE_KEYS =
-        listOf("uiAppearanceMode", "uiAppearanceSetting", "mapAppearanceMode", "mapAppearanceSetting")
+    /**
+     * AirPlayAppearanceMode and AirPlayAppearanceSetting as CarPlay Simulator's CarPlaySDK reads them: mode 0 is
+     * Light and 1 Dark; setting 0 is Automatic (1 User Choice, 2 Always). A mode of 0 is not "automatic".
+     */
+    const val APPEARANCE_MODE_LIGHT = 0
+    const val APPEARANCE_MODE_DARK = 1
+    const val APPEARANCE_SETTING_AUTOMATIC = 0
+
+    /** The modes [AirPlayConfig.declareAutomaticAppearance] declares on each display, with an Automatic setting. */
+    private val APPEARANCE_MODE_KEYS = listOf("uiAppearanceMode", "mapAppearanceMode")
+    private val APPEARANCE_SETTING_KEYS = listOf("uiAppearanceSetting", "mapAppearanceSetting")
+
+    /**
+     * The mode every display declares, or null when none declares one. Light since 0.2.16 (#346); with
+     * [AirPlayConfig.displayAppearanceUpdates] the mode DiPlay applies when it connects (#1445).
+     */
+    fun declaredAppearanceMode(config: AirPlayConfig): Int? = when {
+        !config.declareAutomaticAppearance -> null
+        config.sendsDisplayAppearanceUpdates && config.nightAtConnect -> APPEARANCE_MODE_DARK
+        else -> APPEARANCE_MODE_LIGHT
+    }
+
+    /**
+     * The car commands that tell the iPhone each display's UI and map appearance changed, built as CarPlaySDK's
+     * AirPlayReceiverSessionUIAppearanceUpdate and AirPlayReceiverSessionMapAppearanceUpdate build them:
+     * `{type, params: {uuid, appearanceMode, appearanceSetting}}`. Main display first, then the cluster (#1445).
+     */
+    fun appearanceUpdateCommands(night: Boolean, cluster: Boolean): List<Map<String, Any?>> {
+        val mode = if (night) APPEARANCE_MODE_DARK else APPEARANCE_MODE_LIGHT
+        val uuids = if (cluster) listOf(MAIN_UUID, ALT_UUID) else listOf(MAIN_UUID)
+        return uuids.flatMap { uuid ->
+            listOf("uiAppearanceUpdate", "mapAppearanceUpdate").map { type ->
+                linkedMapOf(
+                    "type" to type,
+                    "params" to linkedMapOf(
+                        "uuid" to uuid,
+                        "appearanceMode" to mode,
+                        "appearanceSetting" to APPEARANCE_SETTING_AUTOMATIC,
+                    ),
+                )
+            }
+        }
+    }
 
     private fun displayEntry(
         display: AirPlayDisplayConfig,
         type: Int,
         uuid: String,
-        declareAutomaticAppearance: Boolean,
+        appearanceMode: Int?,
     ): Map<String, Any?> {
         val widthPhysical = AirPlayDisplaySettings.sanitizeReportedPhysicalMm(
             display.widthPhysicalMm ?: AirPlayDisplaySettings.DEFAULT_WIDTH_PHYSICAL_MM,
@@ -228,8 +269,13 @@ object AirPlayInfoPlist {
             "primaryInputDevice" to display.primaryInputDevice,
         )
         // On by default since #346; a driver can turn it off for cars where CarPlay ignores setNightMode while they
-        // are declared (#1159).
-        if (declareAutomaticAppearance) AUTOMATIC_APPEARANCE_KEYS.forEach { entry[it] = 0 }
+        // are declared (#1159). Key order is the one every release since 0.2.16 sent.
+        if (appearanceMode != null) {
+            for ((modeKey, settingKey) in APPEARANCE_MODE_KEYS.zip(APPEARANCE_SETTING_KEYS)) {
+                entry[modeKey] = appearanceMode
+                entry[settingKey] = APPEARANCE_SETTING_AUTOMATIC
+            }
+        }
 
         // Several areas let the car move CarPlay between them (another dock edge, the head unit's split
         // screen) with updateViewArea, without reconnecting.

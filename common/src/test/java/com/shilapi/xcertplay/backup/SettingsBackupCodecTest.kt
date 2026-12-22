@@ -128,6 +128,7 @@ class SettingsBackupCodecTest {
         AirPlayPersistence.saveLauncherBubble(context, true)
         AirPlayPersistence.saveLauncherBubbleSize(context, 16)
         AirPlayPersistence.saveLimitControlConnections(context, true)
+        AirPlayPersistence.saveDisplayAppearanceUpdates(context, true)
         val document = SettingsBackupCodec.export(context, "0.2.21")
         prefs("xcertplay_airplay").edit().clear().commit()
 
@@ -141,6 +142,7 @@ class SettingsBackupCodecTest {
         assertTrue(AirPlayPersistence.loadLauncherBubble(context))
         assertEquals(16, AirPlayPersistence.loadLauncherBubbleSize(context))
         assertTrue(AirPlayPersistence.loadLimitControlConnections(context))
+        assertTrue(AirPlayPersistence.loadDisplayAppearanceUpdates(context))
     }
 
     @Test
@@ -340,7 +342,9 @@ class SettingsBackupCodecTest {
         fun import(key: String, value: String) = SettingsBackupCodec.import(context,
             """{"format": "diplay-settings", "version": 1, "settings": {"xcertplay_airplay": {"$key": $value}}}""".toByteArray())
         // Read with getBoolean: a String or number kept here would throw ClassCastException in Settings or at connect.
-        for (key in listOf("car_music_link_drop", "limit_control_connections", "fit_screen_shape")) {
+        // fit_screen_shape stays last: the check after the loop reads it.
+        for (key in listOf("car_music_link_drop", "limit_control_connections", "display_appearance_updates",
+            "fit_screen_shape")) {
             for (wrong in listOf("\"yes\"", "1", "1.5")) {
                 prefs("xcertplay_airplay").edit().clear().commit()
                 val outcome = import(key, wrong)

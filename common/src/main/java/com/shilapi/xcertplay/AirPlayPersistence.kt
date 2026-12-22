@@ -84,6 +84,7 @@ object AirPlayPersistence {
     private const val KEY_CALL_AT_CALL_RATE = "call_at_call_rate"
     private const val KEY_WHEEL_LONG_PRESS_SEEK = "wheel_long_press_seek"
     private const val KEY_DECLARE_AUTOMATIC_APPEARANCE = "declare_automatic_appearance"
+    private const val KEY_DISPLAY_APPEARANCE_UPDATES = "display_appearance_updates"
     private const val KEY_LIMIT_CONTROL_CONNECTIONS = "limit_control_connections"
     private const val KEY_CAR_BLUETOOTH_AUDIO = "car_bluetooth_audio"
     /** Read by CarPlayController under the same name. */
@@ -835,6 +836,19 @@ object AirPlayPersistence {
     fun saveDeclareAutomaticAppearance(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_DECLARE_AUTOMATIC_APPEARANCE, enabled).apply()
+    }
+
+    /**
+     * Send each display's day/night appearance to the iPhone, not only the session-wide night mode
+     * ([com.shilapi.xcertplay.airplay.AirPlayConfig.displayAppearanceUpdates], #1445). Off by default:
+     * untested on a car. Experimental, applies at reconnect.
+     */
+    fun loadDisplayAppearanceUpdates(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DISPLAY_APPEARANCE_UPDATES, false)
+
+    fun saveDisplayAppearanceUpdates(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_DISPLAY_APPEARANCE_UPDATES, enabled).apply()
     }
 
     /**

@@ -4,9 +4,11 @@ Author: 寒叙 (@Hanxu4131). Updated for #1159.
 
 ## Current behavior
 
-By default both the main and the cluster display declare four fields in `/info`, all `0` (automatic): `uiAppearanceMode`, `uiAppearanceSetting`, `mapAppearanceMode` and `mapAppearanceSetting`.
+By default both the main and the cluster display declare four fields in `/info`, all `0`: `uiAppearanceMode`, `uiAppearanceSetting`, `mapAppearanceMode` and `mapAppearanceSetting`.
+In Apple's CarPlay Simulator (CarPlaySDK) an appearance mode of `0` is Light and `1` is Dark, and an appearance setting of `0` is Automatic (`1` User Choice, `2` Always).
+So each display is declared Light, with an automatic setting; earlier versions of this page called all four values "automatic".
 Every release since 0.2.16 (#346) has done this for every car, and the default has not changed.
-Runtime theme changes go only through `setNightMode`, with or without the fields.
+By default, runtime theme changes go only through `setNightMode`, with or without the fields; see "Per-display appearance updates" below for the opt-in that also updates the fields.
 
 A driver can turn the declaration off: Settings → Advanced → Display (experimental) → **Tell the iPhone that CarPlay appearance is automatic (experimental)**.
 With it off, the display entries carry no appearance fields, as in 0.2.15.
@@ -41,6 +43,30 @@ So the fields are known to matter on one car and are suspected of doing harm on 
 DiPlay cannot tell which cars need them: the Tang's platform is not detected, and there is not enough data to say whether the iOS version matters.
 The default therefore stays as it was, and the setting lets a driver compare.
 
+## Per-display appearance updates (#1445)
+
+#1445: Fangchengbao Bao 5 (DiLink 5.0), iPhone 15 Pro Max, DiPlay 0.2.22. Since iOS 27.3, Apple Maps on the dashboard stays light while the main screen follows `setNightMode`.
+On iOS 27.2 the dashboard map followed it, and a third-party map on the dashboard still does.
+The report shows `setNightMode` written for both dark and light.
+
+CarPlaySDK has two car commands that go with the four fields, built by `AirPlayReceiverSessionUIAppearanceUpdate` and `AirPlayReceiverSessionMapAppearanceUpdate`:
+`{type: uiAppearanceUpdate | mapAppearanceUpdate, params: {uuid: <display>, appearanceMode, appearanceSetting}}`.
+`setNightMode` has no display UUID.
+Apple's WWDC23 session "Optimize CarPlay for vehicle systems" says that UI and map have separate appearance controls, and that a car showing CarPlay on the instrument cluster should give the appearance for each display.
+The public iOS 27.3 beta 1 diff of `DashBoard` (591.6.1 → 592.7.0) adds an appearance per display (`ownAppearanceByDisplayID`; "latching the other displays to appearanceMode") and `DBInstrumentCluster environmentConfiguration:mapsAppearanceStyleDidChange:`, and drops the log line "DBInstrumentCluster updating map style".
+That suggests the cluster now takes its map style from its own display's appearance.
+DiPlay declares the cluster Light and never updates it, which would fit a dashboard map that stays light from iOS 27.3 on.
+This is an inference from symbol names: nobody has tested it on a car.
+
+An opt-in tries the fix: Settings → Advanced → Display (experimental) → **Send day or night to each screen (experimental)**, off by default, applied at the next connection.
+With it on, while the declaration above is also on:
+
+- `/info` declares mode `1` (Dark) for UI and map on both displays when DiPlay applies night at connection; in daylight `/info` is unchanged. The setting stays `0` (Automatic).
+- Every `setNightMode` is followed by `uiAppearanceUpdate` and `mapAppearanceUpdate` for the main display and, when there is one, the cluster, with the same mode. A failed write leaves all of it pending until the event channel is ready again.
+- The report shows `Display appearance updates: on`, `airplay /info appearance displays=… mode=… updates=true` and `airplay appearance updates mode=… displays=… written=n/n`. A written command is not proof that the iPhone applied it.
+
+With the declaration off, no display declares an appearance, so the opt-in sends nothing extra.
+
 ## Still to test
 
 None of this has been tested in a car.
@@ -49,8 +75,9 @@ None of this has been tested in a car.
 - A Tang (platform 21): whether CarPlay still follows the head unit with the setting off.
 - One car with iOS 26 (for example the #1021 setup): whether CarPlay follows with the setting off.
 - Forced Day and Night modes and the instrument (cluster) display with the setting both on and off.
+- #1445 (iOS 27.3): with "Send day or night to each screen" on, whether Apple Maps on the dashboard turns dark with CarPlay, and whether the main screen still follows. Then the same switch on the #1159 Yuan Plus, whose CarPlay did not follow `setNightMode` while the fields were declared.
 
 Changing the default needs at least the Yuan Plus and a Tang to agree.
 
-The four fields describe the initial automatic UI/map mode.
+The four fields describe each display's initial UI and map appearance: Light, automatic, unless the per-display updates are on.
 They are not a substitute for runtime theme updates, and a written `setNightMode` is not evidence that the iPhone applied it.
