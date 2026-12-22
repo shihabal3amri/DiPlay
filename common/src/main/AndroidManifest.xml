@@ -22,6 +22,8 @@
     <!-- The centre card also follows whichever launcher is the default home. -->
     <queries>
         <package android:name="com.byd.carsettings" />
+        <!-- Opt-in (#1450): Android's own Bluetooth player, asked to take audio focus back. -->
+        <package android:name="com.android.bluetooth" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" android:mimeType="application/vnd.android.package-archive" />
