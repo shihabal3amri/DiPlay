@@ -919,7 +919,7 @@ class AdaptiveSettingsUiTest {
         assertFalse(advanced.any { it.startsWith(text(R.string.settings_call_attenuation)) })
         assertTrue(audio.any { it.startsWith(text(R.string.settings_music_buffer_wireless)) })
         assertTrue(audio.any { it.startsWith(text(R.string.settings_music_buffer_wired)) })
-        listOf(R.string.main_buffered_audio, R.string.settings_car_bluetooth_audio, R.string.efficient_video, R.string.smooth_video, R.string.settings_direct_video_output, R.string.settings_weak_device_mode, R.string.settings_low_latency_decoder, R.string.call_echo_cancellation, R.string.call_voice_filter, R.string.settings_disable_media_key_audio_focus, R.string.contrib_audio_home_toggle_audio_focus).forEach {
+        listOf(R.string.main_buffered_audio, R.string.settings_car_bluetooth_audio, R.string.settings_car_bluetooth_music_focus, R.string.efficient_video, R.string.smooth_video, R.string.settings_direct_video_output, R.string.settings_weak_device_mode, R.string.settings_low_latency_decoder, R.string.call_echo_cancellation, R.string.call_voice_filter, R.string.settings_disable_media_key_audio_focus, R.string.contrib_audio_home_toggle_audio_focus).forEach {
             assertTrue(text(it), text(it) in advanced)
             assertFalse(text(it), text(it) in audio)
         }
@@ -1320,6 +1320,38 @@ class AdaptiveSettingsUiTest {
             AirPlayPersistence.saveDisplayScalePercent(context, resolution)
             AirPlayPersistence.saveDirectVideoOutput(context, directVideoOutput)
             AirPlayPersistence.saveMediaBufferMillis(context, wireless = true, musicBuffer)
+            CarPlayBackgroundSession.clear()
+            PendingReconnect.clear()
+        }
+    }
+
+    @Test
+    @Config(sdk = [28, 33])
+    fun bringingBackTheCarsBluetoothMusicSavesAtOnceWithoutTouchingTheSession() {
+        val before = AirPlayPersistence.loadCarBluetoothMusicFocus(context)
+        val screen = openSettings()
+        val session = mock(CarPlayController::class.java)
+        var stops = 0
+        CarPlayBackgroundSession.store(session, mock(AndroidMediaSink::class.java), 800, 480, Any(),
+            CarPlaySessionDisplay(800, 480, Surface.ROTATION_0, false, false, 800, 480)) { stops++ }
+        CarPlayBackgroundSession.active = true
+        try {
+            AirPlayPersistence.saveCarBluetoothMusicFocus(context, false)
+            ReflectionHelpers.setField(screen, "settingsCategory", SettingsCategory.ADVANCED)
+            ReflectionHelpers.callInstanceMethod<Unit>(screen, "render")
+            val setting = descendants(screen.window.decorView).filterIsInstance<Switch>()
+                .single { it.contentDescription == screen.getString(R.string.settings_car_bluetooth_music_focus) }
+            assertFalse(setting.isChecked)
+            setting.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            // Read at each use (#1450): saved at once, no reconnect asked for and none started.
+            assertTrue(AirPlayPersistence.loadCarBluetoothMusicFocus(context))
+            assertNull(ShadowAlertDialog.getLatestAlertDialog())
+            assertFalse(PendingReconnect.isPending(session))
+            assertSame(session, CarPlayBackgroundSession.snapshot()?.controller)
+            assertEquals(0, stops)
+        } finally {
+            AirPlayPersistence.saveCarBluetoothMusicFocus(context, before)
             CarPlayBackgroundSession.clear()
             PendingReconnect.clear()
         }

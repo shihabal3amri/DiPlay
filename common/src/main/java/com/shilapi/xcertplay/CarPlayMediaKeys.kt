@@ -74,6 +74,10 @@ internal object CarPlayMediaKeys {
     private var mediaAudioActive = false
     /** "CarPlay audio over the car's Bluetooth" was on when the controller attached. */
     private var carBluetoothAudio = false
+    /** The attached session's diagnostic log. */
+    private var report: (String) -> Unit = {}
+    /** Asks the car's own Bluetooth player for audio focus (#1450); made on first use, replaced in tests. */
+    internal var carBluetoothPlayerFocus: CarBluetoothPlayerFocus? = null
     /** The session only shows what is playing: no audio focus, no transport actions, keys only logged. */
     private var displayOnly = false
     private var nowPlaying = CarPlayNowPlaying()
@@ -82,14 +86,16 @@ internal object CarPlayMediaKeys {
     private val artworkCache = LinkedHashMap<Int, Bitmap?>()
     private var placeholder: Bitmap? = null
 
+    /** [report] writes a line to the session's diagnostic report. */
     @Synchronized
-    fun attach(context: Context, next: CarPlayController) {
+    fun attach(context: Context, next: CarPlayController, report: (String) -> Unit = {}) {
         if (controller !== next) {
             releaseLocked()
             artworkOwner = artworkQueue.newSession()
         }
         appContext = context.applicationContext
         controller = next
+        this.report = report
         // Read once per connection, as the session's audio setup reads it.
         carBluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(context.applicationContext)
         if (vehicleMute == null) vehicleMute = VehicleMediaMuteController(context, next)
@@ -132,8 +138,39 @@ internal object CarPlayMediaKeys {
     private fun onIphonePlaying(expected: CarPlayController, playing: Boolean) {
         mainHandler.post { synchronized(this) { if (controller === expected) vehicleMute?.playbackChanged() } }
         if (playing) mainHandler.post {
-            synchronized(this) {
-                if (controller === expected) regainFocusLocked(onIphonePlaybackResume = true)
+            val askPlayer = synchronized(this) {
+                if (controller !== expected) return@synchronized null
+                regainFocusLocked(onIphonePlaybackResume = true)
+                carBluetoothPlayerRequestLocked()
+            }
+            askPlayer?.invoke("iphone-playing")
+        }
+    }
+
+    /**
+     * The CarPlay screen is shown again (the host's onStart); main thread. With car Bluetooth audio the iPhone plays
+     * on while another car app, such as the radio, keeps the sound (#1450), so coming back asks for it again.
+     */
+    fun onCarPlayScreenShown() {
+        val askPlayer = synchronized(this) { if (nowPlaying.playing) carBluetoothPlayerRequestLocked() else null }
+        askPlayer?.invoke("screen-back")
+    }
+
+    /**
+     * How to ask the car's own Bluetooth player to take audio focus back, or null when DiPlay must not: only with
+     * "CarPlay audio over the car's Bluetooth", where DiPlay plays nothing and holds no focus itself, and with
+     * "Bring back the car's Bluetooth music (experimental)" on, read at each use.
+     * The returned request runs outside the monitor.
+     */
+    private fun carBluetoothPlayerRequestLocked(): ((String) -> Unit)? {
+        val context = appContext ?: return null
+        if (controller == null || !carBluetoothAudio || !AirPlayPersistence.loadCarBluetoothMusicFocus(context)) return null
+        val player = carBluetoothPlayerFocus ?: CarBluetoothPlayerFocus.android(context).also { carBluetoothPlayerFocus = it }
+        val sessionReport = report
+        return { reason ->
+            player.ask(reason) { line ->
+                Log.i(TAG, line)
+                sessionReport(line)
             }
         }
     }
@@ -429,6 +466,7 @@ internal object CarPlayMediaKeys {
         vehicleMute = null
         controller?.manualMediaControlListener = null
         focusOwner = null
+        report = {}
         controller?.let(com.shilapi.xcertplay.media.AmbientMusicController::releasePlaybackOwner)
         artworkOwner = null
         initialAlbumRetry?.let(mainHandler::removeCallbacks)

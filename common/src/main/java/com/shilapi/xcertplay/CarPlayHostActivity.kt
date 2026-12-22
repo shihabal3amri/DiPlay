@@ -1331,6 +1331,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         CenterMapOverlay.onDiPlayScreenShown()
         LauncherBubble.attach(this)
         LauncherBubble.onAppScreenShown()
+        // Opt-in (#1450): with car Bluetooth audio, coming back while the iPhone plays brings the car's player back.
+        CarPlayMediaKeys.onCarPlayScreenShown()
         homeMonitor?.stop()
         homeScreenVisible = null
         // Read here so a change made in Settings applies when the projection comes back.
@@ -6170,7 +6172,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         controller = next
         resetSidePanel() // a new session starts without the side panel
         updateClusterMapShown()
-        CarPlayMediaKeys.attach(this, next)
+        // Capture this session's log, as the sink's diagnostics do.
+        val mediaKeysLog = sessionLog
+        CarPlayMediaKeys.attach(this, next) { line -> AsyncDiagnosticLog.append(mediaKeysLog, line) }
         if (airPlayConfig.videoInCar) attachVideoInCar(next)
         val display = CarPlaySessionDisplay(
             airPlayConfig.main.widthPixels, airPlayConfig.main.heightPixels,
