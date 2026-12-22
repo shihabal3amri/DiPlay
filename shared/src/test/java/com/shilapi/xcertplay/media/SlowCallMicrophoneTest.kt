@@ -20,7 +20,8 @@ import org.robolectric.annotation.Config
 
 /**
  * A call recorder that delivers a fraction of real time, or only zeros, in communication mode (#1172) is rebuilt at
- * the vocoder's rate, then from another source, at most once each. The recorders here run on a fake clock.
+ * the vocoder's rate, then from another source, at most once each. One that is still slow and silent after that is
+ * rebuilt outside communication mode. The recorders here run on a fake clock.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
@@ -28,6 +29,8 @@ class SlowCallMicrophoneTest {
     private val diagnostics = CopyOnWriteArrayList<String>()
     private val built = CopyOnWriteArrayList<PacedRecorder>()
     private val clock = AtomicLong(1_000_000_000L)
+    private val mode = AtomicInteger()
+    private val modeChanges = AtomicInteger()
     private var uplink: MicrophoneUplink? = null
 
     @After fun tearDown() {
@@ -147,6 +150,110 @@ class SlowCallMicrophoneTest {
         assertEquals(3, built.size)
         assertFalse(built[2].released)
         assertTrue(diagnostics.none { it.startsWith("Microphone: capture stopped") })
+        assertEquals("a call the far end can hear keeps its mode", 0, modeChanges.get())
+    }
+
+    @Test fun aCallSlowAndSilentFromEverySourceMovesToMicOutsideCommunicationMode() {
+        // #1172: 8 000 samples a second, all zero, whatever the source and rate, until the mode is left.
+        start(pace = ::slowAndSilentInCommunicationMode)
+
+        awaitChecks(4)
+
+        assertTrue(checks()[2], checks()[2].contains("source=VOICE_RECOGNITION codec=LPCM rate=48000 channels=1 frameMs=20 " +
+            "realtimePercent=17 peakDbfs=silent audioMode=3 verdict=slow-capture " +
+            "action=rebuild nextSource=MIC nextCaptureRate=48000"))
+        assertTrue(checks()[3], checks()[3].contains("source=MIC codec=LPCM rate=48000 channels=1 frameMs=20 realtimePercent=100"))
+        assertTrue(checks()[3], checks()[3].endsWith("audioMode=0 verdict=ok action=keep"))
+        assertEquals(listOf(COMMUNICATION, COMMUNICATION, RECOGNITION, MIC), built.map { it.source })
+        assertEquals(listOf(48_000, 16_000, 48_000, 48_000), built.map { it.rate })
+        val restarted = diagnostics.last { it.startsWith("Microphone: recording restarted") }
+        assertTrue(restarted, restarted.contains("source=MIC"))
+        assertTrue(restarted, restarted.contains("attempt=3 reason=slow-capture"))
+        // As on the media output, MIC gets no platform effects; the three recorders before it asked for them.
+        assertEquals(3, diagnostics.count { it.startsWith("Microphone: type=telephony platform effect=AEC ") })
+        assertEquals(1, modeChanges.get())
+    }
+
+    @Test fun aCallWhoseEarlierRecordersHadSoundStillMovesOnceTheLastOneIsSilent() {
+        // #1172: one call there had broken sound for 15 s and only zeros at its end. The recorder in use decides.
+        start(pace = { recorder ->
+            if (mode.get() == AudioManager.MODE_IN_COMMUNICATION) {
+                Pace(speed = 8_000.0 / recorder.rate, sound = recorder.source != RECOGNITION)
+            } else {
+                Pace()
+            }
+        })
+
+        awaitChecks(4)
+
+        for (check in checks().take(2)) {
+            assertTrue(check, check.contains("source=VOICE_COMMUNICATION"))
+            assertTrue(check, check.contains("audioMode=3 verdict=slow-capture"))
+            assertFalse(check, check.contains("peakDbfs=silent"))
+        }
+        assertTrue(checks()[2], checks()[2].endsWith("peakDbfs=silent audioMode=3 verdict=slow-capture " +
+            "action=rebuild nextSource=MIC nextCaptureRate=48000"))
+        assertTrue(checks()[3], checks()[3].endsWith("audioMode=0 verdict=ok action=keep"))
+        assertEquals(1, modeChanges.get())
+    }
+
+    @Test fun aCallStillSlowAndSilentOutsideCommunicationModeIsKept() {
+        start(pace = { Pace(speed = 1.0 / 6, sound = false) })
+
+        awaitChecks(4)
+        awaitTrue { built[3].dataReads.get() > 300 }
+
+        assertTrue(checks()[3], checks()[3].endsWith("audioMode=0 verdict=slow-capture action=keep"))
+        assertEquals(4, checks().size)
+        assertEquals(4, built.size)
+        assertEquals(1, modeChanges.get())
+    }
+
+    @Test fun aCallThatCannotLeaveCommunicationModeKeepsItsRecorder() {
+        // Another process, such as the car's phone, holds the mode too, or it was never this call's to leave.
+        start(pace = ::slowAndSilentInCommunicationMode, leaves = false)
+
+        awaitChecks(3)
+        awaitTrue { built[2].dataReads.get() > 300 }
+
+        assertTrue(checks()[2], checks()[2].endsWith("audioMode=3 verdict=slow-capture action=keep"))
+        assertEquals(3, built.size)
+        assertFalse(built[2].released)
+        assertEquals("asked once", 1, modeChanges.get())
+    }
+
+    @Test fun aSilentCallAtFullRateKeepsCommunicationMode() {
+        // #1279: exact zeros at full rate also come from units whose microphone works a moment later.
+        start(pace = { recorder -> Pace(speed = if (built.isEmpty() && recorder.rate == 48_000) 1.0 / 3 else 1.0, sound = false) })
+
+        awaitChecks(3)
+        awaitTrue { built[2].dataReads.get() > 300 }
+
+        assertTrue(checks()[2], checks()[2].endsWith("realtimePercent=100 peakDbfs=silent audioMode=3 verdict=silent-capture action=keep"))
+        assertEquals(3, built.size)
+        assertEquals(0, modeChanges.get())
+    }
+
+    @Test fun aSlowSilentCallInTheCarsPhoneAudioStateKeepsTheMode() {
+        start(pace = ::slowAndSilentInCommunicationMode, carPhoneState = true)
+
+        awaitChecks(2)
+        awaitTrue { built[1].dataReads.get() > 300 }
+
+        assertTrue(checks()[1], checks()[1].endsWith("verdict=slow-capture action=keep"))
+        assertEquals(listOf(RECOGNITION, RECOGNITION), built.map { it.source })
+        assertEquals(0, modeChanges.get())
+    }
+
+    @Test fun aSlowSilentGeelyCallKeepsTheMode() {
+        start(pace = ::slowAndSilentInCommunicationMode, geely = true)
+
+        awaitChecks(2)
+        awaitTrue { built[1].dataReads.get() > 300 }
+
+        assertTrue(checks()[1], checks()[1].endsWith("verdict=slow-capture action=keep"))
+        assertTrue(built.all { it.source == COMMUNICATION })
+        assertEquals(0, modeChanges.get())
     }
 
     @Test fun aGeelyCallStaysOnVoiceCommunication() {
@@ -270,8 +377,10 @@ class SlowCallMicrophoneTest {
         mode: Int = AudioManager.MODE_IN_COMMUNICATION,
         geely: Boolean = false,
         carPhoneState: Boolean = false,
+        leaves: Boolean = true,
         rejects: (source: Int, rate: Int) -> Boolean = { _, _ -> false },
     ) {
+        this.mode.set(mode)
         val factory = MicrophoneRecorderFactory { source, sampleRate, _, _ ->
             if (rejects(source, sampleRate)) throw UnsupportedOperationException("source $source at $sampleRate Hz rejected")
             PacedRecorder(source, sampleRate, built.size, clock).also { recorder ->
@@ -286,12 +395,21 @@ class SlowCallMicrophoneTest {
             rebuildBackoffMillis = listOf(1L, 1L, 1L, 1L),
             geelyHeadUnit = { geely },
             carPhoneState = { carPhoneState },
-            audioMode = { mode },
+            audioMode = this.mode::get,
             captureCheckClock = clock::get,
+            leaveCommunicationMode = { stillRecording ->
+                modeChanges.incrementAndGet()
+                assertTrue(stillRecording())
+                if (leaves) this.mode.set(AudioManager.MODE_NORMAL)
+                leaves
+            },
         )
         uplink = next
         assertTrue(next.start())
     }
+
+    private fun slowAndSilentInCommunicationMode(recorder: PacedRecorder): Pace =
+        if (mode.get() == AudioManager.MODE_IN_COMMUNICATION) Pace(speed = 8_000.0 / recorder.rate, sound = false) else Pace()
 
     private fun checks() = diagnostics.filter { it.startsWith("Microphone: capture check ") }
 

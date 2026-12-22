@@ -116,6 +116,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Android車載端末向けの独立したCarPlayレシーバーです。有線・無線接続と認証は車載端末上で処理します。通常のiPhoneを脱獄せずに接続でき、Mac、ドングル、サインインは不要です。\n\nこのプレビュー版では試験的なアクセサリー識別情報を使用しています。すべてのiPhoneと車載端末との互換性は現在も検証中です。Apple認証製品ではありません。</string>
     <string name="android_9_compatibility">Android 9との互換性</string>
     <string name="app_permissions">アプリの権限</string>
+    <string name="settings_permissions">権限</string>
+    <string name="settings_permissions_summary">DiPlay に必要な権限を 1 か所にまとめました。機能のスイッチは各機能に残ります。</string>
+    <string name="settings_permission_overlay_missing">他のアプリの上に重ねて表示: 許可されていません。</string>
+    <string name="settings_permission_overlay_open">他のアプリの上に重ねて表示を許可</string>
+    <string name="settings_permission_accessibility_missing">ユーザー補助サービスがオフです。USB の確認を自動で行えません。</string>
+    <string name="settings_permission_grant_adb_hint">ローカル ADB 経由でユーザー補助、使用状況へのアクセス、重ねて表示を許可します。システム設定とアプリの権限は上のボタンを使います。</string>
+    <string name="settings_permission_grant_adb">ADB で権限を許可</string>
+    <string name="settings_permission_open">権限を開く</string>
     <string name="app_settings">アプリの設定</string>
     <string name="apply_and_reconnect">適用して再接続</string>
     <string name="audio">音声</string>
@@ -173,6 +181,8 @@
     <string name="connect_when_diplay_opens">DiPlay起動時に接続</string>
     <string name="connect_when_iphone_bluetooth_connects">選択したiPhoneが再接続したら接続</string>
     <string name="connect_when_iphone_bluetooth_connects_description">車の起動後、選択したiPhoneがBluetoothで接続したらDiPlayを開いてワイヤレスCarPlayを開始します。一部の車載端末ではバックグラウンドからの起動が制限されます。</string>
+    <string name="settings_bluetooth_auto_on">Bluetoothを自動でオンにする</string>
+    <string name="settings_bluetooth_auto_on_description">車のスリープ中にAndroidのBluetoothがオフになる車載端末向けです。DiPlayを開いたとき、またはワイヤレスCarPlayを開始するときにBluetoothがオフなら、DiPlayがオンにします。DiPlayの動作中にBluetoothをオフにした場合は、車がスリープから復帰するか、DiPlayが再起動するまでオフのままです。Android 13以降ではADBが必要です。</string>
     <string name="connect_with_usb">USBで接続</string>
     <string name="connect_your_iphone_with_a_usb_cable">USBケーブルでiPhoneを接続してください</string>
     <string name="connecting_bluetooth">Bluetooth接続中</string>
@@ -692,6 +702,7 @@
     <string name="hotspot_control_timeout">ホットスポットの開始待ちがタイムアウトしました。車の設定から開いてください。</string>
     <string name="hotspot_control_failed">ホットスポットを起動できませんでした。車の設定から開いてください。</string>
     <string name="byd_adb_features">BYD機能 · ADBが必要</string>
+    <string name="settings_car_hotspot_adb">ADB経由の車載ホットスポット</string>
     <string name="location_reporting_reconnects">この設定を変更すると接続中のCarPlayが再接続します。</string>
     <string name="diagnostic_report_saved_in_app">公開の保存先を使用できなかったため、レポートをDiPlay内に非公開で保存しました。ここから表示または共有できます。自動送信はされません。</string>
     <string name="diagnostic_report_saved_to_path">レポートを保存しました。\n%1$s\n\nここから表示や共有もできます。自動送信はされません。</string>
@@ -803,7 +814,7 @@
     <string name="settings_car_bluetooth_audio">車のBluetoothでCarPlay音声を再生（実験的機能）</string>
     <string name="settings_car_bluetooth_audio_description">DiPlayがiPhoneにCarPlay音声の出力先を提供しないことで、音楽・ナビ・通話を車とiPhoneのBluetooth接続で再生します。iPhoneを車とペアリングしたまま、車の音声入力をBluetoothにしてください。音がiPhone本体から出る場合はオフにしてください。セッション中にこの変更を適用すると、CarPlayを再接続します。</string>
     <string name="settings_car_music_link_drop">CarPlay中は車のBluetoothミュージックを切断（実験的機能）</string>
-    <string name="settings_car_music_link_drop_description">一部のヘッドユニットでは、車自身のiPhoneとのBluetoothミュージック接続が、CarPlayの音楽を再生直後に一時停止させます。オンにすると、CarPlayの動作中はこのセッションのiPhoneとのミュージック接続だけをDiPlayが切断し、CarPlayの終了時に再接続を試みます。一部のヘッドユニットではそれができず、CarPlayの終了後も車のBluetoothミュージックが切断されたままになることがあります。車のBluetoothでの通話とペアリングはそのままです。CarPlayの音声を車のBluetoothで再生している場合は何もしません。ケーブル接続ではDiPlayで選んだiPhoneを使います。次回の接続から有効になります。</string>
+    <string name="settings_car_music_link_drop_description">一部のヘッドユニットでは、車自身のiPhoneとのBluetoothミュージック接続が、CarPlayの音楽を再生直後に一時停止させます。オンにすると、CarPlayの動作中はこのセッションのiPhoneとのミュージック接続だけをDiPlayが切断し、CarPlayの終了時に再接続を試みます。一部のヘッドユニットではそれができず、CarPlayの終了後も車のBluetoothミュージックが切断されたままになることがあります。ヘッドユニットが対応している場合、DiPlayはCarPlayの動作中、このiPhoneに対する車のBluetoothミュージック設定もオフにし、終了後にオンに戻します。その前にヘッドユニットの電源が切れた場合は、次にDiPlayを開いたときにオンに戻します。車のBluetoothでの通話とペアリングはそのままです。CarPlayの音声を車のBluetoothで再生している場合は何もしません。ケーブル接続ではDiPlayで選んだiPhoneを使います。次回の接続から有効になります。</string>
     <string name="call_echo_cancellation">通話のエコーキャンセル（実験的機能）</string>
     <string name="call_echo_cancellation_description">CarPlay通話時に相手へ届くスピーカーの反響音を軽減します。効果は車載端末によって異なります。次回接続から有効です。</string>
     <string name="call_voice_filter">通話音声を聞き取りやすくする（実験的機能）</string>
@@ -834,6 +845,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">ネットワークをスキャンするには車のWi-Fiをオンにしてください。</string>
     <string name="settings_wifi_channel_scan_band_change">現在の選択は%1$sです。チャンネル%2$dを使うとWi-Fi Directが2.4 GHzに切り替わります。</string>
     <string name="settings_wifi_channel_scan_session_running">CarPlayの接続中はスキャンできません。</string>
+    <string name="settings_weak_device_mode">低スペック車載端末モード（実験的機能）</string>
+    <string name="settings_weak_device_mode_description" formatted="false">低スペックの車載端末向けのスイッチ1つ：解像度が75%より高い場合は75%に下げ、映像の直接出力を使い、音楽のバッファ（ワイヤレス）を最も安定した値にします（音楽の再生と一時停止が遅くなります）。オンの間は画質調整は適用されません。オフにすると、オンの間にこれらの設定に加えた変更がすべて元に戻ります。次回のCarPlay接続から反映されます。</string>
     <string name="settings_fps_counter">FPSカウンター</string>
     <string name="settings_fps_counter_description">CarPlay右上に表示FPS（50以上は緑、30以上は黄、それ未満は赤）、iPhoneからの受信FPS、デコード時間を表示します。静止画面ではiPhoneが送るフレームが少ないため数値も小さくなります。</string>
     <string name="fps_counter_text">%1$d FPS\n受信 %2$d · %3$s</string>
@@ -901,8 +914,8 @@
     <string name="settings_ambient_colors_hint_follow">ライトに使う色をタップしてください。選んだ色の間で変化します。</string>
     <string name="settings_ambient_colors_hint_fixed">使う色をタップしてください。固定モードでは1色だけ表示されます。</string>
     <string name="settings_ambient_colors_hint_album">色はアルバムアートから決まります。自分で選ぶには「アルバムアートに合わせる」をオフにしてください。</string>
-    <string name="settings_ambient_swatch">色 %1$d</string>
-    <string name="settings_ambient_swatch_selected">色 %1$d、選択中</string>
+    <string name="settings_ambient_swatch">色 %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">色 %1$d · %2$s、選択中</string>
     <string name="settings_ambient_brightness_value">レベル %1$d / 6</string>
     <string name="settings_ambient_select_one">少なくとも1色を選んでください</string>
     <string name="settings_ambient_brightness">最大輝度</string>
@@ -931,7 +944,13 @@
     <string name="update_install">%1$sをインストール</string>
     <string name="update_failed">更新に失敗しました</string>
     <string name="update_available_home">更新が利用できます</string>
+    <string name="update_available_dialog_message">DiPlay %1$s を利用できます。今すぐダウンロードするか、「設定 → アプリ情報」から後でインストールできます。</string>
     <string name="update_saved_to">%1$sに保存しました</string>
+    <string name="update_installed_version">インストール済みバージョン: %1$s</string>
+    <string name="update_latest_version">利用可能な最新バージョン: %1$s</string>
+    <string name="update_release_notes">リリースノート:</string>
+    <string name="update_no_release_notes">リリースノートはありません。</string>
+    <string name="update_no_internet">GitHubに接続できませんでした。インターネット接続を確認してやり直してください。</string>
     <string name="backup_title">設定をバックアップ</string>
     <string name="backup_open">スマートフォンからバックアップ／復元</string>
     <string name="backup_open_description">QRコードを表示します。同じネットワーク上のスマートフォンからブラウザーでDiPlayの設定を書き出したり、取り込んだりできます。この画面を離れるとサービスは停止します。</string>
@@ -944,6 +963,8 @@
     <string name="backup_import_invalid">DiPlayの設定バックアップファイルではありません。</string>
     <string name="settings_background_update_checks">バックグラウンドで更新を確認</string>
     <string name="settings_background_update_checks_description">1日1回GitHubで新しいバージョンを確認し、あればホーム画面に表示します。タップしない限りダウンロードしません。</string>
+    <string name="settings_update_offer_dialog">更新が見つかったらダイアログを表示</string>
+    <string name="settings_update_offer_dialog_description">1日1回の確認で新しいバージョンが見つかると、DiPlayのホーム画面でダウンロードするかどうかを一度だけ尋ねます。CarPlayの動作中や起動中には尋ねません。車が走行中かどうかは確認しません。</string>
     <string name="setup_guide">初期設定ガイド</string>
     <string name="setup_guide_description">DiLinkのバージョンを確認し、接続方法と車に合う機能を選択します。</string>
     <string name="setup_step_of">ステップ %1$d／%2$d</string>
@@ -1021,6 +1042,8 @@
     <string name="bluetooth_will_not_stay_on_hint">そこでBluetoothをオンのままにできない場合、この車載端末のBluetoothは端末自身の通話と音楽専用で、アプリからは利用できません。その場合ワイヤレスCarPlayは使用できないため、USBケーブルで接続してください。</string>
     <string name="settings_fce_cluster_guidance">FCEメーターへの案内表示（実験的機能）</string>
     <string name="settings_fce_cluster_guidance_description">FCE車載端末の車両サービスに情報を書き込み、CarPlayの案内矢印と次の曲がり角までの距離をメーターのナビ画面に表示します。実車検証は1台のみです。メーターに異常が起きたらオフにしてください。</string>
+    <string name="settings_direct_hud">HUDへの直接案内（実験的機能）</string>
+    <string name="settings_direct_hud_description">通常のHUDとメーターへの出力の代わりに、矢印、距離、道路名を車のHUD受信機能へ直接送信します。メーターに案内矢印が引き続き表示されることを確認し、表示されないものがあればオフにしてください。次回のCarPlay接続から反映されます。</string>
     <string name="settings_cluster_music">メーターに音楽を表示（実験的機能）</string>
     <string name="settings_cluster_music_description">メーターの地図上に正方形のアルバムアートを表示します。一時表示（8秒）または常時表示を選択できます。曲が変わると、タイトルとアーティストはどちらのモードでもアルバムアート上に8秒間表示されます。位置とサイズの変更はすぐに反映されます。メーターへの投影とiPhoneからの曲情報が必要です。</string>
     <string name="settings_cluster_music_mode">アルバムアートの表示</string>
@@ -1100,6 +1123,8 @@
     <string name="settings_launcher_bubble_unlocked">位置のロックを解除</string>
     <string name="settings_launcher_bubble_hold_to_lock">長押しでロック</string>
     <string name="settings_launcher_bubble_hold_to_unlock">長押しで解除</string>
+    <string name="settings_video_lifecycle_guard">動画デコーダーの切り替え保護（実験的機能）</string>
+    <string name="settings_video_lifecycle_guard_description">動画デコーダーの起動と解放を順番に処理し、ネイティブ処理中の重複要求を延期します。停止したドライバー呼び出しは中断できません。初期設定はオフで、次回接続時に適用されます。</string>
 
     <string name="settings_hotspot_interface">ホットスポットのインターフェース（任意）</string>
     <string name="settings_hotspot_interface_description">Android が Wi-Fi ホットスポットとして報告しないネットワークインターフェースでホットスポットを動かすヘッドユニット専用です。一部の Geely、Lynk &amp; Co、その他の Qualcomm ユニットでは eth0.3 です。空欄のままにすると自動で検出します。</string>
@@ -1117,4 +1142,11 @@
     <string name="settings_wifi_direct_unavailable">利用不可</string>
     <string name="settings_wifi_direct_unsupported_help">「接続設定」で「車載ホットスポット」または「既存のWi-Fi／同一LAN」を選んでから再試行してください。</string>
     <string name="wired_teardown_pending">USBの終了処理が続いています。iPhoneを外して待ち、「%1$s」をタップしてください。</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">メーターの音楽カードにアーティストを表示</string>
+    <string name="settings_cluster_song_artist_hint">メーターの音楽カードだけに反映します。Android のメディア情報にはアーティストを保持します。変更はすぐに反映されます。</string>
+    <string name="settings_cluster_song_worker">メーター書き込みの常駐プロセス（実験的機能）</string>
+    <string name="settings_cluster_song_worker_hint">更新のたびに書き込みプロセスを起動する代わりに、ADB で 1 つのプロセスを動かし続け、音楽ソース ID を車両自身のソフトウェアから取得します。音楽カードが更新されない場合に試し、すでに動作している場合はオフのままにしてください。変更はすぐに反映されます。</string>
+    <string name="settings_ambient_short_beats">短いビートを保持</string>
+    <string name="settings_ambient_short_beats_description">ライトの 2 回の更新の間に入った短いビートもライトに反映されます。ライトの点滅が増えることがあります。保存後に反映されます。</string>
 </resources>

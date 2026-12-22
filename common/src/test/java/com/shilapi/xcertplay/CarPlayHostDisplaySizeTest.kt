@@ -628,6 +628,18 @@ class CarPlayHostDisplaySizeTest {
         assertEquals(0, getField("restartGeneration"))
     }
 
+    // Advanced → Display (experimental) remembers a split window once it is stable for a second. The same size
+    // again (onResume posts one, for example as focus moves between split-screen apps) must not cancel that save.
+    @Test fun theSameWindowSizeAgainKeepsAPendingSplitSizeSave() {
+        startSession()
+        setField("displayTransitions", true)
+        setField("splitHistoryGeneration", 7L)
+        scheduleSize(1920, 990)
+        assertEquals(7L, getField("splitHistoryGeneration"))
+        scheduleSize(700, 990)
+        assertEquals("another size still cancels it", 8L, getField("splitHistoryGeneration"))
+    }
+
     @Test fun anOngoingHandshakeResetOnlyRecordsTheNewSize() {
         setField("handshakeResetInProgress", true)
         applySize(700, 990)
@@ -892,6 +904,27 @@ class CarPlayHostDisplaySizeTest {
         } finally {
             org.mockito.Mockito.`when`(old.awaitClosed(0)).thenReturn(true)
             WiredTeardownGuard.pendingControllerAttempts()
+            ShadowProcess.clearKilledProcesses()
+        }
+    }
+
+    @Test fun exitGivesTheCarsBluetoothMusicBackBeforeTheProcessEnds() {
+        // The delayed restore would come 20 s later, and the process is gone by then.
+        val sink = CarMusicSink.heldBySession(activity)
+        ShadowProcess.clearKilledProcesses()
+        try {
+            invoke("exitApplication")
+            // The calls are made on the main thread, so it has to run while the teardown waits for them.
+            val teardown = Thread { (getField("teardownExecutor") as PausedExecutorService).runAll() }
+            teardown.start()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (teardown.isAlive && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                teardown.join(5)
+            }
+            assertEquals(listOf("setPriority 100"), sink.calls)
+            assertTrue(ShadowProcess.wasKilled(Process.myPid()))
+        } finally {
             ShadowProcess.clearKilledProcesses()
         }
     }

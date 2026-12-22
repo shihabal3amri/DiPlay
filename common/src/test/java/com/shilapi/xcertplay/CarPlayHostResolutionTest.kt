@@ -119,6 +119,28 @@ class CarPlayHostResolutionTest {
         assertTrue(config(100).declareAutomaticAppearance)
     }
 
+    @Test fun theConnectionLimitsFollowTheirSettingAndAreOffUntilTheDriverTurnsThemOn() {
+        assertFalse(config(100).limitControlConnections)
+        AirPlayPersistence.saveLimitControlConnections(activity, true)
+        assertTrue(config(100).limitControlConnections)
+        AirPlayPersistence.saveLimitControlConnections(activity, false)
+        assertFalse(config(100).limitControlConnections)
+    }
+
+    // Advanced → Display (experimental) is read once per session. Off, the default, a remembered split size other
+    // than the last one is not declared, as on main.
+    @Test fun displayTransitionsFollowTheirSettingAndOnlyThenDeclareEarlierSplitSizes() {
+        SplitScreenSettings.setEnabled(activity, true)
+        for (width in listOf(.6f, .9f)) SplitScreenSettings.saveWindow(activity, false, width, .84f)
+        config(100)
+        assertEquals(false, get("displayTransitions"))
+        val off = (get("pendingViewAreas") as CarPlayViewAreas).areas.size
+        DisplayTransitionSettings.setEnabled(activity, true)
+        config(100)
+        assertEquals(true, get("displayTransitions"))
+        assertEquals(off + 1, (get("pendingViewAreas") as CarPlayViewAreas).areas.size)
+    }
+
     private fun config(percent: Int, uiPercent: Int = 100, width: Int = 1920, height: Int = 990): AirPlayConfig {
         set("displayScalePercent", percent)
         set("uiScalePercent", uiPercent)

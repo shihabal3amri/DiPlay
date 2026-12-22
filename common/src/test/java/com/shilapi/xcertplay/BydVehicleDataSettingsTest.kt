@@ -23,6 +23,7 @@ import com.shilapi.xcertplay.hud.BydVehicleProbeOutcome
 import com.shilapi.xcertplay.transport.VehicleGear
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import com.shilapi.xcertplay.transport.VehicleStatusProvider
+import java.util.concurrent.CountDownLatch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -233,6 +234,34 @@ class BydVehicleDataSettingsTest {
         assertEquals(1, backend.checkCalls)
         assertEquals(0, backend.probeCalls)
         assertEquals(saved, BydVehicleFieldStore.load(context))
+    }
+
+    // "Check ADB access" on the Permissions page holds the same turn as the hotspot switch.
+    @Test
+    @Config(shadows = [AdaptiveSettingsUiTest.HotspotSearchProbe::class])
+    fun automaticValidationWaitsForThePermissionsPageApprovalThenResumes() {
+        BydVehicleFieldStore.save(context, supportedCapabilities(BydVehicleFieldStore.firmwareKey()))
+        BydOutputSettings.setLegacyVehicleProbe(context, true)
+        backend.checkResult = readableStatus()
+        val probe = AdaptiveSettingsUiTest.HotspotSearchProbe
+        probe.answer = CountDownLatch(1)
+        controller = Robolectric.buildActivity(
+            DiPlayActivity::class.java,
+            Intent(context, DiPlayActivity::class.java).putExtra("page", "settings"),
+        )
+        try {
+            // As above, the approval is open before setup() can drain the validation posted by onCreate.
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "authorizeLocalAdb")
+            requireNotNull(controller).setup()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(backend.tasks.none { it.first == "diplay-byd13-auto-validate" })
+
+            probe.finish()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, backend.tasks.count { it.first == "diplay-byd13-auto-validate" })
+        } finally {
+            probe.finish()
+        }
     }
 
     @Test fun temporaryAdbFailureDoesNotHideSavedFunctionsOrClearSwitches() {

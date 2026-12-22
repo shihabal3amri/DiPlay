@@ -7,24 +7,14 @@ import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
 
 /** Geometry measured against the stock full-map and right-hand side-card layers on this firmware. */
 internal object DiLink51ClusterLayout {
-    const val FINGERPRINT = "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260722.221155:user/release-keys"
-    // Leopard 5 Ultra 2025, system 34.1.23.2604176.1: the same three 1920x720 fission layers, and its own
-    // navigation switches between a full and a side map on the cluster (#301).
-    const val LEOPARD5_FINGERPRINT = "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260705.021352:user/release-keys"
-    // Denza N9 2025: the same three fission layers, but 2560x720 (#301). The HUD's arrival-time field
-    // (BydHudArrival in :shared) is enabled for the same firmware.
-    const val DENZA_N9_FINGERPRINT = "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260705.011226:user/release-keys" // OTA V1.8
-    const val DENZA_N9_V19_FINGERPRINT = "BYD-AUTO/IVI/IVI:13/TP1A.220624.014/eng.build20260902.221210:user/release-keys" // OTA V1.9
-    val DENZA_N9_FINGERPRINTS = setOf(DENZA_N9_FINGERPRINT, DENZA_N9_V19_FINGERPRINT)
-
-    /**
-     * Exact builds only. Each OTA changes the build, and the car then gets the unknown-firmware path: the
-     * plain layer, a stream sized for it and no Instrument theme. The N9 did on V1.9 (#301; its report
-     * requested 2136x600 on the 2560x720 plain layer), and the Leopard 5 entry has the same limit. Matching
-     * the 2560x720 shared layers instead would need them to exist before the cluster stream is negotiated
-     * (#981), which no N9 report shows yet.
-     */
-    private val FINGERPRINTS = setOf(FINGERPRINT, LEOPARD5_FINGERPRINT) + DENZA_N9_FINGERPRINTS
+    // The builds live in shared, next to the separate and smaller set the standalone HUD output uses.
+    const val FINGERPRINT = DiLink51Firmware.FINGERPRINT
+    const val LEOPARD5_FINGERPRINT = DiLink51Firmware.LEOPARD5_FINGERPRINT
+    const val DENZA_N9_FINGERPRINT = DiLink51Firmware.DENZA_N9_FINGERPRINT
+    const val DENZA_N9_V19_FINGERPRINT = DiLink51Firmware.DENZA_N9_V19_FINGERPRINT
+    const val DENZA_N9_2609152_FINGERPRINT = DiLink51Firmware.DENZA_N9_2609152_FINGERPRINT
+    val DENZA_N9_FINGERPRINTS = DiLink51Firmware.DENZA_N9_FINGERPRINTS
+    const val TANG_L_FINGERPRINT = DiLink51Firmware.TANG_L_FINGERPRINT
     const val BASE = "fission_bg_XDJAScreenProjection"
     const val FULL = "shared_${BASE}_0"
     const val SIDE = "shared_${BASE}_1"
@@ -63,7 +53,7 @@ internal object DiLink51ClusterLayout {
     fun streamConfig(width: Int = STREAM_WIDTH, height: Int = STREAM_HEIGHT): AirPlayDisplayConfig =
         CarPlayClusterDisplay.config(width, height, scalePercent = 100).copy(safeArea = null)
 
-    fun supported(fingerprint: String = Build.FINGERPRINT): Boolean = fingerprint in FINGERPRINTS
+    fun supported(fingerprint: String = Build.FINGERPRINT): Boolean = DiLink51Firmware.supported(fingerprint)
 
     /**
      * The stream size for this firmware's cluster layers, known before the cluster display appears: CarPlay

@@ -134,6 +134,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
@@ -147,7 +149,8 @@ import kotlin.math.roundToInt
 open class CarPlayHostActivity : ComponentActivity() {
     private data class SettingsBaseline(
         val safeAreaRects: MutableMap<DisplaySize, SafeAreaRect?>,
-        val customIconBytes: ByteArray?,
+        // Touched only on [iconExecutor].
+        val customIcon: CustomAirPlayIconRollback,
         // Statuses wait while the menu is open, so the line it showed before is still the session's.
         val hotspotStatus: HotspotStatus,
     )
@@ -163,6 +166,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     )
 
     private var connectionPanel: View? = null
+    // 中控等待视图，只覆盖本应用视频区域。
+    private var projectionWaiting: ProjectionWaitingView? = null
     private var connectionInstructionsView: TextView? = null
     private var connectionHelpView: TextView? = null
     private var wifiRecoveryButton: View? = null
@@ -225,6 +230,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         transport = if (wirelessEnabled) CarPlayTransport.WIRELESS else CarPlayTransport.WIRED,
         wirelessHotspotMode = wirelessHotspotMode,
         wifiP2pPreferredChannel = AirPlayPersistence.loadWifiP2pPreferredChannel(this),
+        offerAllWirelessAddresses = AirPlayPersistence.loadWirelessOfferAllAddresses(this),
         manualHotspotSsid = manualHotspotSsid,
         manualHotspotPassphrase = manualHotspotPassphrase,
         manualHotspotBand = manualHotspotBand,
@@ -294,6 +300,8 @@ open class CarPlayHostActivity : ComponentActivity() {
                     )
                 }
                 locationReportingSwitch?.isChecked = false
+                // Written past the menu, also while it is closed: the next opening builds it again.
+                settingsMenuShows = null
                 val approximateOnly =
                     grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
                 appendLog(
@@ -422,6 +430,11 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var settingsMenu: View? = null
     private var settingsMenuCategoryKey = "connection"
     private var settingsMenuContentScroll: ScrollView? = null
+    // The [settingsMenuState] the built menu's controls show, or null once they may show something else.
+    // Values, not a hash: a collision would show a discarded edit. It holds the fields' own strings.
+    private var settingsMenuShows: List<Any?>? = null
+    // The [settingsMenuSurroundings] it was built in. No control changes them, so only a new menu follows them.
+    private var settingsMenuBuiltIn: List<Any?>? = null
     private var mfiTargetGroup: RadioGroup? = null
     private var mfiI2cFields: View? = null
     private var mfiRemoteFields: View? = null
@@ -473,6 +486,9 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var detectedCluster = ClusterActivityState.Snapshot(null, false)
     // Keep one surface per layer alive, including while its map card is hidden.
     private val clusterLayers = mutableMapOf<Boolean, ClusterMapPresentation>()
+    // How often in a row the head unit refused DiPlay's cluster window, and when the cluster monitor may ask again.
+    private var clusterWindowRefusals = 0
+    private var clusterWindowRetryAt = 0L
     private var clusterTurnGuidance: com.shilapi.xcertplay.hud.ClusterTurnGuidance? = null
     private val clusterTurnOverlayListener: (com.shilapi.xcertplay.hud.ClusterTurnGuidance?) -> Unit = { guidance ->
         runOnUiThread {
@@ -519,8 +535,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     private val releaseIdleCluster = Runnable {
         if (SCREEN_TYPE_ALT in activeScreenStreamTypes || isDestroyed || clusterReleasedWhileIdle ||
             (playerMode() && SCREEN_TYPE_MAIN in activeScreenStreamTypes)) return@Runnable
-        // DiLink 5.1 keeps its own cluster layers; nothing there has shown this problem.
-        if (DiLink51ClusterLayout.supported() || !AirPlayPersistence.loadClusterMapEnabled(this)) return@Runnable
+        // Most DiLink 5.1 builds keep their own cluster layers; nothing there has shown this problem.
+        if (DiLink51Firmware.keepsClusterWhenIdle() || !AirPlayPersistence.loadClusterMapEnabled(this)) return@Runnable
         clusterReleasedWhileIdle = true
         appendLog("Cluster map: no CarPlay map for ${CLUSTER_IDLE_RELEASE_MILLIS / 1000} s; handing the cluster back to the car")
         dismissClusterPresentation()
@@ -572,6 +588,16 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var carPlayDock = CarPlayDock.AUTOMATIC
     /** The view areas the next session declares (see createAirPlayConfig). */
     private var pendingViewAreas: CarPlayViewAreas? = null
+    // The still frame over a view-area switch (opt-in display transitions).
+    private var resizeBridge: SplitResizeBridge? = null
+    /**
+     * The opt-in display transitions (Advanced → Display) as the running session read them: the waiting
+     * screen until the first frame, the remembered split sizes and the still frame over a window change.
+     * Off, the head unit keeps main's behaviour.
+     */
+    private var displayTransitions = false
+    private var splitHistoryGeneration = 0L
+    private var resizeTouchSuppressed = false
     /** The dock the running session declared; null before the first connection. */
     private var sessionDock: CarPlayDock? = null
     private var hideTopBar = true
@@ -780,6 +806,12 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
     private val teardownExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val airPlayCommandExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    // Reads, writes and decodes the custom car-button icon in order, away from the touch path.
+    private val iconExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private var iconPreviewGeneration = 0
+    // Main thread. Set once the menu replaces or removes the icon; see [awaitMenuIconChange].
+    private var menuChangedIcon = false
+    internal var iconIoWaitMillis = ICON_IO_EXIT_WAIT_MILLIS
     private val logLines = ArrayDeque<LogEntry>()
     private val expireOldLogLines = Runnable { refreshLogView(System.currentTimeMillis()) }
     private val refreshTurnOverlay = object : Runnable {
@@ -799,6 +831,14 @@ open class CarPlayHostActivity : ComponentActivity() {
     private val applyDisplaySize = Runnable {
         val size = pendingDisplaySize ?: return@Runnable
         pendingDisplaySize = null
+        // 应用排队尺寸前再确认当前窗口，拒绝过期事件。
+        // A queued old resize must not select an area after the window has already changed again.
+        val view = videoView
+        if (displayTransitions && view != null && view.width > 0 && view.height > 0 &&
+            (view.width != size.width || view.height != size.height)) {
+            scheduleDisplaySize(view.width, view.height)
+            return@Runnable
+        }
         applyDisplaySize(size)
     }
 
@@ -1167,8 +1207,11 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun requestWirelessPermissions() {
-        val permissions = requiredWirelessPermissions()
-        if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+        // Only what is not allowed yet is asked for (#784, see WirelessPermissions.toRequest). The answer is
+        // still judged on every required permission, in the callback of wirelessPermissions.
+        val permissionsToRequest =
+            WirelessPermissions.toRequest(requiredWirelessPermissions(), missingWirelessPermissions())
+        if (permissionsToRequest.isEmpty()) {
             wirelessPermissionsReady = true
             updateHotspotStatusBlock()
             maybeStartCarPlay()
@@ -1177,7 +1220,12 @@ open class CarPlayHostActivity : ComponentActivity() {
         wirelessPermissionsReady = false
         updateHotspotStatusBlock()
         awaitingWirelessPermissions = true
-        wirelessPermissions.launch(permissions.toTypedArray())
+        // With the time on each line, an answer in the same instant shows that Android put up no dialog.
+        appendLog(
+            "Wireless startup permissions asked=" +
+                permissionsToRequest.joinToString(",") { it.substringAfterLast('.') },
+        )
+        wirelessPermissions.launch(permissionsToRequest.toTypedArray())
     }
 
     private fun hasRequiredWirelessPermissions(): Boolean =
@@ -1295,9 +1343,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         wirelessPermissionsReady = !wirelessEnabled || hasRequiredWirelessPermissions()
         showMissingWirelessPermission()
-        advancedAudioChannelMapping =
-            advancedAudioChannelMappingSupported &&
-                AirPlayPersistence.loadAdvancedAudioChannelMapping(this)
+        if (!menuOpen) {
+            advancedAudioChannelMapping =
+                advancedAudioChannelMappingSupported &&
+                    AirPlayPersistence.loadAdvancedAudioChannelMapping(this)
+        }
         val followClusterUsage = DiLink51ClusterLayout.automatic(this) ||
             AirPlayPersistence.loadClusterSmallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO
         if (followClusterUsage && clusterMonitor == null) {
@@ -1317,6 +1367,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (!menuOpen) gestureFingerCount = AirPlayPersistence.loadSettingsGestureFingers(this)
         if (!menuOpen) temporarySystemBarsEnabled = AirPlayPersistence.loadTemporarySystemBars(this)
         settingsGestureHint?.text = settingsGestureHintText()
+        clusterWindowRefusals = 0
         ensureClusterPresentation()
         AirPlayPersistence.overlaySettingsListener = { runOnUiThread { applyClusterTurnOverlay() } }
         com.shilapi.xcertplay.hud.BydNavigationOutputs.setTurnOverlayListener(clusterTurnOverlayListener)
@@ -1379,7 +1430,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (state != previous) appendLog("Cluster map: detected theme=${state.theme} mapVisible=${state.mapVisible} smallWindow=${state.smallWindow}")
         detectedCluster = state
         if (!AirPlayPersistence.loadClusterMapEnabled(this)) { dismissClusterPresentation(); return }
-        ensureClusterPresentation()
+        if (state != previous || clusterWindowRefusals == 0 ||
+            SystemClock.uptimeMillis() >= clusterWindowRetryAt) ensureClusterPresentation()
         if (AirPlayPersistence.loadClusterSmallWindowMode(this) == CLUSTER_SMALL_WINDOW_AUTO &&
             adbNaviMode == null &&
             (previous.smallWindow != state.smallWindow || previous.mapVisible != state.mapVisible)) {
@@ -1455,16 +1507,29 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         try {
             presentation.show()
+            clusterWindowRefusals = 0
             clusterPresentation = presentation
             updateClusterMapShown()
             presentation.setStreamActive(SCREEN_TYPE_ALT in activeScreenStreamTypes)
             applyClusterTurnOverlay()
             Log.i(ClusterMapPresentation.TAG, "cluster presentation shown display=${display.displayId} name=${display.name}")
-            appendLog("Cluster map: presentation shown display=${display.displayId} name=${display.name}")
+            // Not "name=": the report drops every line with such a field, so this one never reached it (#301).
+            appendLog("Cluster map: presentation shown display=${display.displayId} layer=${display.name}")
         } catch (error: RuntimeException) {
             Log.w(ClusterMapPresentation.TAG, "cluster presentation failed", error)
-            appendLog("Cluster map: presentation failed ${error.javaClass.simpleName}: ${error.message}")
+            onClusterWindowRefused(error)
         }
+    }
+
+    /**
+     * The cluster monitor reports twice a second, changed or not, and each try builds a whole window and writes a
+     * report line (#301). After a refusal its unchanged reports wait 1 s, then twice as long after each further one,
+     * up to about four minutes. A resume, a new session, a new display or a changed cluster still tries at once.
+     */
+    private fun onClusterWindowRefused(error: RuntimeException) {
+        clusterWindowRefusals++
+        clusterWindowRetryAt = SystemClock.uptimeMillis() + (500L shl clusterWindowRefusals.coerceAtMost(9))
+        appendLog("Cluster map: presentation failed ${error.javaClass.simpleName}: ${error.message}")
     }
 
     // DiLink 4 (#536): launched before this window's first focus, the cluster window kept the system bars on
@@ -1527,10 +1592,11 @@ open class CarPlayHostActivity : ComponentActivity() {
             } catch (error: RuntimeException) {
                 clusterLayers.remove(fullMap)
                 clusterPresentation = null
-                appendLog("Cluster map: presentation failed ${error.javaClass.simpleName}: ${error.message}")
+                onClusterWindowRefused(error)
                 return
             }
         }
+        clusterWindowRefusals = 0
         clusterPresentation = target
         target.outputSurface?.let(::onClusterSurface)
         target.setStreamActive(SCREEN_TYPE_ALT in activeScreenStreamTypes)
@@ -2032,6 +2098,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         CarPlayScreen.destroyed(this)
         runCatching { unregisterReceiver(bluetoothOnReceiver) }
         mainHandler.removeCallbacks(hideTemporarySystemBars)
+        // Queued icon work still finishes, so a discarded icon edit is not lost.
+        iconExecutor.shutdown()
         dropHeldTouch()
         discardLastPicture()
         if (pictureCopyThreadStarted) pictureCopyThread.quitSafely()
@@ -2103,6 +2171,11 @@ open class CarPlayHostActivity : ComponentActivity() {
             setOnTouchListener { view, event -> onHostTouch(view, event) }
         }
         root.addView(video, FrameLayout.LayoutParams(-1, -1))
+        // 等待画面位于连接面板与菜单层下方。
+        projectionWaiting = ProjectionWaitingView(this, appNight).apply { visibility = View.GONE }
+        root.addView(projectionWaiting, FrameLayout.LayoutParams(-1, -1))
+        // 只在有效本地快照存在时启用分屏衔接。
+        resizeBridge = SplitResizeBridge(this).also { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         blackCornerOverlay = CarPlayBlackCornerOverlay(this).also { overlay ->
             overlay.radiusDp = localCornerRadius()
             root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
@@ -3000,6 +3073,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             setBackgroundColor(SWIPE_SCRIM_COLOR)
             isClickable = true
             layoutDirection = resources.configuration.layoutDirection
+            // The controls show the settings, never saved view state: when Android restores this screen in
+            // a new process, its radio buttons have the same ids again and would take back a discarded choice.
+            isSaveFromParentEnabled = false
         }
         val panel = FrameLayout(this).apply {
             background = swipeMenuChrome()
@@ -3605,7 +3681,37 @@ open class CarPlayHostActivity : ComponentActivity() {
         this.hotspotStatusView = hotspotStatusView
         updateHotspotStatusBlock()
         updateResolutionMenu()
+        settingsMenuShows = settingsMenuState()
+        settingsMenuBuiltIn = settingsMenuSurroundings()
         return overlay
+    }
+
+    /**
+     * Everything the menu's own controls change. While it equals [settingsMenuShows], and
+     * [settingsMenuSurroundings] is still what the menu was built in, the built menu already shows it all.
+     */
+    private fun settingsMenuState(): List<Any?> = menuSettingsValues() + listOf(
+        hideBydCallPopup, settingsMenuCategoryKey,
+    )
+
+    /**
+     * What else [buildSettingsMenu] reads. The session, the car or Android can change it, also while the
+     * menu is open, and a menu built before does not show that.
+     */
+    private fun settingsMenuSurroundings(): List<Any?> = listOf(
+        sidePanelShown, sessionDisplay?.viewAreas?.sidePanel() != null,
+        advancedAudioChannelMappingSupported, appNight,
+        resources.configuration.densityDpi, resources.configuration.fontScale,
+        resources.configuration.locales.toLanguageTags(), resources.configuration.layoutDirection,
+    )
+
+    /** Brings a reused menu's status lines, icon and messages up to date, as a new menu would show them. */
+    private fun refreshReusedSettingsMenu() {
+        updateMfiTargetFields()
+        updateManualHotspotFields()
+        manualHotspotErrorView?.visibility = View.GONE
+        updateHotspotStatusBlock()
+        updateAirPlayIconPreview()
     }
 
     private fun persistMenuSettings() {
@@ -3671,8 +3777,10 @@ open class CarPlayHostActivity : ComponentActivity() {
         message.post { message.requestRectangleOnScreen(Rect(0, 0, message.width, message.height), true) }
     }
 
+    private fun menuSettingsSignature(): Int = menuSettingsValues().joinToString("|").hashCode()
+
     /** Mirrors [persistMenuSettings]: a field staged there belongs here too. */
-    private fun menuSettingsSignature(): Int = listOf(
+    private fun menuSettingsValues(): List<Any?> = listOf(
         gestureFingerCount, wirelessEnabled, mfiTarget, mfiI2cPath, remoteMfiServer, remoteMfiToken,
         wirelessHotspotMode, existingWifiSsid, existingWifiPassphrase, existingWifiInterface,
         manualHotspotSsid,
@@ -3682,23 +3790,51 @@ open class CarPlayHostActivity : ComponentActivity() {
         hevcSoftwareDecoderEnabled, manufacturer, model, oemLabel, debugLogsEnabled, rightHandDrive,
         carPlayDock, hideTopBar, hideBottomBar, temporarySystemBarsEnabled,
         safeAreaDrawOutside, mainDisplayDisableSafeArea, blackCornerRadiusDp,
-    ).joinToString("|").hashCode()
+    )
 
     private fun captureSettingsBaseline(): SettingsBaseline {
         val safeAreaSize = currentActivitySize()
-        val customIconBytes = try {
-            AirPlayPersistence.loadCustomAirPlayIconFile(this)?.readBytes()
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not read the current AirPlay icon for settings rollback", error)
-            null
-        }
+        val customIcon = CustomAirPlayIconRollback(this)
+        runIconIo(customIcon::capture)
         return SettingsBaseline(
             safeAreaRects = mutableMapOf<DisplaySize, SafeAreaRect?>().apply {
                 safeAreaSize?.let { put(it, AirPlayPersistence.loadSafeAreaRect(this@CarPlayHostActivity, it.width, it.height)) }
             },
-            customIconBytes = customIconBytes,
+            customIcon = customIcon,
             hotspotStatus = hotspotStatus,
         )
+    }
+
+    private fun runIconIo(task: () -> Unit) {
+        try {
+            iconExecutor.execute(task)
+        } catch (_: RejectedExecutionException) {
+            // The activity is gone; nothing shows or keeps this icon work any more.
+        }
+    }
+
+    /** Keeps the icon the menu opened with before the menu replaces or removes it. */
+    private fun retainSettingsBaselineIcon() {
+        val customIcon = settingsBaseline?.customIcon ?: return
+        menuChangedIcon = true
+        runIconIo(customIcon::retainOriginal)
+    }
+
+    /**
+     * A session can start in the same turn that closes the menu, while [iconExecutor] is still removing
+     * the icon or putting a discarded one back. Reading the file then would send the discarded icon to
+     * the iPhone, or find it half written and delete it as broken. So the first session after the menu
+     * changed the icon waits for the queued icon work.
+     */
+    private fun awaitMenuIconChange() {
+        if (!menuChangedIcon) return
+        menuChangedIcon = false
+        try {
+            iconExecutor.submit(Runnable {}).get(iconIoWaitMillis, TimeUnit.MILLISECONDS)
+        } catch (error: Exception) {
+            // Shut down, or storage slower than the wait: the session reads the icon as it is now.
+            Log.w(TAG, "Icon work still queued as the session reads the car-button icon", error)
+        }
     }
 
     private fun restoreSettingsBaseline() {
@@ -3723,13 +3859,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 commit = true,
             )
         }
-        try {
-            baseline.customIconBytes?.let { bytes ->
-                AirPlayPersistence.saveCustomAirPlayIcon(this, bytes)
-            } ?: AirPlayPersistence.clearCustomAirPlayIcon(this)
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not restore the previous AirPlay icon", error)
-        }
+        runIconIo { baseline.customIcon.restore() }
         settingsBaseline = null
         locationPermissionAvailable = hasFineLocationPermission()
         hotspotStatus = baseline.hotspotStatus
@@ -4106,7 +4236,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         row.addView(
             preview,
-            LinearLayout.LayoutParams(dp(72), dp(72)),
+            LinearLayout.LayoutParams(dp(ICON_PREVIEW_DP), dp(ICON_PREVIEW_DP)),
         )
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -4117,6 +4247,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 style(DiPlayButtonKind.SECONDARY, overlayPalette, overlay = true)
                 setOnClickListener {
                     externalActivityInProgress = true
+                    retainSettingsBaselineIcon()
                     launchCarButtonImagePicker(
                         openDocument = { imageDocumentPicker.launch(arrayOf("image/*")) },
                         getContent = { imagePicker.launch("image/*") },
@@ -4140,7 +4271,8 @@ open class CarPlayHostActivity : ComponentActivity() {
                 text = getString(R.string.default_icon)
                 style(DiPlayButtonKind.SECONDARY, overlayPalette, overlay = true)
                 setOnClickListener {
-                    AirPlayPersistence.clearCustomAirPlayIcon(this@CarPlayHostActivity)
+                    retainSettingsBaselineIcon()
+                    runIconIo { AirPlayPersistence.clearCustomAirPlayIcon(this@CarPlayHostActivity) }
                     updateAirPlayIconPreview()
                 }
             },
@@ -5119,6 +5251,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         // between live. A session that starts in split screen sizes its canvas to that window, so it keeps
         // the plain canvas and one area for it.
         val inSplitScreen = isMultiWindowActive()
+        displayTransitions = DisplayTransitionSettings.enabled(this)
+        if (displayTransitions) appendLog("Display transitions (experimental) on: waiting screen, split sizes, window-change still")
         val dock = CarPlayDock.load(this).also { sessionDock = it }
         // The whole screen and CarPlay's full window in each orientation: the system bars take their
         // place in both, so a remembered split window is sized against the window of its orientation.
@@ -5142,6 +5276,16 @@ open class CarPlayHostActivity : ComponentActivity() {
                     window.first, window.second)
             } else null
         }
+        // With the display transitions on, the split sizes seen before are declared too (three per orientation).
+        val splitHistory: (Boolean) -> List<Pair<Float, Float>> = { portrait ->
+            if (!displayTransitions || !SplitScreenSettings.enabled(this) || inSplitScreen) emptyList() else {
+                val window = if (portrait) portraitWindow else landscapeWindow
+                SplitScreenSettings.history(this, portrait).map {
+                    SplitScreenSettings.ofWindow(it, if (portrait) screenShort else screenLong,
+                        if (portrait) screenLong else screenShort, window.first, window.second)
+                }
+            }
+        }
         val longPixels = maxOf(display.widthPixels, display.heightPixels)
         val square = if (CarPlayRotation.enabled(this) && !inSplitScreen) {
             CarPlayRotation.squareSide(longPixels, CarPlayRotation.picture(this), sessionHevc, hevcSoftwareDecoderEnabled)
@@ -5159,7 +5303,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             CarPlayViewAreas.build(display.widthPixels, display.heightPixels, listOf(
                 CarPlayViewAreas.Screen(display.widthPixels, display.heightPixels, portrait = display.heightPixels > display.widthPixels),
             ), dock, splitWindow, startPortrait = display.heightPixels > display.widthPixels,
-                sidePanel = SidePanelSettings.enabled(this), rightHandDrive = rightHandDrive)
+                sidePanel = SidePanelSettings.enabled(this), rightHandDrive = rightHandDrive,
+                splitWindowHistory = splitHistory)
         } else {
             val (landscape, portrait) = CarPlayRotation.turningAreas(square, size.width, size.height,
                 screen.widthPixels, screen.heightPixels)
@@ -5167,7 +5312,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                 CarPlayViewAreas.Screen(landscape.first, landscape.second, portrait = false),
                 CarPlayViewAreas.Screen(portrait.first, portrait.second, portrait = true),
             ), dock, splitWindow, startPortrait = size.height > size.width, sidePanel = SidePanelSettings.enabled(this),
-                rightHandDrive = rightHandDrive)
+                rightHandDrive = rightHandDrive, splitWindowHistory = splitHistory)
         }
         pendingViewAreas = viewAreas
         val declared = if (viewAreas == null) canvas else canvas.copy(viewAreas = viewAreas.areas, initialViewArea = viewAreas.current)
@@ -5194,6 +5339,9 @@ open class CarPlayHostActivity : ComponentActivity() {
         appendLog(effectiveSummary)
         val carBluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(this)
         if (carBluetoothAudio) logCarBluetoothAudio()
+        // Settings → Advanced → Connection (experimental). A report must show that the listener ran with the limits.
+        val limitControlConnections = AirPlayPersistence.loadLimitControlConnections(this)
+        if (limitControlConnections) appendLog("AirPlay connection limits: on (limit_control_connections=true)")
         appendLog(MusicOutputDiagnostics.read(AirPlayPersistence.loadMediaAudioChannel(this))
             .summary(audioOffered = !carBluetoothAudio))
         return AirPlayConfig(
@@ -5218,6 +5366,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             declareAutomaticAppearance = AirPlayPersistence.loadDeclareAutomaticAppearance(this),
             disableAudioOutput = carBluetoothAudio,
             mediaSeekKeys = AirPlayPersistence.loadWheelLongPressSeek(this),
+            limitControlConnections = limitControlConnections,
         )
     }
 
@@ -5238,6 +5387,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun loadAirPlayIcon(): AirPlayIcon {
+        awaitMenuIconChange()
         val customBytes = try {
             AirPlayPersistence.loadCustomAirPlayIconFile(this)?.readBytes()
         } catch (_: Exception) {
@@ -5263,23 +5413,48 @@ open class CarPlayHostActivity : ComponentActivity() {
             CarBrandBadge.fromKey(AirPlayPersistence.loadCarBrand(this)).iconRawRes,
         ).use { it.readBytes() }
 
+    /** Decodes the icon on [iconExecutor] at about the preview's size and shows it when ready. */
     private fun updateAirPlayIconPreview() {
         val preview = iconPreviewView ?: return
-        val custom = AirPlayPersistence.loadCustomAirPlayIconFile(this)
-        var customBitmap: Bitmap? = null
-        if (custom != null) {
-            customBitmap = BitmapFactory.decodeFile(custom.absolutePath)
-            if (customBitmap == null) {
-                AirPlayPersistence.clearCustomAirPlayIcon(this)
+        val generation = ++iconPreviewGeneration
+        val targetPixels = dp(ICON_PREVIEW_DP)
+        val customIcon = settingsBaseline?.customIcon
+        // Without a custom image the preview is the badge preset that is sent to the iPhone.
+        val badge = CarBrandBadge.fromKey(AirPlayPersistence.loadCarBrand(this))
+        runIconIo {
+            var customBitmap: Bitmap? = null
+            val custom = AirPlayPersistence.loadCustomAirPlayIconFile(this)
+            if (custom != null) {
+                customBitmap = decodeIconPreview(targetPixels) { options ->
+                    BitmapFactory.decodeFile(custom.absolutePath, options)
+                }
+                if (customBitmap == null) {
+                    customIcon?.retainOriginal()
+                    AirPlayPersistence.clearCustomAirPlayIcon(this)
+                }
+            }
+            // A raw resource, so decode the stream: decodeResource would scale it up to the screen density.
+            val bitmap = customBitmap ?: decodeIconPreview(targetPixels) { options ->
+                resources.openRawResource(badge.iconRawRes).use { BitmapFactory.decodeStream(it, null, options) }
+            }
+            val isCustom = customBitmap != null
+            mainHandler.post {
+                if (isDestroyed || generation != iconPreviewGeneration || iconPreviewView !== preview) return@post
+                preview.setImageBitmap(bitmap)
+                // Share the exact settings-vehicle wording: "Custom icon", else the badge's own label.
+                iconStatusView?.text =
+                    if (isCustom) getString(R.string.car_button_icon_custom) else getString(badge.labelRes)
             }
         }
-        val badge = CarBrandBadge.fromKey(AirPlayPersistence.loadCarBrand(this))
-        val bitmap = customBitmap ?: BitmapFactory.decodeResource(resources, badge.iconRawRes)
-        preview.setImageBitmap(bitmap)
-        // Share the exact settings-vehicle wording: "Custom icon", else the badge's own label.
-        iconStatusView?.text =
-            if (customBitmap != null) getString(R.string.car_button_icon_custom)
-            else getString(badge.labelRes)
+    }
+
+    private fun decodeIconPreview(targetPixels: Int, decode: (BitmapFactory.Options) -> Bitmap?): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        decode(bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        return decode(BitmapFactory.Options().apply {
+            inSampleSize = AirPlayIconSizing.previewSampleSize(bounds.outWidth, bounds.outHeight, targetPixels)
+        })
     }
 
     private fun currentActivitySize(): DisplaySize? {
@@ -5472,6 +5647,20 @@ open class CarPlayHostActivity : ComponentActivity() {
             vendorLowLatencyDecoder = AirPlayPersistence.loadLowLatencyDecoder(this),
             mtkDecoderTuningEnabled = AirPlayPersistence.loadMtkDecoderTuning(this),
             navigationPromptAudioFocus = AirPlayPersistence.loadNavigationPromptAudioFocus(this),
+            videoLifecycleGuardEnabled = AirPlayPersistence.loadVideoLifecycleGuard(this),
+            // Hide the waiting page only for the current output version, checked again once queued on the UI thread.
+            onScreenFirstFrame = { type, token ->
+                runOnUiThread {
+                    if (controllerGeneration == restartGeneration && !shuttingDown.get() &&
+                        type in activeScreenStreamTypes && sink?.isCurrentVideoFrame(type, token) == true) {
+                        if (type == SCREEN_TYPE_MAIN) projectionWaiting?.presented()
+                        if (type == SCREEN_TYPE_ALT) {
+                            ClusterActivityOutput.frameRendered()
+                            (clusterLayers.values + listOfNotNull(clusterPresentation)).distinct().forEach { it.frameRendered() }
+                        }
+                    }
+                }
+            },
         )
     }
 
@@ -5959,6 +6148,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             maybeStartCarPlay()
             return
         }
+        // Only another size cancels a pending split-size save; the same size again (onResume posts one) keeps it.
+        splitHistoryGeneration++
         // The player covering the host now may close before the debounced apply runs; still check the window
         // again once the bars it hid are back, or that apply reconnects at the player's size (#1180).
         if (sessionDisplay != null && videoPlayerCoversHost()) videoPlayerHeldSize = true
@@ -6083,8 +6274,19 @@ open class CarPlayHostActivity : ComponentActivity() {
             val screenLong = maxOf(screen.widthPixels, screen.heightPixels).toFloat()
             val screenShort = minOf(screen.widthPixels, screen.heightPixels).toFloat()
             if (screenLong > 0 && screenShort > 0) {
-                if (portrait) SplitScreenSettings.saveWindow(this, true, size.width / screenShort, size.height / screenLong)
-                else SplitScreenSettings.saveWindow(this, false, size.width / screenLong, size.height / screenShort)
+                val save = {
+                    if (portrait) SplitScreenSettings.saveWindow(this, true, size.width / screenShort, size.height / screenLong)
+                    else SplitScreenSettings.saveWindow(this, false, size.width / screenLong, size.height / screenShort)
+                }
+                if (!displayTransitions) save() else {
+                    // 窗口稳定一秒后才记住比例，避免保存转场尺寸。
+                    val token = ++splitHistoryGeneration
+                    mainHandler.postDelayed({
+                        val view = videoView
+                        if (!isDestroyed && token == splitHistoryGeneration && isMultiWindowActive() &&
+                            view != null && view.width == size.width && view.height == size.height) save()
+                    }, 1_000L)
+                }
             }
         }
         val target = areas.indexFor(size.width, size.height, split, portrait) ?: return false
@@ -6093,14 +6295,43 @@ open class CarPlayHostActivity : ComponentActivity() {
         if (!turned && target == areas.current && areas.kindOf(target) == CarPlayViewAreas.Kind.FULL_SCREEN) return false
         activeDisplaySize = size
         sessionDisplay = display.copy(rotation = displayRotation())
-        val sent = if (target == areas.current) true else controller?.showViewArea(target) == true
-        if (sent) areas.use(target)
+        // The still frame covers a real area switch only.
+        val changed = target != areas.current
+        val sent = if (!changed) true else controller?.showViewArea(target) == true
+        if (sent) {
+            if (changed && displayTransitions) {
+                showSplitResizeBridge()
+            }
+            areas.use(target)
+        }
         videoView?.let { updateVideoLayout(it.width, it.height) }
         val message = "Window ${previous?.width}x${previous?.height} -> ${size.width}x${size.height} " +
             "split=$split portrait=$portrait turned=$turned: view area $target sent=$sent"
         appendLog(message)
         Log.i(TAG, message)
         return true
+    }
+
+    private fun clearDisplayTransition() {
+        resizeBridge?.clear()
+        projectionWaiting?.presented()
+        // Cancel delayed dimensions from the outgoing session, too.
+        splitHistoryGeneration++
+        // Keep an interrupted touch sequence suppressed until a fresh DOWN.
+    }
+
+    // 无有效快照时沿原生切换，不凭空盖黑或开始吞触摸。
+    private fun showSplitResizeBridge() {
+        val bridge = resizeBridge ?: return
+        val baseline = sink?.liveVideoCounters()?.rendered ?: 0L
+        val frame = (videoView as? TextureView)?.let { runCatching { it.bitmap }.getOrNull() }
+        // SurfaceView and failed captures switch without a cover; never invent a black one.
+        if (frame == null || frame.isRecycled) { bridge.clear(); return }
+        // Also drops a press still held back for the settings swipe: sent after this release, it would stay
+        // down on the iPhone, because its own release is suppressed below.
+        releaseCarPlayTouches()
+        resizeTouchSuppressed = true
+        bridge.show(frame) { (sink?.liveVideoCounters()?.rendered ?: -1L) > baseline }
     }
 
     /** Whether the screen itself is portrait now (DiPlay's own window may be a split-screen part of it). */
@@ -6340,6 +6571,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         reconnectWaitsForBluetooth = false
         startupRetryButton?.visibility = View.GONE
         appendLog(reason)
+        clearDisplayTransition()
         activeScreenStreamTypes.clear()
         ClusterActivityOutput.setStreamActive(false)
         setConnectionStage(reason)
@@ -6437,8 +6669,13 @@ open class CarPlayHostActivity : ComponentActivity() {
         settingsBaseline = captureSettingsBaseline()
         menuSettingsSignature = menuSettingsSignature()
         menuWirelessNetworkSignature = wirelessNetworkSignature()
-        // Rebuild controls from saved values so a cancelled edit cannot reappear on reopening.
+        // Rebuild controls from saved values only when they may show something else, so a cancelled edit
+        // cannot reappear. Building every control froze a Nexus 7 for most of a second on each opening.
         settingsMenu?.let { previous ->
+            if (settingsMenuShows == settingsMenuState() && settingsMenuBuiltIn == settingsMenuSurroundings()) {
+                refreshReusedSettingsMenu()
+                return@let
+            }
             val parent = previous.parent as ViewGroup
             val index = parent.indexOfChild(previous)
             parent.removeView(previous)
@@ -6499,13 +6736,18 @@ open class CarPlayHostActivity : ComponentActivity() {
             return
         }
         persistMenuSettings()
+        settingsMenuShows = settingsMenuState()
         settingsBaseline = null
         finishSettingsMenu("Settings saved", reconnect = true)
     }
 
     private fun cancelSettingsEdits() {
         if (!menuOpen) return
+        // Each control writes its field, so these are what the controls show until the restore below.
+        val shown = settingsMenuState()
         restoreSettingsBaseline()
+        // A discarded edit is still on its control: the next opening builds the menu again.
+        settingsMenuShows = shown.takeIf { it == settingsMenuState() }
         finishSettingsMenu("Settings changes discarded", reconnect = false)
     }
 
@@ -6589,6 +6831,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         releaseSidePanelEffects()
         startupRetryBudget.disconnected()
         restartGeneration += 1
+        clearDisplayTransition()
         mainHandler.removeCallbacks(applyDisplaySize)
         val oldController = controller
         val oldSink = sink
@@ -6613,7 +6856,14 @@ open class CarPlayHostActivity : ComponentActivity() {
             applicationContext.stopService(Intent(applicationContext, DiPlaySessionService::class.java))
             teardownExecutor.shutdown()
             mainHandler.post { completion() }
-            if (terminateProcess) Process.killProcess(Process.myPid())
+            if (terminateProcess) {
+                // The car's Bluetooth music setting is given back 20 s after a session; this process ends now.
+                com.shilapi.xcertplay.hud.CarMusicLinkDrop.restoreBeforeExit(applicationContext)
+                // Let a discarded icon edit reach the disk before the process ends.
+                iconExecutor.shutdown()
+                runCatching { iconExecutor.awaitTermination(ICON_IO_EXIT_WAIT_MILLIS, TimeUnit.MILLISECONDS) }
+                Process.killProcess(Process.myPid())
+            }
         }
     }
 
@@ -6828,6 +7078,14 @@ open class CarPlayHostActivity : ComponentActivity() {
             return true
         }
 
+        // 快照期间暂停 CarPlay 触摸，设置入口保持可用。
+        // Settings gestures above remain available. Resume CarPlay only with a fresh DOWN,
+        // so a finger held across the cover cannot send a release without its matching press.
+        val resizing = resizeBridge?.visibility == View.VISIBLE
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && !resizing) resizeTouchSuppressed = false
+        if (resizing) resizeTouchSuppressed = true
+        if (resizeTouchSuppressed) return true
+
         val content = contentRect(view.width, view.height)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             touchOutsideContent = !content.contains(event.x, event.y)
@@ -6925,7 +7183,18 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun onScreenStreamStateChanged(generation: Int, type: Int, active: Boolean) {
         runOnUiThread {
             if (shuttingDown.get() || generation != restartGeneration) return@runOnUiThread
-            if (type == SCREEN_TYPE_MAIN && !active) clearIphoneCornerMask()
+            // 主视频启动与断开时管理有界等待。
+            if (type == SCREEN_TYPE_MAIN) {
+                // A snapshot belongs to the previous stream; never cover a new waiting page with it.
+                resizeBridge?.clear()
+                splitHistoryGeneration++
+                if (active) {
+                    if (displayTransitions) projectionWaiting?.waitForFrame()
+                } else {
+                    projectionWaiting?.presented()
+                    clearIphoneCornerMask()
+                }
+            }
             if (active) {
                 activeScreenStreamTypes.add(type)
             } else {
@@ -7248,6 +7517,8 @@ open class CarPlayHostActivity : ComponentActivity() {
         /** How long the side panel tab's pill (and the panel's grip) shows when it appears or is tapped. */
         const val SIDE_PANEL_TAB_HINT_MILLIS = 10_000L
         const val TAG = "xcertplay-usb"
+        const val ICON_PREVIEW_DP = 72
+        const val ICON_IO_EXIT_WAIT_MILLIS = 2_000L
         const val SCREEN_TYPE_MAIN = 110
         const val SCREEN_TYPE_ALT = 111
         // On the teardown thread: bounded sequencing wait. Release notification retains ownership beyond

@@ -10,7 +10,10 @@ import android.os.ParcelUuid
 import android.provider.Settings
 import com.shilapi.xcertplay.WheelKeyServiceReset.Outcome
 import com.shilapi.xcertplay.adb.LocalAdb
+import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
+import com.shilapi.xcertplay.update.UpdateAvailability
+import com.shilapi.xcertplay.update.UpdateRelease
 import java.lang.ref.WeakReference
 import java.time.Duration
 import java.util.Collections
@@ -31,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.util.ReflectionHelpers
 
@@ -402,6 +406,26 @@ class WheelKeyRestartCancelTest {
         answer()
         assertNothingSent()
         home.pause().stop().destroy()
+    }
+
+    /** The hold ends in a connection seconds later, so the update offer waits for the next time Home is shown. */
+    @Test fun theHeldLaunchMakesNoUpdateOffer() {
+        val release = UpdateRelease("v0.2.99", "DiPlay-v0.2.99.apk", "https://example.com/DiPlay-v0.2.99.apk",
+            "https://example.com/SHA256SUMS.txt")
+        UpdateAvailability.saveOfferDialogEnabled(app, true)
+        UpdateAvailability.save(app, release)
+        try {
+            val home = heldLaunch()
+            assertEquals(CarPlayHostActivity::class.java.name, opened(home))
+            val title = app.getString(R.string.update_available_home)
+            assertTrue(ShadowDialog.getShownDialogs().filterIsInstance<AlertDialog>()
+                .none { shadowOf(it).title?.toString() == title })
+            assertTrue(UpdateAvailability.shouldPrompt(app, release))
+            answer()
+            home.pause().stop().destroy()
+        } finally {
+            UpdateAvailability.clearAllForTest(app)
+        }
     }
 
     @Test fun theHeldLaunchRestartsFromTheHomePage() {
