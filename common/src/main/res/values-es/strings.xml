@@ -181,6 +181,8 @@
     <string name="connect_when_diplay_opens">Conectar al abrir DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Conectar al volver a enlazar el iPhone seleccionado</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Al despertar el coche, abrir DiPlay e iniciar CarPlay inalámbrico cuando el iPhone seleccionado se conecte por Bluetooth. Algunas unidades restringen el inicio en segundo plano.</string>
+    <string name="settings_bluetooth_auto_on">Activar el Bluetooth automáticamente</string>
+    <string name="settings_bluetooth_auto_on_description">Para unidades principales que apagan el Bluetooth de Android mientras el coche está en reposo. Si el Bluetooth está apagado al abrir DiPlay o al iniciar CarPlay inalámbrico, DiPlay lo activa. Si apagas el Bluetooth mientras DiPlay está en marcha, sigue apagado hasta que el coche salga del reposo o DiPlay se reinicie. En Android 13 y versiones posteriores se necesita ADB.</string>
     <string name="connect_with_usb">Conectar por USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Conecta tu iPhone con un cable USB</string>
     <string name="connecting_bluetooth">Conectando Bluetooth</string>
@@ -781,7 +783,13 @@
     <string name="update_install">Instalar %1$s</string>
     <string name="update_failed">Error de actualización</string>
     <string name="update_available_home">Actualización disponible</string>
+    <string name="update_available_dialog_message">DiPlay %1$s ya está disponible. Descárgalo ahora o instálalo más tarde en Ajustes → Acerca de.</string>
     <string name="update_saved_to">Guardado en %1$s</string>
+    <string name="update_installed_version">Versión instalada: %1$s</string>
+    <string name="update_latest_version">Última versión disponible: %1$s</string>
+    <string name="update_release_notes">Notas de la versión:</string>
+    <string name="update_no_release_notes">No hay notas de la versión disponibles.</string>
+    <string name="update_no_internet">DiPlay no pudo conectarse a GitHub. Comprueba la conexión a Internet e inténtalo de nuevo.</string>
     <string name="backup_title">Copia de seguridad de ajustes</string>
     <string name="backup_open">Copiar o restaurar en un teléfono</string>
     <string name="backup_open_description">Muestra un código QR para exportar o importar los ajustes de DiPlay desde el navegador de un teléfono en la misma red. El servicio se detiene al salir de la página.</string>
@@ -794,6 +802,8 @@
     <string name="backup_import_invalid">Este archivo no es una copia de seguridad de ajustes de DiPlay.</string>
     <string name="settings_background_update_checks">Buscar actualizaciones en segundo plano</string>
     <string name="settings_background_update_checks_description">Una vez al día, DiPlay busca una versión nueva en GitHub y la muestra en la pantalla de inicio. Nunca descarga sin que lo toques.</string>
+    <string name="settings_update_offer_dialog">Mostrar un diálogo cuando se encuentre una actualización</string>
+    <string name="settings_update_offer_dialog_description">Cuando la búsqueda diaria encuentra una versión nueva, DiPlay también pregunta una vez en su pantalla de inicio si quieres descargarla. No pregunta mientras CarPlay está en marcha o se está iniciando. No comprueba si el coche está en movimiento.</string>
     <string name="setup_guide">Guía de configuración</string>
     <string name="setup_guide_description">Detecta tu versión de DiLink, elige una conexión y activa las funciones adecuadas para tu coche.</string>
     <string name="setup_step_of">PASO %1$d DE %2$d</string>
@@ -1013,6 +1023,8 @@
     <string name="settings_launcher_bubble_unlocked">Posición liberada</string>
     <string name="settings_launcher_bubble_hold_to_lock">Mantén para fijar</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Mantén para liberar</string>
+    <string name="settings_video_lifecycle_guard">Protección del ciclo del decodificador de vídeo (experimental)</string>
+    <string name="settings_video_lifecycle_guard_description">Procesa en serie el inicio y la liberación del decodificador de vídeo y aplaza solicitudes repetidas mientras una operación nativa está ocupada. No puede cancelar un controlador bloqueado. Desactivada por defecto; se aplica en la próxima conexión.</string>
 
     <string name="settings_hotspot_interface">Interfaz del punto de acceso (opcional)</string>
     <string name="settings_hotspot_interface_description">Solo para unidades que ejecutan su punto de acceso en una interfaz de red que Android no informa como punto de acceso Wi-Fi, por ejemplo eth0.3 en algunas unidades Geely, Lynk &amp; Co y otros Qualcomm. Déjalo vacío para encontrarla automáticamente.</string>

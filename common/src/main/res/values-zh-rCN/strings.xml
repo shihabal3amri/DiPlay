@@ -177,6 +177,8 @@
     <string name="connect_when_diplay_opens">打开 DiPlay 时连接</string>
     <string name="connect_when_iphone_bluetooth_connects">已选 iPhone 重连蓝牙时自动连接</string>
     <string name="connect_when_iphone_bluetooth_connects_description">车机唤醒后，已选 iPhone 连上蓝牙时打开 DiPlay 并启动无线 CarPlay。部分车机会限制后台启动。</string>
+    <string name="settings_bluetooth_auto_on">自动打开蓝牙</string>
+    <string name="settings_bluetooth_auto_on_description">适合在车辆休眠时关闭 Android 蓝牙的车机。打开 DiPlay 或启动无线 CarPlay 时，如果蓝牙已关闭，DiPlay 会将其打开。如果你在 DiPlay 运行期间关闭蓝牙，蓝牙会保持关闭，直到车机休眠后唤醒或 DiPlay 重新启动。Android 13 及更高版本需要 ADB。</string>
     <string name="connect_with_usb">通过 USB 连接</string>
     <string name="connect_your_iphone_with_a_usb_cable">请使用 USB 数据线连接 iPhone</string>
     <string name="connecting_bluetooth">正在连接蓝牙</string>
@@ -900,7 +902,13 @@
     <string name="update_install">安装 %1$s</string>
     <string name="update_failed">更新失败</string>
     <string name="update_available_home">有可用更新</string>
+    <string name="update_available_dialog_message">DiPlay %1$s 已可下载。可以现在下载，也可以稍后在「设置 → 关于」中安装。</string>
     <string name="update_saved_to">已保存到 %1$s</string>
+    <string name="update_installed_version">已安装版本：%1$s</string>
+    <string name="update_latest_version">最新可用版本：%1$s</string>
+    <string name="update_release_notes">更新说明：</string>
+    <string name="update_no_release_notes">暂无更新说明。</string>
+    <string name="update_no_internet">DiPlay 无法连接 GitHub。请检查网络连接后重试。</string>
     <string name="backup_title">备份设置</string>
     <string name="backup_open">在手机上备份或恢复</string>
     <string name="backup_open_description">显示二维码，同一网络内的手机浏览器即可导出或导入 DiPlay 设置。离开页面后服务自动停止。</string>
@@ -913,6 +921,8 @@
     <string name="backup_import_invalid">这不是 DiPlay 设置备份文件。</string>
     <string name="settings_background_update_checks">在后台检查更新</string>
     <string name="settings_background_update_checks_description">DiPlay 每天会在 GitHub 上检查一次新版本，并显示在主屏幕上。未经你点击，绝不会下载。</string>
+    <string name="settings_update_offer_dialog">发现更新时弹窗提示</string>
+    <string name="settings_update_offer_dialog_description">每日检查发现新版本后，DiPlay 还会在自己的主屏幕上询问一次是否下载。CarPlay 运行或启动期间不会询问。DiPlay 不会检查车辆是否正在行驶。</string>
     <string name="setup_guide">设置向导</string>
     <string name="setup_guide_description">识别 DiLink 版本，选择连接方式，并开启适合你车辆的功能。</string>
     <string name="setup_step_of">第 %1$d 步，共 %2$d 步</string>
@@ -1069,6 +1079,8 @@
     <string name="settings_launcher_bubble_unlocked">位置已解锁</string>
     <string name="settings_launcher_bubble_hold_to_lock">长按 锁定</string>
     <string name="settings_launcher_bubble_hold_to_unlock">长按 解锁</string>
+    <string name="settings_video_lifecycle_guard">视频解码器交接保护（实验性）</string>
+    <string name="settings_video_lifecycle_guard_description">串行处理视频解码器启动与释放，原生操作忙碌时延后重复申请。无法取消已卡住的驱动调用。默认关闭，下次连接生效。</string>
 
     <string name="settings_hotspot_interface">热点网络接口（可选）</string>
     <string name="settings_hotspot_interface_description">仅用于把热点放在 Android 不认为是 Wi-Fi 热点的网络接口上的车机，例如部分吉利、领克及其它高通车机上的 eth0.3。留空则自动查找。</string>

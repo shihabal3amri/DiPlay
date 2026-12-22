@@ -181,6 +181,8 @@
     <string name="connect_when_diplay_opens">Подключать при открытии DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Подключать при повторном соединении выбранного iPhone</string>
     <string name="connect_when_iphone_bluetooth_connects_description">После пробуждения автомобиля открывать DiPlay и запускать беспроводной CarPlay при соединении выбранного iPhone по Bluetooth. Некоторые устройства ограничивают фоновый запуск.</string>
+    <string name="settings_bluetooth_auto_on">Включать Bluetooth автоматически</string>
+    <string name="settings_bluetooth_auto_on_description">Для головных устройств, которые выключают Bluetooth Android, пока автомобиль спит. Если при открытии DiPlay или запуске беспроводного CarPlay Bluetooth выключен, DiPlay включает его. Если вы сами выключите Bluetooth во время работы DiPlay, он останется выключенным до следующего пробуждения автомобиля или перезапуска DiPlay. На Android 13 и новее нужен ADB.</string>
     <string name="connect_with_usb">Подключить по USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Подключите iPhone кабелем USB</string>
     <string name="connecting_bluetooth">Подключение Bluetooth</string>
@@ -781,7 +783,13 @@
     <string name="update_install">Установить %1$s</string>
     <string name="update_failed">Не удалось обновить</string>
     <string name="update_available_home">Доступно обновление</string>
+    <string name="update_available_dialog_message">Доступен DiPlay %1$s. Загрузите его сейчас или установите позже в разделе «Настройки → О программе».</string>
     <string name="update_saved_to">Сохранено в %1$s</string>
+    <string name="update_installed_version">Установленная версия: %1$s</string>
+    <string name="update_latest_version">Последняя доступная версия: %1$s</string>
+    <string name="update_release_notes">Примечания к релизу:</string>
+    <string name="update_no_release_notes">Примечания к релизу отсутствуют.</string>
+    <string name="update_no_internet">Не удалось связаться с GitHub. Проверьте подключение к интернету и повторите попытку.</string>
     <string name="backup_title">Резервная копия настроек</string>
     <string name="backup_open">Резервная копия на телефоне</string>
     <string name="backup_open_description">Показывает QR-код, чтобы браузер телефона в той же сети мог экспортировать или импортировать настройки DiPlay. Сервис останавливается при выходе со страницы.</string>
@@ -794,6 +802,8 @@
     <string name="backup_import_invalid">Этот файл не является резервной копией настроек DiPlay.</string>
     <string name="settings_background_update_checks">Проверять обновления в фоне</string>
     <string name="settings_background_update_checks_description">Раз в сутки DiPlay проверяет GitHub на новую версию и показывает её на главном экране. Загрузка начинается только после вашего нажатия.</string>
+    <string name="settings_update_offer_dialog">Показывать диалог, когда найдено обновление</string>
+    <string name="settings_update_offer_dialog_description">Когда ежедневная проверка находит новую версию, DiPlay также один раз спрашивает на своём главном экране, загрузить ли её. Пока CarPlay работает или запускается, вопрос не появляется. DiPlay не проверяет, движется ли автомобиль.</string>
     <string name="setup_guide">Мастер настройки</string>
     <string name="setup_guide_description">Определите версию DiLink, выберите подключение и включите функции, подходящие вашему автомобилю.</string>
     <string name="setup_step_of">ШАГ %1$d ИЗ %2$d</string>
@@ -1013,6 +1023,8 @@
     <string name="settings_launcher_bubble_unlocked">Закрепление снято</string>
     <string name="settings_launcher_bubble_hold_to_lock">Удерживайте: закрепить</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Удерживайте: снять</string>
+    <string name="settings_video_lifecycle_guard">Защита жизненного цикла видеодекодера (экспериментально)</string>
+    <string name="settings_video_lifecycle_guard_description">Последовательно запускает и освобождает видеодекодеры, откладывая повторные запросы, пока занята нативная операция. Не может отменить зависший вызов драйвера. По умолчанию выключена; применяется при следующем подключении.</string>
 
     <string name="settings_hotspot_interface">Интерфейс точки доступа (необязательно)</string>
     <string name="settings_hotspot_interface_description">Только для головных устройств, которые держат точку доступа на сетевом интерфейсе, не считающемся в Android точкой доступа Wi-Fi, например eth0.3 на некоторых устройствах Geely, Lynk &amp; Co и других Qualcomm. Оставьте пустым для автоматического поиска.</string>

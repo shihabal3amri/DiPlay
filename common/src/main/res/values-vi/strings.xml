@@ -184,6 +184,8 @@
     <string name="connect_when_diplay_opens">Kết nối khi mở DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Kết nối khi iPhone đã chọn kết nối lại</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Sau khi xe khởi động, mở DiPlay và bắt đầu CarPlay không dây khi iPhone đã chọn kết nối qua Bluetooth. Một số hệ thống giải trí hạn chế khởi chạy ở chế độ nền.</string>
+    <string name="settings_bluetooth_auto_on">Tự động bật Bluetooth</string>
+    <string name="settings_bluetooth_auto_on_description">Dành cho hệ thống giải trí tắt Bluetooth của Android khi xe ở chế độ ngủ. Nếu Bluetooth đang tắt khi mở DiPlay hoặc khi bắt đầu CarPlay không dây, DiPlay sẽ bật Bluetooth. Nếu bạn tắt Bluetooth trong khi DiPlay đang chạy, Bluetooth vẫn tắt cho đến khi xe thoát khỏi chế độ ngủ hoặc DiPlay khởi động lại. Trên Android 13 trở lên cần ADB.</string>
     <string name="connect_with_usb">Kết nối bằng USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Kết nối iPhone bằng cáp USB</string>
     <string name="connecting_bluetooth">Đang kết nối Bluetooth</string>
@@ -924,7 +926,13 @@
     <string name="update_install">Cài đặt %1$s</string>
     <string name="update_failed">Cập nhật thất bại</string>
     <string name="update_available_home">Có bản cập nhật</string>
+    <string name="update_available_dialog_message">Đã có DiPlay %1$s. Hãy tải xuống ngay hoặc cài đặt sau trong Cài đặt → Giới thiệu.</string>
     <string name="update_saved_to">Đã lưu vào %1$s</string>
+    <string name="update_installed_version">Phiên bản đã cài đặt: %1$s</string>
+    <string name="update_latest_version">Phiên bản mới nhất hiện có: %1$s</string>
+    <string name="update_release_notes">Ghi chú phát hành:</string>
+    <string name="update_no_release_notes">Không có ghi chú phát hành.</string>
+    <string name="update_no_internet">DiPlay không thể kết nối tới GitHub. Hãy kiểm tra kết nối Internet rồi thử lại.</string>
     <string name="backup_title">Sao lưu cài đặt</string>
     <string name="backup_open">Sao lưu hoặc khôi phục trên điện thoại</string>
     <string name="backup_open_description">Hiện mã QR để trình duyệt trên điện thoại cùng mạng có thể xuất hoặc nhập cài đặt DiPlay. Dịch vụ sẽ dừng khi bạn rời trang này.</string>
@@ -937,6 +945,8 @@
     <string name="backup_import_invalid">Tệp này không phải bản sao lưu cài đặt DiPlay.</string>
     <string name="settings_background_update_checks">Kiểm tra cập nhật trong nền</string>
     <string name="settings_background_update_checks_description">Mỗi ngày một lần, DiPlay kiểm tra phiên bản mới trên GitHub và hiện nó trên màn hình chính. Ứng dụng không bao giờ tải xuống nếu bạn chưa nhấn.</string>
+    <string name="settings_update_offer_dialog">Hiện hộp thoại khi tìm thấy bản cập nhật</string>
+    <string name="settings_update_offer_dialog_description">Khi lần kiểm tra hằng ngày tìm thấy phiên bản mới, DiPlay cũng hỏi một lần trên màn hình chính của ứng dụng xem bạn có muốn tải xuống không. Ứng dụng không hỏi khi CarPlay đang chạy hoặc đang khởi động. Ứng dụng không kiểm tra xe có đang di chuyển hay không.</string>
     <string name="setup_guide">Hướng dẫn thiết lập</string>
     <string name="setup_guide_description">Tìm phiên bản DiLink, chọn cách kết nối và bật các tính năng phù hợp với xe của bạn.</string>
     <string name="setup_step_of">BƯỚC %1$d / %2$d</string>
@@ -1090,6 +1100,8 @@
     <string name="settings_launcher_bubble_unlocked">Đã mở khóa vị trí</string>
     <string name="settings_launcher_bubble_hold_to_lock">Giữ để khóa</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Giữ để mở khóa</string>
+    <string name="settings_video_lifecycle_guard">Bảo vệ vòng đời bộ giải mã video (thử nghiệm)</string>
+    <string name="settings_video_lifecycle_guard_description">Xử lý lần lượt việc khởi động và giải phóng bộ giải mã video, đồng thời hoãn các yêu cầu lặp lại khi một thao tác gốc đang bận. Không thể hủy một lệnh gọi trình điều khiển bị treo. Mặc định tắt; áp dụng ở lần kết nối tiếp theo.</string>
     <string name="settings_hotspot_interface">Giao diện mạng điểm phát sóng (tùy chọn)</string>
     <string name="settings_hotspot_interface_description">Chỉ dành cho hệ thống giải trí chạy điểm phát sóng trên giao diện mạng mà Android không nhận là điểm phát sóng Wi-Fi, ví dụ eth0.3 trên một số xe Geely, Lynk &amp; Co và các thiết bị Qualcomm khác. Để trống để tự động tìm.</string>
     <string name="settings_existing_wifi_interface">Giao diện mạng (tùy chọn)</string>

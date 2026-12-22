@@ -177,6 +177,8 @@
     <string name="connect_when_diplay_opens">DiPlay açıldığında bağlan</string>
     <string name="connect_when_iphone_bluetooth_connects">Seçilen iPhone yeniden bağlandığında bağlan</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Araç uyandıktan sonra, seçilen iPhone Bluetooth üzerinden bağlandığında DiPlay\'i açın ve kablosuz CarPlay\'i başlatın. Bazı ana üniteler arka planda başlatmayı kısıtlar.</string>
+    <string name="settings_bluetooth_auto_on">Bluetooth\'u otomatik olarak aç</string>
+    <string name="settings_bluetooth_auto_on_description">Araç uykudayken Android Bluetooth\'unu kapatan ana üniteler için. DiPlay açıldığında veya kablosuz CarPlay başladığında Bluetooth kapalıysa DiPlay onu açar. DiPlay çalışırken Bluetooth\'u kapatırsanız araç uykudan uyanana veya DiPlay yeniden başlayana kadar kapalı kalır. Android 13 ve daha yenisinde ADB gerekir.</string>
     <string name="connect_with_usb">USB ile bağlan</string>
     <string name="connect_your_iphone_with_a_usb_cable">iPhone\'unuzu bir USB kablosuyla bağlayın</string>
     <string name="connecting_bluetooth">Bluetooth bağlanıyor</string>
@@ -901,7 +903,13 @@
     <string name="update_install">%1$s Yükle</string>
     <string name="update_failed">Güncelleme başarısız oldu</string>
     <string name="update_available_home">Güncelleme mevcut</string>
+    <string name="update_available_dialog_message">DiPlay %1$s kullanıma sunuldu. Şimdi indirin veya daha sonra Ayarlar → Hakkında bölümünden yükleyin.</string>
     <string name="update_saved_to">%1$s konumuna kaydedildi</string>
+    <string name="update_installed_version">Yüklü sürüm: %1$s</string>
+    <string name="update_latest_version">Mevcut en son sürüm: %1$s</string>
+    <string name="update_release_notes">Sürüm notları:</string>
+    <string name="update_no_release_notes">Sürüm notu yok.</string>
+    <string name="update_no_internet">DiPlay GitHub\'a ulaşamadı. İnternet bağlantısını kontrol edip tekrar deneyin.</string>
     <string name="backup_title">Ayarları yedekle</string>
     <string name="backup_open">Bir telefonda yedekle veya geri yükle</string>
     <string name="backup_open_description">Aynı ağdaki bir telefon tarayıcısının DiPlay ayarlarını dışa veya içe aktarabilmesi için bir QR kodu gösterin. Sayfadan ayrıldığınızda hizmet durur.</string>
@@ -914,6 +922,8 @@
     <string name="backup_import_invalid">Bu dosya bir DiPlay ayar yedeği değildir.</string>
     <string name="settings_background_update_checks">Arka planda güncellemeleri kontrol et</string>
     <string name="settings_background_update_checks_description">DiPlay günde bir kez GitHub\'da yeni bir sürüm olup olmadığını kontrol eder ve bunu ana ekranda gösterir. Siz dokunmadan asla indirme yapmaz.</string>
+    <string name="settings_update_offer_dialog">Güncelleme bulunduğunda iletişim kutusu göster</string>
+    <string name="settings_update_offer_dialog_description">Günlük kontrol yeni bir sürüm bulduğunda DiPlay, ana ekranında bunu indirmek isteyip istemediğinizi de bir kez sorar. CarPlay çalışırken veya başlatılırken sormaz. Aracın hareket edip etmediğini kontrol etmez.</string>
     <string name="setup_guide">Kurulum kılavuzu</string>
     <string name="setup_guide_description">DiLink sürümünüzü bulun, bir bağlantı seçin ve aracınıza uygun özellikleri açın.</string>
     <string name="setup_step_of">ADIM %1$d / %2$d</string>
@@ -1051,6 +1061,8 @@
     <string name="settings_launcher_bubble_unlocked">Yerin kilidi açıldı</string>
     <string name="settings_launcher_bubble_hold_to_lock">Kilitlemek için basılı tutun</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Kilidi açmak için basılı tutun</string>
+    <string name="settings_video_lifecycle_guard">Video kod çözücü yaşam döngüsü koruması (deneysel)</string>
+    <string name="settings_video_lifecycle_guard_description">Video kod çözücülerinin başlatılmasını ve serbest bırakılmasını sırayla işler, yerel bir işlem meşgulken tekrarlanan istekleri erteler. Takılmış bir sürücü çağrısını iptal edemez. Varsayılan olarak kapalıdır; sonraki bağlantıda uygulanır.</string>
     <string name="settings_hotspot_interface">Erişim noktası arayüzü (isteğe bağlı)</string>
     <string name="settings_hotspot_interface_description">Yalnızca erişim noktasını Android\'in Wi-Fi erişim noktası olarak bildirmediği bir ağ arayüzünde (örneğin bazı Geely, Lynk &amp; Co ve diğer Qualcomm ünitelerinde eth0.3) çalıştıran ana üniteler içindir. Otomatik bulmak için boş bırakın.</string>
     <string name="wifi_direct_refused_beside_hotspot">Araç erişim noktası açık ve Wi-Fi Direct onun yanında başlatılamıyor</string>

@@ -2,6 +2,7 @@ package com.shilapi.xcertplay
 
 import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.airplay.AirPlayPeerDiagnostics
+import com.shilapi.xcertplay.airplay.StreamEndDiagnostics
 import com.shilapi.xcertplay.hud.GearUnreadable
 import com.shilapi.xcertplay.hud.NavigationOutputLines
 import com.shilapi.xcertplay.hud.NavigationOutputLog
@@ -11,6 +12,7 @@ import com.shilapi.xcertplay.media.MusicVolume
 import com.shilapi.xcertplay.network.ManualHotspotLines
 import com.shilapi.xcertplay.network.WifiStationLines
 import com.shilapi.xcertplay.orchestration.CarPlayController
+import com.shilapi.xcertplay.orchestration.ConnectionDiagnosticLines
 import com.shilapi.xcertplay.orchestration.VideoInCarDiagnostics
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -64,6 +66,18 @@ class ReportEvidenceRedactionTest {
             listOf(watching(), unavailable("SecurityException"), connected(1, 1), disconnected(1, 95, 0),
                 flags(1, true, true, true, true), flags(2, null, null, null, null))
                 .forEach { add("${CarPlayController.CONNECTION_DIAGNOSTIC_PREFIX} attempt=3 run=1 phase=CONTROL $it") }
+        }
+        // #1392, #1408
+        with(ConnectionDiagnosticLines) {
+            add(wirelessFamilyAfterFailure("IPv4", "IPv6", eventConnectionMissing = true, proven = null, earlierFailures = 0))
+            add(wirelessFamilyAfterFailure("IPv4", "IPv4", eventConnectionMissing = false, proven = "IPv4", earlierFailures = 1))
+            add(wirelessFamilyProven("IPv6", "IPv4"))
+            add(wirelessFamilyProven("IPv6", null))
+        }
+        with(StreamEndDiagnostics) {
+            add(sessionPorts(41155, 45123, 38544))
+            add(sessionPorts(41155, 45123, null))
+            add(eventConnectionMissing(41155, 30_108))
         }
         // #1177
         add(MediaClockTrimLines.measured(47_822, 48_000, 13_296))

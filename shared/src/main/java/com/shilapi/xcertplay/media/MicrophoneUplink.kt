@@ -58,8 +58,15 @@ internal class MicrophoneUplink(
     private val audioMode: () -> Int? = { audioManager?.mode },
     /** The clock of a call's [MicrophoneCaptureCheck], so tests can run a recorder slower than real time. */
     private val captureCheckClock: () -> Long = System::nanoTime,
+    /**
+     * Ends communication mode for this call while the given check still holds, and tells whether the head unit is
+     * back in normal mode; see [nextCaptureStep].
+     */
+    private val leaveCommunicationMode: (stillRecording: () -> Boolean) -> Boolean = { false },
 ) : Closeable {
     private val running = AtomicBoolean(false)
+    /** The stream ended, so a start that comes late must not record: nothing would stop it again (#1442). */
+    @Volatile private var closed = false
     private val stats = MicrophoneCaptureStats(config, report = { message ->
         Log.i(TAG, message)
         onDiagnostic(message)
@@ -89,9 +96,19 @@ internal class MicrophoneUplink(
     private var captureSourceChanged = false
     /** The call left VOICE_COMMUNICATION because it recorded too slowly or silently; see [leaveRejectedRecognitionSource]. */
     private var communicationCaptureFailed = false
+    /** [afterCaptureCheck] has spent its attempt to leave communication mode. */
+    private var modeChangeTried = false
+    /** The call left communication mode, so it records like one on the media output: MIC without platform effects. */
+    private var leftCommunicationMode = false
 
+    /** False when capture could not start, and always after [close]. */
     fun start(): Boolean {
         if (!running.compareAndSet(false, true)) return true
+        // After the line above: a close() that this misses finds capture running and stops it.
+        if (closed) {
+            running.set(false)
+            return false
+        }
 
         val channelMask = if (config.channels >= 2) {
             AndroidAudioFormat.CHANNEL_IN_STEREO
@@ -567,10 +584,11 @@ internal class MicrophoneUplink(
     /**
      * Acts on a call's [MicrophoneCaptureCheck] (#1172) and returns the recorder to carry on with: [current], or a
      * new one that [recover] built, or null when capture ends. A recorder that is slow, or silent once the stream
-     * was already rebuilt for a bad check, is rebuilt at most twice per stream, so a call never loops: first at [VOCODER_RATE] from the same source, which is what the
-     * #1172 recorder delivered anyway, then once from [captureFallbackSource] at the stream's rate, as Siri records
-     * on that unit. A step that does not apply is skipped, and each rebuild counts toward [MAX_RECOVERY_ATTEMPTS].
-     * Every check reports one 'capture check' line with its verdict and action.
+     * was already rebuilt for a bad check, is rebuilt at most three times per stream, so a call never loops: first at
+     * [VOCODER_RATE] from the same source, which is what the #1172 recorder delivered anyway, then once from
+     * [captureFallbackSource] at the stream's rate, as Siri records on that unit, and last outside communication mode
+     * (see [mayLeaveCommunicationMode]). A step that does not apply is skipped, and each rebuild counts toward
+     * [MAX_RECOVERY_ATTEMPTS]. Every check reports one 'capture check' line with its verdict and action.
      */
     private fun afterCaptureCheck(current: MicrophoneRecorder, result: MicrophoneCaptureCheck.Result): MicrophoneRecorder? {
         // Some units record exact zeros at full rate for the first seconds of a call (#1279), so silence acts only
@@ -580,7 +598,7 @@ internal class MicrophoneUplink(
             MicrophoneCaptureCheck.Verdict.SLOW -> true
             MicrophoneCaptureCheck.Verdict.SILENT -> vocoderRateTried
         }
-        val step = if (actionable) nextCaptureStep() else null
+        val step = if (actionable) nextCaptureStep(result) else null
         stats.captureCheck(result, nextSource = step?.source, nextCaptureRate = step?.rate)
         if (step == null) return current
         Log.w(TAG, "microphone call capture ${result.verdict.label} at ${result.realtimePercent}% of real time; " +
@@ -596,7 +614,7 @@ internal class MicrophoneUplink(
 
     private class CaptureStep(val source: Int, val rate: Int)
 
-    private fun nextCaptureStep(): CaptureStep? {
+    private fun nextCaptureStep(result: MicrophoneCaptureCheck.Result): CaptureStep? {
         if (recoveryAttempts >= MAX_RECOVERY_ATTEMPTS) return null
         if (!vocoderRateTried) {
             vocoderRateTried = true
@@ -607,8 +625,28 @@ internal class MicrophoneUplink(
             captureSourceChanged = true
             captureFallbackSource()?.let { return CaptureStep(it, config.sampleRate) }
         }
+        if (!modeChangeTried && mayLeaveCommunicationMode(result)) {
+            modeChangeTried = true
+            leftCommunicationMode = leaveCommunicationMode(running::get)
+            // Still in the mode, because another process holds it too: a new recorder there would be no better.
+            if (leftCommunicationMode) return CaptureStep(MediaRecorder.AudioSource.MIC, config.sampleRate)
+        }
         return null
     }
+
+    /**
+     * The #1172 call that went through every earlier step recorded only zeros, at a sixth of the stream's rate, from
+     * both sources in communication mode, and calls there that never entered it recorded normally from MIC. Leaving
+     * the mode can change how the far end is played, so it is only for a call whose recorder now in use is slow and has
+     * not delivered a single sound. Sound from the call's earlier recorders does not count: another call on that head
+     * unit had broken sound first and only zeros later. A recorder that delivers any sound, however slowly, and one
+     * that delivers zeros at full rate (#1279) keep the mode, as do Geely/Lynk firmware, which only records from
+     * VOICE_COMMUNICATION, and the car's phone audio state.
+     */
+    private fun mayLeaveCommunicationMode(result: MicrophoneCaptureCheck.Result): Boolean =
+        result.verdict == MicrophoneCaptureCheck.Verdict.SLOW && result.peak == 0 &&
+            result.audioMode == AudioManager.MODE_IN_COMMUNICATION &&
+            !speakerphoneCall && !geelyHeadUnit() && !carPhoneState()
 
     /**
      * The source after a call's recorder stayed slow or silent: VOICE_RECOGNITION, which recorded Siri at full rate
@@ -655,7 +693,9 @@ internal class MicrophoneUplink(
     private fun install(next: MicrophoneRecorder): Boolean {
         if (!running.get()) return false
         recorder = next
-        if (config.audioType == TELEPHONY && !speakerphoneCall) effects = voiceEffects(next.audioSessionId)
+        if (config.audioType == TELEPHONY && !speakerphoneCall && !leftCommunicationMode) {
+            effects = voiceEffects(next.audioSessionId)
+        }
         return true
     }
 
@@ -782,6 +822,7 @@ internal class MicrophoneUplink(
     }
 
     override fun close() {
+        closed = true
         if (!running.compareAndSet(true, false)) {
             release()
             return

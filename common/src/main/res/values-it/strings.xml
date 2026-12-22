@@ -181,6 +181,8 @@
     <string name="connect_when_diplay_opens">Connetti all’apertura di DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Connetti quando l’iPhone selezionato si riconnette</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Dopo l’accensione dell’auto, apri DiPlay e avvia CarPlay wireless quando l’iPhone selezionato si connette via Bluetooth. Alcune head unit limitano l’avvio in background.</string>
+    <string name="settings_bluetooth_auto_on">Attiva il Bluetooth automaticamente</string>
+    <string name="settings_bluetooth_auto_on_description">Per le head unit che spengono il Bluetooth di Android mentre l’auto è in standby. Se il Bluetooth è spento quando DiPlay si apre o CarPlay wireless si avvia, DiPlay lo attiva. Se spegni il Bluetooth mentre DiPlay è in esecuzione, resta spento finché l’auto non esce dallo standby o DiPlay non si riavvia. Su Android 13 e versioni successive è necessario ADB.</string>
     <string name="connect_with_usb">Connetti via USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Collega l’iPhone con un cavo USB</string>
     <string name="connecting_bluetooth">Connessione Bluetooth in corso</string>
@@ -917,7 +919,13 @@
     <string name="update_install">Installa %1$s</string>
     <string name="update_failed">Aggiornamento non riuscito</string>
     <string name="update_available_home">Aggiornamento disponibile</string>
+    <string name="update_available_dialog_message">DiPlay %1$s è disponibile. Scaricalo ora o installalo più tardi in Impostazioni → Info.</string>
     <string name="update_saved_to">Salvato in %1$s</string>
+    <string name="update_installed_version">Versione installata: %1$s</string>
+    <string name="update_latest_version">Ultima versione disponibile: %1$s</string>
+    <string name="update_release_notes">Note di rilascio:</string>
+    <string name="update_no_release_notes">Nessuna nota di rilascio disponibile.</string>
+    <string name="update_no_internet">DiPlay non è riuscito a raggiungere GitHub. Controlla la connessione a Internet e riprova.</string>
     <string name="backup_title">Backup delle impostazioni</string>
     <string name="backup_open">Backup o ripristino su un telefono</string>
     <string name="backup_open_description">Mostra un codice QR così il browser di un telefono sulla stessa rete può esportare o importare le impostazioni di DiPlay. Il servizio si ferma quando lasci la pagina.</string>
@@ -930,6 +938,8 @@
     <string name="backup_import_invalid">Questo file non è un backup delle impostazioni di DiPlay.</string>
     <string name="settings_background_update_checks">Controlla gli aggiornamenti in background</string>
     <string name="settings_background_update_checks_description">Una volta al giorno, DiPlay controlla su GitHub se c’è una nuova versione e la mostra nella schermata Home. Non scarica mai nulla senza un tuo tocco.</string>
+    <string name="settings_update_offer_dialog">Mostra una finestra di dialogo quando viene trovato un aggiornamento</string>
+    <string name="settings_update_offer_dialog_description">Quando il controllo giornaliero trova una nuova versione, DiPlay chiede anche una volta, nella sua schermata Home, se vuoi scaricarla. Non lo chiede mentre CarPlay è in funzione o si sta avviando. Non controlla se l’auto è in movimento.</string>
     <string name="setup_guide">Guida alla configurazione</string>
     <string name="setup_guide_description">Trova la tua versione di DiLink, scegli una connessione e attiva le funzioni adatte alla tua auto.</string>
     <string name="setup_step_of">PASSO %1$d DI %2$d</string>
@@ -1116,6 +1126,8 @@
     <string name="settings_wifi_direct_unavailable">Non disponibile</string>
     <string name="settings_wifi_direct_unsupported_help">In Configurazione connessione scegli Hotspot integrato dell’auto o Wi-Fi esistente / Stessa LAN, poi riprova.</string>
     <string name="wired_teardown_pending">La pulizia USB è ancora in corso. Scollega l’iPhone, attendi e tocca «%1$s».</string>
+    <string name="settings_video_lifecycle_guard">Protezione dell’avvio e del rilascio del decoder video (sperimentale)</string>
+    <string name="settings_video_lifecycle_guard_description">Esegue in sequenza l’avvio e il rilascio dei decoder video; rinvia i tentativi ripetuti quando un’operazione nativa è occupata. Non può annullare una chiamata bloccata nel driver. Disattivata per impostazione predefinita; si applica alla prossima connessione.</string>
     <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
     <string name="settings_cluster_song_artist">Mostra l’artista nella scheda musicale del cruscotto</string>
     <string name="settings_cluster_song_artist_hint">Modifica solo la scheda musicale del cruscotto. Le informazioni multimediali Android conservano l’artista. Si applica subito.</string>

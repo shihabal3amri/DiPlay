@@ -183,6 +183,8 @@
     <string name="connect_when_diplay_opens">DiPlay를 열 때 연결</string>
     <string name="connect_when_iphone_bluetooth_connects">선택한 iPhone이 다시 연결되면 연결</string>
     <string name="connect_when_iphone_bluetooth_connects_description">차량이 깨어난 후 DiPlay를 열고, 선택한 iPhone이 Bluetooth로 연결되면 무선 CarPlay를 시작합니다. 일부 헤드 유닛은 백그라운드 실행을 제한합니다.</string>
+    <string name="settings_bluetooth_auto_on">Bluetooth 자동으로 켜기</string>
+    <string name="settings_bluetooth_auto_on_description">차량이 절전 상태일 때 Android Bluetooth를 끄는 헤드 유닛용입니다. DiPlay를 열거나 무선 CarPlay를 시작할 때 Bluetooth가 꺼져 있으면 DiPlay가 켭니다. DiPlay가 실행 중일 때 Bluetooth를 끄면 차량이 절전 상태에서 깨어나거나 DiPlay가 다시 시작될 때까지 꺼진 상태로 유지됩니다. Android 13 이상에서는 ADB가 필요합니다.</string>
     <string name="connect_with_usb">USB로 연결</string>
     <string name="connect_your_iphone_with_a_usb_cable">USB 케이블로 iPhone 연결</string>
     <string name="connecting_bluetooth">Bluetooth 연결 중</string>
@@ -932,7 +934,13 @@
     <string name="update_install">%1$s 설치</string>
     <string name="update_failed">업데이트 실패</string>
     <string name="update_available_home">업데이트 사용 가능</string>
+    <string name="update_available_dialog_message">DiPlay %1$s 버전을 사용할 수 있습니다. 지금 다운로드하거나 나중에 설정 → 정보에서 설치하세요.</string>
     <string name="update_saved_to">%1$s에 저장됨</string>
+    <string name="update_installed_version">설치된 버전: %1$s</string>
+    <string name="update_latest_version">사용 가능한 최신 버전: %1$s</string>
+    <string name="update_release_notes">릴리스 노트:</string>
+    <string name="update_no_release_notes">릴리스 노트가 없습니다.</string>
+    <string name="update_no_internet">GitHub에 연결하지 못했습니다. 인터넷 연결을 확인한 후 다시 시도하세요.</string>
     <string name="backup_title">설정 백업</string>
     <string name="backup_open">휴대전화에서 백업 또는 복원</string>
     <string name="backup_open_description">같은 네트워크에 연결된 휴대전화 브라우저에서 DiPlay 설정을 내보내거나 가져올 수 있도록 QR 코드를 표시합니다. 페이지를 나가면 서비스가 중지됩니다.</string>
@@ -945,6 +953,8 @@
     <string name="backup_import_invalid">이 파일은 DiPlay 설정 백업 파일이 아닙니다.</string>
     <string name="settings_background_update_checks">백그라운드에서 업데이트 확인</string>
     <string name="settings_background_update_checks_description">DiPlay가 하루에 한 번 GitHub에서 새 버전을 확인해 홈 화면에 표시합니다. 탭하지 않으면 다운로드하지 않습니다.</string>
+    <string name="settings_update_offer_dialog">업데이트를 찾으면 대화상자 표시</string>
+    <string name="settings_update_offer_dialog_description">하루 한 번의 확인에서 새 버전을 찾으면 DiPlay가 홈 화면에서 다운로드할지 한 번 묻습니다. CarPlay가 실행 중이거나 시작 중일 때는 묻지 않습니다. 차량이 움직이고 있는지는 확인하지 않습니다.</string>
     <string name="setup_guide">설정 안내</string>
     <string name="setup_guide_description">DiLink 버전을 확인하고 연결 방식을 선택한 뒤 차량에 맞는 기능을 켜세요.</string>
     <string name="setup_step_of">%1$d/%2$d단계</string>
@@ -1071,6 +1081,8 @@
     <string name="settings_launcher_bubble_unlocked">위치 잠금 해제됨</string>
     <string name="settings_launcher_bubble_hold_to_lock">길게 눌러 잠그기</string>
     <string name="settings_launcher_bubble_hold_to_unlock">길게 눌러 잠금 해제</string>
+    <string name="settings_video_lifecycle_guard">동영상 디코더 수명 주기 보호 (실험 기능)</string>
+    <string name="settings_video_lifecycle_guard_description">동영상 디코더의 시작과 해제를 차례로 처리하고, 네이티브 작업이 진행 중일 때는 반복 요청을 미룹니다. 멈춘 드라이버 호출은 취소할 수 없습니다. 기본값은 꺼짐이며 다음 연결부터 적용됩니다.</string>
     <string name="settings_hotspot_interface">핫스팟 인터페이스(선택 사항)</string>
     <string name="settings_hotspot_interface_description">일부 Geely, Lynk &amp; Co 및 기타 Qualcomm 장치의 eth0.3처럼 Android가 Wi-Fi 핫스팟으로 보고하지 않는 네트워크 인터페이스에서 핫스팟을 실행하는 헤드 유닛에만 사용합니다. 비워 두면 자동으로 찾습니다.</string>
     <string name="settings_existing_wifi_interface">네트워크 인터페이스(선택 사항)</string>
