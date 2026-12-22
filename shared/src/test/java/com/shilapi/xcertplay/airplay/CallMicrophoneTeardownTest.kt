@@ -67,6 +67,8 @@ class CallMicrophoneTeardownTest {
 
             awaitTrue(diagnostics) { diagnostics.any { it.startsWith("Microphone: start type=telephony ") } }
             awaitTrue(diagnostics) { diagnostics.any { it.startsWith("Microphone: stats ") && it.endsWith("ended=true") } }
+            // The capture thread writes its stats line before the worker has released the recorder and restored the mode.
+            assertTrue(diagnostics.joinToString("\n"), sink.awaitMicrophoneWork())
             assertEquals(AudioManager.MODE_NORMAL, context.getSystemService(AudioManager::class.java).mode)
         } finally {
             SlowCallModeAudioManager.entered.countDown()
