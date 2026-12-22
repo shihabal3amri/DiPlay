@@ -1,0 +1,16 @@
+<resources>
+    <string name="maphost_title">المشغّل الخاص بي</string>
+    <string name="maphost_smaller">أصغر</string>
+    <string name="maphost_larger">أكبر</string>
+    <string name="maphost_stopped">توقف DiPlay. في انتظار عودته للعمل</string>
+    <string name="maphost_not_installed">تطبيق DiPlay غير مثبّت</string>
+    <string name="maphost_connecting">جارٍ الاتصال بـ %1$s</string>
+    <string name="maphost_refused">رفض DiPlay الاتصال</string>
+    <string name="maphost_requesting">جارٍ طلب الخريطة من DiPlay</string>
+    <string name="maphost_missing">لم يرسل DiPlay أي خريطة</string>
+    <string name="maphost_disabled">شغّل «مشاركة الخريطة المباشرة مع المشغّلات الأخرى» في DiPlay</string>
+    <string name="maphost_unsupported">وحدة القيادة هذه قديمة (يلزم Android 11 أو أحدث)</string>
+    <string name="maphost_error">تعذّر على DiPlay عرض الخريطة: %1$s</string>
+    <string name="maphost_live">خريطة مباشرة من DiPlay. اضغط عليها لفتح CarPlay.</string>
+    <string name="maphost_waiting">الخريطة متصلة، بانتظار CarPlay</string>
+</resources>
