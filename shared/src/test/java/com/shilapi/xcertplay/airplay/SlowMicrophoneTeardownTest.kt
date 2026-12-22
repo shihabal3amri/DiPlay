@@ -89,7 +89,7 @@ class SlowMicrophoneTeardownTest {
         // The rest of the stop still happens, after the answer. #1172's recorder took 11 s; this one takes over 1 s.
         Thread.sleep(1_100)
         Held.letGo()
-        awaitTrue { diagnostics.any { it.startsWith("Audio: mode restored") } }
+        assertTrue(log(), sink.awaitMicrophoneWork())
         assertTrue(log(), "record 1 released" in Held.events)
         assertTrue(log(), diagnostics.any { it.startsWith("Microphone: stats ") && it.endsWith("ended=true") })
         assertEquals(AudioManager.MODE_NORMAL, mode())
@@ -109,7 +109,8 @@ class SlowMicrophoneTeardownTest {
         assertEquals("the call's mode is still in force", AudioManager.MODE_IN_COMMUNICATION, mode())
 
         Held.letGo()
-        awaitTrue { mode() == AudioManager.MODE_NORMAL }
+        assertTrue(log(), sink.awaitMicrophoneWork())
+        assertEquals(AudioManager.MODE_NORMAL, mode())
         assertTrue(log(), "record 1 released" in Held.events)
     }
 
@@ -123,16 +124,19 @@ class SlowMicrophoneTeardownTest {
         askForCall(2)
         Thread.sleep(300)
         assertFalse(log(), Held.events.any { it == "record 2 start" })
-        assertEquals(log(), 1, diagnostics.count { it.startsWith("Audio: mode entered communication") })
+        assertEquals(log(), listOf("mode 3"), Held.events.filter { it.startsWith("mode ") })
 
         Held.letGo()
         awaitTrue { "record 2 start" in Held.events }
         val events = Held.events.toList()
         assertTrue(log(), events.indexOf("record 1 released") < events.indexOf("record 2 start"))
-        assertTrue(log(), events.indexOf("mode 0") < events.lastIndexOf("mode 3"))
+        // A start that ran during the old stop would find the old call's mode still set and not enter it again;
+        // the old call's restore would then leave the new call recording in normal mode.
+        assertEquals(log(), listOf("mode 3", "mode 0", "mode 3"), events.filter { it.startsWith("mode ") })
         assertEquals("the new call holds the mode", AudioManager.MODE_IN_COMMUNICATION, mode())
     }
 
+    /** The restore holds the sink's audio mode lock while it waits, so that lock keeps this order as well as the queue. */
     @Test fun theNextCallEntersCommunicationModeOnlyAfterThePreviousCallGaveItBack() {
         startCall(1)
         Held.holdModeRestore()
