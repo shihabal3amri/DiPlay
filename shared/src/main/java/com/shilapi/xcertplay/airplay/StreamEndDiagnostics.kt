@@ -62,6 +62,17 @@ object StreamEndDiagnostics {
 
     fun eventConnectionClosed(reason: String): String = "airplay event connection closed reason=$reason"
 
+    /**
+     * The ports the session SETUP gave the iPhone. The event port is TCP, the other two are UDP. A firewall on
+     * the head unit that drops them leaves the iPhone waiting after SETUP (#1408).
+     */
+    fun sessionPorts(event: Any?, timing: Any?, keepAlive: Any?): String =
+        "airplay SETUP ports event=$event timing=$timing keepAlive=${keepAlive ?: "none"}"
+
+    /** The control connection ended, but not by DiPlay, before the iPhone had connected to [eventPort]. */
+    fun eventConnectionMissing(eventPort: Int, waitedMillis: Long): String =
+        "airplay control ended without an event connection eventPort=$eventPort waitedMs=$waitedMillis"
+
     private fun errorClass(error: Throwable): String =
         error.javaClass.simpleName.ifEmpty { error.javaClass.name.substringAfterLast('.') }
             .take(MAX_CLASS_CHARS).replace(unsafeClassChars, "?")

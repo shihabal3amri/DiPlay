@@ -119,6 +119,14 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Bộ thu CarPlay độc lập cho hệ thống giải trí Android. Kết nối có dây và không dây chạy trên hệ thống giải trí, với xác thực cục bộ. iPhone thông thường có thể kết nối mà không cần jailbreak, máy Mac, dongle hay đăng nhập.\n\nBản xem trước này dùng danh tính phụ kiện thử nghiệm. Khả năng tương thích với mọi iPhone và hệ thống giải trí vẫn đang được thử nghiệm. Đây không phải sản phẩm được Apple chứng nhận.</string>
     <string name="android_9_compatibility">Tương thích Android 9</string>
     <string name="app_permissions">Quyền ứng dụng</string>
+    <string name="settings_permissions">Quyền</string>
+    <string name="settings_permissions_summary">Mọi quyền DiPlay cần, ở một nơi. Công tắc tính năng vẫn nằm trong tính năng của nó.</string>
+    <string name="settings_permission_overlay_missing">Hiển thị trên các ứng dụng khác: chưa cho phép.</string>
+    <string name="settings_permission_overlay_open">Cho phép hiển thị trên các ứng dụng khác</string>
+    <string name="settings_permission_accessibility_missing">Dịch vụ hỗ trợ tiếp cận đang tắt. Không thể tự động xác nhận lời nhắc USB.</string>
+    <string name="settings_permission_grant_adb_hint">Cấp quyền hỗ trợ tiếp cận, Quyền truy cập dữ liệu sử dụng và hiển thị trên các ứng dụng khác qua ADB cục bộ. Cài đặt hệ thống và quyền ứng dụng dùng các nút ở trên.</string>
+    <string name="settings_permission_grant_adb">Cấp quyền qua ADB</string>
+    <string name="settings_permission_open">Mở Quyền</string>
     <string name="app_settings">Cài đặt ứng dụng</string>
     <string name="apply_and_reconnect">Áp dụng và kết nối lại</string>
     <string name="audio">Âm thanh</string>
@@ -176,6 +184,8 @@
     <string name="connect_when_diplay_opens">Kết nối khi mở DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Kết nối khi iPhone đã chọn kết nối lại</string>
     <string name="connect_when_iphone_bluetooth_connects_description">Sau khi xe khởi động, mở DiPlay và bắt đầu CarPlay không dây khi iPhone đã chọn kết nối qua Bluetooth. Một số hệ thống giải trí hạn chế khởi chạy ở chế độ nền.</string>
+    <string name="settings_bluetooth_auto_on">Tự động bật Bluetooth</string>
+    <string name="settings_bluetooth_auto_on_description">Dành cho hệ thống giải trí tắt Bluetooth của Android khi xe ở chế độ ngủ. Nếu Bluetooth đang tắt khi mở DiPlay hoặc khi bắt đầu CarPlay không dây, DiPlay sẽ bật Bluetooth. Nếu bạn tắt Bluetooth trong khi DiPlay đang chạy, Bluetooth vẫn tắt cho đến khi xe thoát khỏi chế độ ngủ hoặc DiPlay khởi động lại. Trên Android 13 trở lên cần ADB.</string>
     <string name="connect_with_usb">Kết nối bằng USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Kết nối iPhone bằng cáp USB</string>
     <string name="connecting_bluetooth">Đang kết nối Bluetooth</string>
@@ -693,6 +703,7 @@
     <string name="hotspot_control_timeout">Hết thời gian chờ điểm phát sóng của xe. Hãy mở điểm phát sóng trong cài đặt xe.</string>
     <string name="hotspot_control_failed">Xe không thể khởi động điểm phát sóng. Hãy mở điểm phát sóng trong cài đặt xe.</string>
     <string name="byd_adb_features">Tính năng BYD · cần ADB</string>
+    <string name="settings_car_hotspot_adb">Điểm phát sóng của xe qua ADB</string>
     <string name="location_reporting_reconnects">Thay đổi cài đặt này sẽ kết nối lại phiên CarPlay đang hoạt động.</string>
     <string name="diagnostic_report_saved_in_app">Báo cáo của bạn đã được lưu riêng trong DiPlay vì không có vị trí lưu công khai. Hãy chia sẻ hoặc xem báo cáo ở đây. Không có gì được gửi tự động.</string>
     <string name="diagnostic_report_saved_to_path">Báo cáo của bạn đã được lưu vào:\n%1$s\n\nBạn cũng có thể chia sẻ hoặc xem báo cáo ở đây. Không có gì được gửi tự động.</string>
@@ -800,7 +811,7 @@
     <string name="settings_car_bluetooth_audio">Âm thanh CarPlay qua Bluetooth của xe (thử nghiệm)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay không cung cấp âm thanh CarPlay cho iPhone, nên nhạc, dẫn đường và cuộc gọi sẽ đi qua kết nối Bluetooth của iPhone với xe. Giữ iPhone ghép nối với xe và chọn Bluetooth làm nguồn âm thanh của xe. Nếu âm thanh lại phát trên iPhone, hãy tắt tùy chọn này. Trong phiên đang hoạt động, áp dụng thay đổi này sẽ kết nối lại CarPlay.</string>
     <string name="settings_car_music_link_drop">Ngắt nhạc Bluetooth của xe khi dùng CarPlay (thử nghiệm)</string>
-    <string name="settings_car_music_link_drop_description">Trên một số đầu xe, kết nối nhạc Bluetooth riêng của xe với iPhone sẽ tạm dừng nhạc CarPlay ngay khi nhạc bắt đầu. Khi bật, DiPlay chỉ ngắt kết nối nhạc đó với iPhone của phiên này trong lúc CarPlay chạy và thử kết nối lại khi CarPlay kết thúc; trên một số đầu xe việc này không thực hiện được, và nhạc Bluetooth của xe có thể vẫn tắt sau khi CarPlay kết thúc. Cuộc gọi qua Bluetooth của xe và việc ghép nối vẫn giữ nguyên. Không làm gì khi âm thanh CarPlay phát qua Bluetooth của xe. Khi kết nối bằng cáp, DiPlay dùng iPhone đã chọn trong DiPlay. Áp dụng ở lần kết nối tiếp theo.</string>
+    <string name="settings_car_music_link_drop_description">Trên một số đầu xe, kết nối nhạc Bluetooth riêng của xe với iPhone sẽ tạm dừng nhạc CarPlay ngay khi nhạc bắt đầu. Khi bật, DiPlay chỉ ngắt kết nối nhạc đó với iPhone của phiên này trong lúc CarPlay chạy và thử kết nối lại khi CarPlay kết thúc; trên một số đầu xe việc này không thực hiện được, và nhạc Bluetooth của xe có thể vẫn tắt sau khi CarPlay kết thúc. Nếu đầu xe cho phép, DiPlay cũng tắt cài đặt nhạc Bluetooth của xe cho iPhone đó trong lúc CarPlay chạy và bật lại sau đó; nếu đầu xe tắt trước lúc đó, DiPlay sẽ bật lại ở lần mở tiếp theo. Cuộc gọi qua Bluetooth của xe và việc ghép nối vẫn giữ nguyên. Không làm gì khi âm thanh CarPlay phát qua Bluetooth của xe. Khi kết nối bằng cáp, DiPlay dùng iPhone đã chọn trong DiPlay. Áp dụng ở lần kết nối tiếp theo.</string>
     <string name="call_echo_cancellation">Khử tiếng vọng cuộc gọi (thử nghiệm)</string>
     <string name="call_echo_cancellation_description">Cố gắng giảm tiếng vọng từ loa gửi đến người bên kia trong cuộc gọi CarPlay. Kết quả tùy thuộc vào hệ thống giải trí. Áp dụng ở lần kết nối CarPlay tiếp theo.</string>
     <string name="call_voice_filter">Giọng nói rõ hơn khi gọi (thử nghiệm)</string>
@@ -831,6 +842,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">Bật Wi-Fi của xe để quét các mạng.</string>
     <string name="settings_wifi_channel_scan_band_change">Lựa chọn hiện tại của bạn là %1$s. Dùng kênh %2$d sẽ chuyển Wi-Fi Direct sang 2.4 GHz.</string>
     <string name="settings_wifi_channel_scan_session_running">Không thể quét khi CarPlay đang kết nối.</string>
+    <string name="settings_weak_device_mode">Chế độ hệ thống giải trí yếu (thử nghiệm)</string>
+    <string name="settings_weak_device_mode_description">Một công tắc cho các hệ thống giải trí chậm: giảm Độ phân giải xuống 75% nếu cao hơn, dùng Xuất video trực tiếp và đặt Bộ đệm nhạc (CarPlay không dây) ở giá trị ổn định nhất, nên nhạc sẽ bắt đầu và tạm dừng muộn hơn. Trong khi bật, điều chỉnh hình ảnh không được áp dụng. Tắt sẽ hoàn tác mọi thay đổi đã thực hiện với các cài đặt đó trong khi bật. Áp dụng ở lần kết nối CarPlay tiếp theo.</string>
     <string name="settings_fps_counter">Bộ đếm FPS</string>
     <string name="settings_fps_counter_description">Hiện bộ đếm ở góc trên bên phải của CarPlay: số khung hình hiển thị mỗi giây (xanh lá từ 50, vàng từ 30, đỏ khi thấp hơn), số khung hình nhận từ iPhone mỗi giây và thời gian giải mã. Màn hình đứng yên sẽ hiện ít khung hình vì iPhone không gửi khung nào.</string>
     <string name="car_button_in_carplay">Nút xe trong CarPlay</string>
@@ -883,8 +896,8 @@
     <string name="settings_ambient_colors_hint_follow">Nhấn chọn các màu đèn có thể dùng. Đèn sẽ đổi qua lại giữa các màu bạn chọn.</string>
     <string name="settings_ambient_colors_hint_fixed">Nhấn chọn màu sẽ dùng. Chế độ cố định hiện một màu.</string>
     <string name="settings_ambient_colors_hint_album">Màu được lấy từ ảnh bìa album. Tắt Theo ảnh bìa album để tự chọn màu.</string>
-    <string name="settings_ambient_swatch">Màu %1$d</string>
-    <string name="settings_ambient_swatch_selected">Màu %1$d, đã chọn</string>
+    <string name="settings_ambient_swatch">Màu %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Màu %1$d · %2$s, đã chọn</string>
     <string name="settings_ambient_brightness_value">Mức %1$d/6</string>
     <string name="settings_ambient_select_one">Chọn ít nhất một màu</string>
     <string name="settings_ambient_brightness">Độ sáng tối đa</string>
@@ -913,7 +926,13 @@
     <string name="update_install">Cài đặt %1$s</string>
     <string name="update_failed">Cập nhật thất bại</string>
     <string name="update_available_home">Có bản cập nhật</string>
+    <string name="update_available_dialog_message">Đã có DiPlay %1$s. Hãy tải xuống ngay hoặc cài đặt sau trong Cài đặt → Giới thiệu.</string>
     <string name="update_saved_to">Đã lưu vào %1$s</string>
+    <string name="update_installed_version">Phiên bản đã cài đặt: %1$s</string>
+    <string name="update_latest_version">Phiên bản mới nhất hiện có: %1$s</string>
+    <string name="update_release_notes">Ghi chú phát hành:</string>
+    <string name="update_no_release_notes">Không có ghi chú phát hành.</string>
+    <string name="update_no_internet">DiPlay không thể kết nối tới GitHub. Hãy kiểm tra kết nối Internet rồi thử lại.</string>
     <string name="backup_title">Sao lưu cài đặt</string>
     <string name="backup_open">Sao lưu hoặc khôi phục trên điện thoại</string>
     <string name="backup_open_description">Hiện mã QR để trình duyệt trên điện thoại cùng mạng có thể xuất hoặc nhập cài đặt DiPlay. Dịch vụ sẽ dừng khi bạn rời trang này.</string>
@@ -926,6 +945,8 @@
     <string name="backup_import_invalid">Tệp này không phải bản sao lưu cài đặt DiPlay.</string>
     <string name="settings_background_update_checks">Kiểm tra cập nhật trong nền</string>
     <string name="settings_background_update_checks_description">Mỗi ngày một lần, DiPlay kiểm tra phiên bản mới trên GitHub và hiện nó trên màn hình chính. Ứng dụng không bao giờ tải xuống nếu bạn chưa nhấn.</string>
+    <string name="settings_update_offer_dialog">Hiện hộp thoại khi tìm thấy bản cập nhật</string>
+    <string name="settings_update_offer_dialog_description">Khi lần kiểm tra hằng ngày tìm thấy phiên bản mới, DiPlay cũng hỏi một lần trên màn hình chính của ứng dụng xem bạn có muốn tải xuống không. Ứng dụng không hỏi khi CarPlay đang chạy hoặc đang khởi động. Ứng dụng không kiểm tra xe có đang di chuyển hay không.</string>
     <string name="setup_guide">Hướng dẫn thiết lập</string>
     <string name="setup_guide_description">Tìm phiên bản DiLink, chọn cách kết nối và bật các tính năng phù hợp với xe của bạn.</string>
     <string name="setup_step_of">BƯỚC %1$d / %2$d</string>
@@ -1081,6 +1102,8 @@
     <string name="settings_launcher_bubble_unlocked">Đã mở khóa vị trí</string>
     <string name="settings_launcher_bubble_hold_to_lock">Giữ để khóa</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Giữ để mở khóa</string>
+    <string name="settings_video_lifecycle_guard">Bảo vệ vòng đời bộ giải mã video (thử nghiệm)</string>
+    <string name="settings_video_lifecycle_guard_description">Xử lý lần lượt việc khởi động và giải phóng bộ giải mã video, đồng thời hoãn các yêu cầu lặp lại khi một thao tác gốc đang bận. Không thể hủy một lệnh gọi trình điều khiển bị treo. Mặc định tắt; áp dụng ở lần kết nối tiếp theo.</string>
     <string name="settings_hotspot_interface">Giao diện mạng điểm phát sóng (tùy chọn)</string>
     <string name="settings_hotspot_interface_description">Chỉ dành cho hệ thống giải trí chạy điểm phát sóng trên giao diện mạng mà Android không nhận là điểm phát sóng Wi-Fi, ví dụ eth0.3 trên một số xe Geely, Lynk &amp; Co và các thiết bị Qualcomm khác. Để trống để tự động tìm.</string>
     <string name="settings_existing_wifi_interface">Giao diện mạng (tùy chọn)</string>
@@ -1120,4 +1143,11 @@
     <string name="settings_wifi_direct_unavailable">Không khả dụng</string>
     <string name="settings_wifi_direct_unsupported_help">Trong «Thiết lập kết nối», chọn «Điểm phát sóng tích hợp của xe» hoặc «Wi-Fi có sẵn / Cùng mạng LAN», rồi thử lại.</string>
     <string name="wired_teardown_pending">Vẫn đang dọn dẹp kết nối USB. Hãy rút iPhone, chờ một lát rồi nhấn “%1$s”.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Hiện nghệ sĩ trên thẻ nhạc của cụm đồng hồ</string>
+    <string name="settings_cluster_song_artist_hint">Chỉ thay đổi thẻ nhạc trên cụm đồng hồ. Thông tin đa phương tiện của Android vẫn giữ nghệ sĩ. Áp dụng ngay.</string>
+    <string name="settings_cluster_song_worker">Tiến trình ghi thường trú cho cụm đồng hồ (thử nghiệm)</string>
+    <string name="settings_cluster_song_worker_hint">Giữ một tiến trình ghi chạy liên tục qua ADB thay vì khởi động tiến trình mới cho mỗi lần cập nhật, và lấy ID nguồn nhạc từ phần mềm của chính chiếc xe. Hãy thử nếu thẻ nhạc không cập nhật; để tắt nếu thẻ đã hoạt động. Áp dụng ngay.</string>
+    <string name="settings_ambient_short_beats">Giữ nhịp ngắn</string>
+    <string name="settings_ambient_short_beats_description">Một nhịp rơi vào giữa hai lần cập nhật đèn vẫn đến được đèn. Đèn có thể nháy theo nhịp nhiều hơn. Thay đổi áp dụng sau khi lưu.</string>
 </resources>

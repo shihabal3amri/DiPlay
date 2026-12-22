@@ -14,6 +14,9 @@ internal class VideoStats(
     private var recoveries = 0
     private var bytes = 0L
     private var maxArrivalGapNs = 0L
+    private var lastDueNs = 0L
+    private var maxShownGapNs = 0L
+    private var bunched = 0
     private var touchSamples = 0
     private var touchLatencySumNs = 0L
     private var maxTouchLatencyNs = 0L
@@ -53,7 +56,21 @@ internal class VideoStats(
         bytes += size
     }
 
-    @Synchronized fun onRendered() { rendered++ }
+    /**
+     * A decoded frame was handed over for display, due at [dueNanos] (System.nanoTime): at once, or at its display
+     * time with smooth video. Frames that leave the decoder together after a wait show as `bunched` and a long
+     * `shownGap` (#1447).
+     */
+    @Synchronized fun onRendered(dueNanos: Long) {
+        rendered++
+        if (lastDueNs != 0L) {
+            // The display takes frames in the order they are handed over, so none is due before the one ahead of it.
+            val gap = (dueNanos - lastDueNs).coerceAtLeast(0L)
+            if (gap < IDLE_GAP_NS) maxShownGapNs = maxOf(maxShownGapNs, gap)
+            if (gap < BUNCHED_NS) bunched++
+        }
+        lastDueNs = maxOf(lastDueNs, dueNanos)
+    }
 
     @Synchronized fun onRecovery() { recoveries++ }
 
@@ -75,6 +92,9 @@ internal class VideoStats(
         val delay = if (pacingDelayNanos > 0) " delay=%dms".format(pacingDelayNanos / 1_000_000) else ""
         return " decode p50=%dms p90=%dms late=%d".format(percentileMs(50), percentileMs(90), late) + delay
     }
+
+    private fun shownSummary(): String =
+        if (rendered == 0) "" else " shownGap=${maxShownGapNs / 1_000_000}ms bunched=$bunched"
 
     /**
      * How far this window's frames arrived behind the iPhone's frame time: the least and the most delayed frame,
@@ -108,13 +128,14 @@ internal class VideoStats(
             received / seconds, rendered / seconds, maxArrivalGapNs / 1_000_000,
             (bytes * 8 / 1000 / seconds).toLong(), recoveries,
             touchAvgMs, maxTouchLatencyNs / 1_000_000, touchSamples, TouchLatencyProbe.maxSendNs / 1_000_000,
-        ) + decodeSummary() + senderLag
+        ) + decodeSummary() + shownSummary() + senderLag
         TouchLatencyProbe.maxSendNs = 0
         Log.i(TAG, line)
         windowStartNs = now
         received = 0; rendered = 0; recoveries = 0; bytes = 0; maxArrivalGapNs = 0
         touchSamples = 0; touchLatencySumNs = 0; maxTouchLatencyNs = 0
         decodeSamples = 0; late = 0
+        maxShownGapNs = 0; bunched = 0
         return line
     }
 
@@ -122,6 +143,7 @@ internal class VideoStats(
         const val TAG = "DiPlay-VideoStats"
         const val WINDOW_NS = 5_000_000_000L
         const val IDLE_GAP_NS = 2_000_000_000L // longer gaps are a static screen, not lag
+        const val BUNCHED_NS = 8_000_000L // about half a refresh at 60 Hz
         const val TRANSIT_FLOOR_WINDOWS = 12
         const val MAX_REPORTED_LAG_MS = 999_999L
     }

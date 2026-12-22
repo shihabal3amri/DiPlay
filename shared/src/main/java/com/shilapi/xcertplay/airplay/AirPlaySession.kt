@@ -33,6 +33,11 @@ interface AirPlaySessionListener {
     fun onTcpAccepted(event: AirPlayTcpAccepted) {}
     fun onSessionActive(session: AirPlaySession) {}
     fun onSessionEnded(session: AirPlaySession) {}
+    /**
+     * After the session SETUP the iPhone waited for its event connection in vain and closed the control connection.
+     * Called on the control thread, which holds no lock, before [onSessionEnded].
+     */
+    fun onEventConnectionMissing(session: AirPlaySession) {}
     fun onVideoFrameRendered(session: AirPlaySession) {}
     /** Validated downstream; immutable copy of iPhone's top-left grayscale coverage PNG. */
     fun onCornerMask(session: AirPlaySession, png: ByteArray, displayWidth: Int) {}
@@ -126,6 +131,10 @@ class AirPlaySession(
     internal val isClosed: Boolean get() = closed.get()
     private val notified = AtomicBoolean(false)
     private var eventServer: ServerSocket? = null
+    /** The event port SETUP gave the iPhone, 0 before that. Kept, like the two below, after teardown. */
+    @Volatile private var eventPort = 0
+    @Volatile private var eventPortOpenedNanos = 0L
+    @Volatile private var eventConnectionArrived = false
     private var eventSocket: Socket? = null
     private var eventCipher: ControlCipher? = null
     private var eventCseq = 0
@@ -501,13 +510,16 @@ class AirPlaySession(
             ::videoResourceStreams, controlBodyBudget, log = { debugLog(it) },
             allowsLargeVideoResources = { listener.allowsLargeVideoResources(this) },
         )
+        var closedByIphone = false
         val buffer = ByteArray(READ_CHUNK_BYTES)
         var closeReason = "session closed"
+        var refusalReported = false
         try {
             while (!closed.get()) {
                 val count = input.read(buffer)
                 if (count < 0) {
                     closeReason = "peer EOF"
+                    closedByIphone = true
                     break
                 }
                 var plaintext = buffer.copyOf(count)
@@ -546,7 +558,19 @@ class AirPlaySession(
                                 "bodyHex=${request.body.toHex()}"
                         }
                         val response = try {
-                            handle(request)
+                            // activeCipher, not cipher: a request read together with pair-verify M3 also arrived in clear.
+                            if (activeCipher == null && needsPairVerify(request)) {
+                                // The report gets the first one only, so a peer that keeps asking cannot fill it.
+                                debugLog(
+                                    AirPlayControlDiagnostics.request(request.method, request.path, request.body.size) +
+                                        " refused before pair-verify",
+                                    !refusalReported,
+                                )
+                                refusalReported = true
+                                RtspMessage.Response(status = STATUS_AUTHORIZATION_REQUIRED)
+                            } else {
+                                handle(request)
+                            }
                         } catch (error: OutOfMemoryError) {
                             if (!request.videoResource) throw error
                             debugLog("video resource rejected reason=heap_pressure")
@@ -574,6 +598,8 @@ class AirPlaySession(
                             val keys = pairVerify.controlKeys!!
                             cipher = ControlCipher(keys.readKey, keys.writeKey)
                             debugLog("airplay control encryption enabled")
+                            // Drops a request that began in clear. The iPhone's encrypted bytes must not finish it.
+                            controlReader.close()
                         }
                     }
                 } finally { requests.forEach { it.close() } }
@@ -586,8 +612,28 @@ class AirPlaySession(
         } finally {
             controlReader.close()
             debugLog("airplay control closing reason=$closeReason activeStreams=$activeStreams videoConfigured=${config.videoInCar} controlEncrypted=${cipher != null} videoStreams=$videoControlStreamIds")
+            reportMissingEventConnection(closedByIphone)
             close()
         }
+    }
+
+    /**
+     * The control cipher exists only after the controller proved its key in pair-verify M3, so a request
+     * that arrives in clear comes from a peer nobody has authenticated. Everything that changes the session
+     * needs that proof. An iPhone sends all of it encrypted: the event channel and every media stream take
+     * their keys from pair-verify, so no session works without it.
+     *
+     * Pairing, the static device info and auth-setup are answered in clear. auth-setup proves this accessory
+     * to the iPhone and changes nothing in the session. Reports show it encrypted from iOS 15 on, but none
+     * shows when iOS 14 and older send it, and iOS 12 is known to connect over Wi-Fi (#509). A request that
+     * [handle] ignores keeps its empty 200 for the same reason.
+     *
+     * Add every request that [handle] learns to act on here.
+     */
+    private fun needsPairVerify(request: RtspMessage.Request): Boolean {
+        val path = request.path.lowercase()
+        return request.method in SESSION_METHODS || request.method in BUFFERED_AUDIO_METHODS ||
+            path.endsWith("/feedback") || RtspMessage.isCommandPath(request.path)
     }
 
     private fun handle(request: RtspMessage.Request): RtspMessage.Response {
@@ -747,6 +793,7 @@ class AirPlaySession(
         if (dict["keepAliveLowPower"] == true || dict["keepAliveLowPower"] == 1L) {
             response["keepAlivePort"] = openKeepAlive()
         }
+        debugLog(StreamEndDiagnostics.sessionPorts(response["eventPort"], response["timingPort"], response["keepAlivePort"]))
         val features = setupEnabledFeatures(config, dict["features"] as? List<*>)
         val videoPlaybackEnabled = VideoInCar.FEATURE in features
         val videoDelivery = videoPlaybackAvailability.setFeatureEnabled(videoPlaybackEnabled)
@@ -954,6 +1001,8 @@ class AirPlaySession(
     private fun openEvent(): Int {
         val server = ServerSocket(0, 50, InetAddress.getByName("::"))
         eventServer = server
+        eventPortOpenedNanos = System.nanoTime()
+        eventPort = server.localPort
         spawnEvent("airplay-event-accept") { acceptEvent(server) }
         return server.localPort
     }
@@ -975,10 +1024,28 @@ class AirPlaySession(
         eventThreads.clear()
     }
 
+    /**
+     * The iPhone opens the event connection within a second after SETUP. On a head unit whose firewall drops
+     * the event port it waits 30 s for it and then closes the control connection (#1408). One that closes
+     * sooner had another reason, so that only leaves the line.
+     */
+    private fun reportMissingEventConnection(closedByIphone: Boolean) {
+        if (closed.get() || eventPort == 0 || eventConnectionArrived) return
+        val waitedMillis = (System.nanoTime() - eventPortOpenedNanos) / NANOS_PER_MILLISECOND
+        debugLog(StreamEndDiagnostics.eventConnectionMissing(eventPort, waitedMillis))
+        if (!closedByIphone || waitedMillis < EVENT_CONNECTION_MISSING_MILLIS) return
+        try {
+            listener.onEventConnectionMissing(this)
+        } catch (error: Exception) {
+            Log.w(TAG, "event connection callback failed", error)
+        }
+    }
+
     private fun acceptEvent(server: ServerSocket) {
         try {
             val expected = peerAddress ?: throw IOException("control peer unknown")
             val socket = server.acceptFrom(expected) { debugLog("airplay event rejected sender outside the control session") }
+            eventConnectionArrived = true
             socket.setSoLinger(true, 0)
             // Avoid Nagle coalescing on this interactive event connection: small HID/event writes
             // need not wait for earlier unacknowledged data.
@@ -1092,6 +1159,7 @@ class AirPlaySession(
         const val PLIST_CONTENT_TYPE = "application/x-apple-binary-plist"
         const val PAIRING_CONTENT_TYPE = "application/pairing+tlv8"
         const val OCTET_CONTENT_TYPE = "application/octet-stream"
+        const val STATUS_AUTHORIZATION_REQUIRED = 470
 
         const val STREAM_TYPE_MAIN_SCREEN = 110
         const val STREAM_TYPE_ALT_SCREEN = 111
@@ -1100,6 +1168,7 @@ class AirPlaySession(
         const val STREAM_TYPE_MAIN_HIGH_AUDIO = 102
         const val STREAM_TYPE_DATA = 130
         const val STREAM_TYPE_MAIN_BUFFERED_AUDIO = 103
+        private val SESSION_METHODS = setOf("SETUP", "RECORD", "TEARDOWN", "SET_PARAMETER")
         private val BUFFERED_AUDIO_METHODS = setOf("SETRATE", "SETRATEANCHORTIME", "GETANCHOR", "FLUSHBUFFERED")
 
         const val READ_CHUNK_BYTES = 16 * 1024
@@ -1107,6 +1176,7 @@ class AirPlaySession(
         const val ZOOM_DIRECTION_IN = 0
         const val ZOOM_DIRECTION_OUT = 1
         const val EVENT_READY_POLL_MILLIS = 25L
+        const val EVENT_CONNECTION_MISSING_MILLIS = 10_000L
         const val NANOS_PER_MILLISECOND = 1_000_000L
     }
 }

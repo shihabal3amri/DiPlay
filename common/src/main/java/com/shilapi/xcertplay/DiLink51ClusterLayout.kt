@@ -12,6 +12,7 @@ internal object DiLink51ClusterLayout {
     const val LEOPARD5_FINGERPRINT = DiLink51Firmware.LEOPARD5_FINGERPRINT
     const val DENZA_N9_FINGERPRINT = DiLink51Firmware.DENZA_N9_FINGERPRINT
     const val DENZA_N9_V19_FINGERPRINT = DiLink51Firmware.DENZA_N9_V19_FINGERPRINT
+    const val DENZA_N9_2609152_FINGERPRINT = DiLink51Firmware.DENZA_N9_2609152_FINGERPRINT
     val DENZA_N9_FINGERPRINTS = DiLink51Firmware.DENZA_N9_FINGERPRINTS
     const val TANG_L_FINGERPRINT = DiLink51Firmware.TANG_L_FINGERPRINT
     const val BASE = "fission_bg_XDJAScreenProjection"

@@ -116,6 +116,18 @@
     <string name="an_independent_carplay_receiver_for_android_head_units_wir">Независимый приёмник CarPlay для головных устройств Android. Проводные и беспроводные подключения работают на головном устройстве с локальной аутентификацией. Обычный iPhone может подключиться без джейлбрейка, Mac, переходника или входа в учётную запись.\n\nВ этой предварительной версии используется экспериментальная аксессуарная идентичность. Совместимость со всеми iPhone и головными устройствами ещё тестируется. Продукт не сертифицирован Apple.</string>
     <string name="android_9_compatibility">Совместимость с Android 9</string>
     <string name="app_permissions">Разрешения приложения</string>
+    <string name="settings_permissions">Разрешения</string>
+    <string name="settings_permissions_summary">Все разрешения, нужные DiPlay, в одном месте. Переключатели функций остаются с функциями.</string>
+    <string name="settings_permission_overlay_missing">Поверх других приложений: не разрешено.</string>
+    <string name="settings_permission_overlay_open">Разрешить поверх других приложений</string>
+    <string name="settings_permission_accessibility_missing">Служба специальных возможностей выключена. Подтверждения USB нельзя принять автоматически.</string>
+    <string name="usb_auto_confirm_status_on">Автоподтверждение запроса USB: включено</string>
+    <string name="btn_open_accessibility_setting">Открыть системные настройки специальных возможностей</string>
+    <string name="center_map_auto_hide_active">Автоскрытие вне главного экрана: включено</string>
+    <string name="center_map_auto_hide_needed">Автоскрытие вне главного экрана: не работает. Разрешите доступ к использованию через ADB или службу специальных возможностей.</string>
+    <string name="settings_permission_grant_adb_hint">Выдаёт специальные возможности, доступ к использованию и показ поверх других приложений через локальный ADB. Системные настройки и разрешения приложения — кнопками выше.</string>
+    <string name="settings_permission_grant_adb">Выдать разрешения через ADB</string>
+    <string name="settings_permission_open">Открыть разрешения</string>
     <string name="app_settings">Настройки приложения</string>
     <string name="apply_and_reconnect">Применить и переподключиться</string>
     <string name="audio">Звук</string>
@@ -169,6 +181,8 @@
     <string name="connect_when_diplay_opens">Подключать при открытии DiPlay</string>
     <string name="connect_when_iphone_bluetooth_connects">Подключать при повторном соединении выбранного iPhone</string>
     <string name="connect_when_iphone_bluetooth_connects_description">После пробуждения автомобиля открывать DiPlay и запускать беспроводной CarPlay при соединении выбранного iPhone по Bluetooth. Некоторые устройства ограничивают фоновый запуск.</string>
+    <string name="settings_bluetooth_auto_on">Включать Bluetooth автоматически</string>
+    <string name="settings_bluetooth_auto_on_description">Для головных устройств, которые выключают Bluetooth Android, пока автомобиль спит. Если при открытии DiPlay или запуске беспроводного CarPlay Bluetooth выключен, DiPlay включает его. Если вы сами выключите Bluetooth во время работы DiPlay, он останется выключенным до следующего пробуждения автомобиля или перезапуска DiPlay. На Android 13 и новее нужен ADB.</string>
     <string name="connect_with_usb">Подключить по USB</string>
     <string name="connect_your_iphone_with_a_usb_cable">Подключите iPhone кабелем USB</string>
     <string name="connecting_bluetooth">Подключение Bluetooth</string>
@@ -611,6 +625,7 @@
     <string name="hotspot_control_timeout">Истекло время ожидания включения точки доступа. Откройте настройки автомобиля.</string>
     <string name="hotspot_control_failed">Не удалось включить точку доступа. Откройте настройки автомобиля.</string>
     <string name="byd_adb_features">Функции BYD · нужен ADB</string>
+    <string name="settings_car_hotspot_adb">Точка доступа автомобиля через ADB</string>
     <string name="location_reporting_reconnects">Изменение этой настройки перезапускает активное подключение CarPlay.</string>
     <string name="diagnostic_report_saved_in_app">Отчёт сохранён приватно в DiPlay, поскольку общедоступное место сохранения недоступно. Поделитесь им или просмотрите его здесь. Ничего не отправляется автоматически.</string>
     <string name="diagnostic_report_saved_to_path">Отчёт сохранён в:\n%1$s\n\nВы также можете поделиться им или просмотреть его здесь. Ничего не отправляется автоматически.</string>
@@ -703,7 +718,7 @@
     <string name="settings_car_bluetooth_audio">Звук CarPlay через Bluetooth автомобиля (экспериментально)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay не предлагает iPhone звук CarPlay, поэтому музыка, навигация и звонки должны идти через Bluetooth-подключение iPhone к автомобилю. Оставьте iPhone сопряжённым с автомобилем и выберите Bluetooth источником звука в автомобиле. Если звук идёт из iPhone, выключите этот параметр. Во время сеанса применение изменения переподключает CarPlay.</string>
     <string name="settings_car_music_link_drop">Отключать Bluetooth-музыку автомобиля при CarPlay (экспериментально)</string>
-    <string name="settings_car_music_link_drop_description">На некоторых головных устройствах собственная Bluetooth-музыка автомобиля ставит музыку CarPlay на паузу, как только та начинает играть. Когда параметр включён, DiPlay на время CarPlay отключает только музыкальное соединение с iPhone этой сессии и пытается подключить его снова, когда CarPlay завершится; на некоторых головных устройствах это невозможно, и Bluetooth-музыка автомобиля может остаться выключенной после завершения CarPlay. Звонки через Bluetooth автомобиля и сопряжение остаются. Ничего не делает, если звук CarPlay идёт через Bluetooth автомобиля. При подключении кабелем используется iPhone, выбранный в DiPlay. Применяется при следующем подключении.</string>
+    <string name="settings_car_music_link_drop_description">На некоторых головных устройствах собственная Bluetooth-музыка автомобиля ставит музыку CarPlay на паузу, как только та начинает играть. Когда параметр включён, DiPlay на время CarPlay отключает только музыкальное соединение с iPhone этой сессии и пытается подключить его снова, когда CarPlay завершится; на некоторых головных устройствах это невозможно, и Bluetooth-музыка автомобиля может остаться выключенной после завершения CarPlay. Если головное устройство это позволяет, DiPlay на время CarPlay также выключает настройку Bluetooth-музыки автомобиля для этого iPhone и затем включает её снова; если головное устройство выключится раньше, DiPlay включит её при следующем запуске. Звонки через Bluetooth автомобиля и сопряжение остаются. Ничего не делает, если звук CarPlay идёт через Bluetooth автомобиля. При подключении кабелем используется iPhone, выбранный в DiPlay. Применяется при следующем подключении.</string>
     <string name="call_echo_cancellation">Подавление эха в звонках (экспериментально)</string>
     <string name="call_echo_cancellation_description">Пытается уменьшить эхо динамиков, которое слышит собеседник при звонках CarPlay. Результат зависит от головного устройства. Применяется при следующем подключении CarPlay.</string>
     <string name="call_voice_filter">Более чёткие голоса в звонках (экспериментально)</string>
@@ -734,6 +749,8 @@
     <string name="settings_wifi_channel_scan_wifi_off">Включите Wi-Fi автомобиля, чтобы сканировать сети.</string>
     <string name="settings_wifi_channel_scan_band_change">Текущий выбор: %1$s. Использование канала %2$d переключит Wi-Fi Direct на 2,4 ГГц.</string>
     <string name="settings_wifi_channel_scan_session_running">Сканирование недоступно, пока подключён CarPlay.</string>
+    <string name="settings_weak_device_mode">Режим слабого головного устройства (экспериментально)</string>
+    <string name="settings_weak_device_mode_description">Один переключатель для медленных головных устройств: снижает Разрешение до 75 %, если оно выше, включает Прямой вывод видео и ставит Буфер музыки (беспроводной CarPlay) на самое стабильное значение, поэтому музыка начинает играть и ставится на паузу позже. Пока он включён, настройки изображения не применяются. Выключение отменяет любые изменения этих настроек, сделанные пока режим был включён. Применяется при следующем подключении CarPlay.</string>
     <string name="settings_fps_counter">Счётчик FPS</string>
     <string name="settings_fps_counter_description">Показывает счётчик в правом верхнем углу CarPlay: кадры на экране в секунду (зелёный от 50, жёлтый от 30, красный ниже), кадры от iPhone в секунду и время декодирования. На неподвижном экране кадров мало, потому что iPhone их не отправляет.</string>
     <string name="car_button_in_carplay">Кнопка автомобиля в CarPlay</string>
@@ -766,7 +783,13 @@
     <string name="update_install">Установить %1$s</string>
     <string name="update_failed">Не удалось обновить</string>
     <string name="update_available_home">Доступно обновление</string>
+    <string name="update_available_dialog_message">Доступен DiPlay %1$s. Загрузите его сейчас или установите позже в разделе «Настройки → О программе».</string>
     <string name="update_saved_to">Сохранено в %1$s</string>
+    <string name="update_installed_version">Установленная версия: %1$s</string>
+    <string name="update_latest_version">Последняя доступная версия: %1$s</string>
+    <string name="update_release_notes">Примечания к релизу:</string>
+    <string name="update_no_release_notes">Примечания к релизу отсутствуют.</string>
+    <string name="update_no_internet">Не удалось связаться с GitHub. Проверьте подключение к интернету и повторите попытку.</string>
     <string name="backup_title">Резервная копия настроек</string>
     <string name="backup_open">Резервная копия на телефоне</string>
     <string name="backup_open_description">Показывает QR-код, чтобы браузер телефона в той же сети мог экспортировать или импортировать настройки DiPlay. Сервис останавливается при выходе со страницы.</string>
@@ -779,6 +802,8 @@
     <string name="backup_import_invalid">Этот файл не является резервной копией настроек DiPlay.</string>
     <string name="settings_background_update_checks">Проверять обновления в фоне</string>
     <string name="settings_background_update_checks_description">Раз в сутки DiPlay проверяет GitHub на новую версию и показывает её на главном экране. Загрузка начинается только после вашего нажатия.</string>
+    <string name="settings_update_offer_dialog">Показывать диалог, когда найдено обновление</string>
+    <string name="settings_update_offer_dialog_description">Когда ежедневная проверка находит новую версию, DiPlay также один раз спрашивает на своём главном экране, загрузить ли её. Пока CarPlay работает или запускается, вопрос не появляется. DiPlay не проверяет, движется ли автомобиль.</string>
     <string name="setup_guide">Мастер настройки</string>
     <string name="setup_guide_description">Определите версию DiLink, выберите подключение и включите функции, подходящие вашему автомобилю.</string>
     <string name="setup_step_of">ШАГ %1$d ИЗ %2$d</string>
@@ -871,8 +896,8 @@
     <string name="settings_ambient_colors_hint_follow">Нажмите на цвета, которые может использовать подсветка. Она меняется между выбранными.</string>
     <string name="settings_ambient_colors_hint_fixed">Нажмите на нужный цвет. В фиксированном режиме показывается один цвет.</string>
     <string name="settings_ambient_colors_hint_album">Цвета берутся с обложки альбома. Выключите «Цвет обложки альбома», чтобы выбрать цвета самостоятельно.</string>
-    <string name="settings_ambient_swatch">Цвет %1$d</string>
-    <string name="settings_ambient_swatch_selected">Цвет %1$d, выбран</string>
+    <string name="settings_ambient_swatch">Цвет %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Цвет %1$d · %2$s, выбран</string>
     <string name="settings_ambient_brightness_value">Уровень %1$d из 6</string>
     <string name="settings_ambient_select_one">Выберите хотя бы один цвет</string>
     <string name="settings_ambient_brightness">Максимальная яркость</string>
@@ -1000,6 +1025,8 @@
     <string name="settings_launcher_bubble_unlocked">Закрепление снято</string>
     <string name="settings_launcher_bubble_hold_to_lock">Удерживайте: закрепить</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Удерживайте: снять</string>
+    <string name="settings_video_lifecycle_guard">Защита жизненного цикла видеодекодера (экспериментально)</string>
+    <string name="settings_video_lifecycle_guard_description">Последовательно запускает и освобождает видеодекодеры, откладывая повторные запросы, пока занята нативная операция. Не может отменить зависший вызов драйвера. По умолчанию выключена; применяется при следующем подключении.</string>
 
     <string name="settings_hotspot_interface">Интерфейс точки доступа (необязательно)</string>
     <string name="settings_hotspot_interface_description">Только для головных устройств, которые держат точку доступа на сетевом интерфейсе, не считающемся в Android точкой доступа Wi-Fi, например eth0.3 на некоторых устройствах Geely, Lynk &amp; Co и других Qualcomm. Оставьте пустым для автоматического поиска.</string>
@@ -1017,4 +1044,11 @@
     <string name="settings_wifi_direct_unavailable">Недоступно</string>
     <string name="settings_wifi_direct_unsupported_help">В разделе «Настройка подключения» выберите «Встроенная точка доступа автомобиля» или «Существующая Wi-Fi / Одна LAN» и повторите попытку.</string>
     <string name="wired_teardown_pending">Завершение работы USB ещё выполняется. Отключите iPhone, подождите и нажмите «%1$s».</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Показывать исполнителя в музыкальной карточке на приборной панели</string>
+    <string name="settings_cluster_song_artist_hint">Меняет только музыкальную карточку на приборной панели. Android сохраняет информацию об исполнителе. Применяется сразу.</string>
+    <string name="settings_cluster_song_worker">Постоянный процесс записи на приборную панель (экспериментально)</string>
+    <string name="settings_cluster_song_worker_hint">Держит один процесс записи через ADB вместо запуска нового при каждом обновлении и берёт ID источника музыки из собственного ПО автомобиля. Попробуйте, если музыкальная карточка не обновляется; оставьте выключенным, если она уже работает. Применяется сразу.</string>
+    <string name="settings_ambient_short_beats">Сохранять короткие удары</string>
+    <string name="settings_ambient_short_beats_description">Короткий удар, попавший между двумя обновлениями подсветки, всё равно до неё доходит. Подсветка может пульсировать чаще. Изменения применяются после сохранения.</string>
 </resources>
