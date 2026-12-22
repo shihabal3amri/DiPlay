@@ -32,7 +32,15 @@ interface MediaSink {
     fun onAudioStarted(id: AudioStreamId, format: AudioFormat, firstSample: Int) {}
     fun onAudioRtp(id: AudioStreamId, format: AudioFormat, rtp: ByteArray, sample: Int) {}
     fun onAudioStopped(id: AudioStreamId) {}
+    /**
+     * Called on a downlink or scheduler thread inside the engine's pending-microphone bin, which SETUP and TEARDOWN
+     * of other streams can share: return quickly and do slow work elsewhere, in the order of these calls.
+     */
     fun onMicrophoneStarted(id: AudioStreamId, config: MicrophoneConfig) {}
+    /**
+     * Called on the AirPlay control thread while it answers TEARDOWN or SETUP, which the iPhone waits for (#1172):
+     * return quickly and do slow work elsewhere, after the start of [id] asked for before it.
+     */
     fun onMicrophoneStopped(id: AudioStreamId) {}
     fun onIapMessage(bytes: ByteArray) {}
     /** The iPhone asked the car to duck its other audio for a navigation prompt (true), or to restore it. */
@@ -250,7 +258,8 @@ class CarPlayMediaEngine(
         if (capture != null) audioCaptures[streamKey] = capture
         val clockProbe = RtpClockProbe()
         val microphoneStart = microphone?.let { config -> MicrophoneStart { sink.onMicrophoneStarted(streamId, config) } }
-        // Atomic with TEARDOWN, which removes the pending entry before it stops the microphone.
+        // Atomic with TEARDOWN, which removes the pending entry before it stops the microphone, so the sink is asked
+        // for this start before that stop. The sink only queues both (AndroidMediaSink), so the bin is not held long.
         fun whileMicrophonePending(start: () -> Unit) {
             pendingMicrophone.computeIfPresent(streamKey) { _, pending ->
                 if (pending === microphone) start()

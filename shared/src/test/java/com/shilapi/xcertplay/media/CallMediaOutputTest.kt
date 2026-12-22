@@ -101,7 +101,7 @@ class CallMediaOutputTest {
 
     private fun start(mediaOutput: Boolean) {
         sink = AndroidMediaSink(context = context, onAudioDiagnostic = diagnostics::add, callMediaOutput = { mediaOutput })
-        sink!!.onMicrophoneStarted(telephony, MicrophoneConfig(
+        sink!!.startMicrophoneAndWait(telephony, MicrophoneConfig(
             audioType = "telephony",
             sampleRate = 16_000,
             channels = 1,

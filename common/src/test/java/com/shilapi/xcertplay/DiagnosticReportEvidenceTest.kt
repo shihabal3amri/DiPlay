@@ -116,7 +116,7 @@ class DiagnosticReportEvidenceTest {
             "Microphone: type=telephony effects left to the car's phone audio state",
             "Microphone: type=telephony echo canceller stopped; platform AEC restored",
             "Audio: call microphone silent, communication mode left=true stream=AudioStreamId(type=100, audioType=telephony)",
-            "Audio: slow microphone stop elapsedMs=13376 recorderMs=11242 modeMs=2134 stream=AudioStreamId(type=100, audioType=telephony)",
+            "Audio: slow microphone stop elapsedMs=13376 recorderMs=11242 modeMs=2134 queuedMs=0 stream=AudioStreamId(type=100, audioType=telephony)",
             "BYD call popup: hide requested",
             "BYD call popup: status=HIDDEN previous=OFF",
             "BYD call popup: status=UNAVAILABLE_OR_RESTORE_UNCONFIRMED previous=HIDDEN reason=HELPER_TIMEOUT",

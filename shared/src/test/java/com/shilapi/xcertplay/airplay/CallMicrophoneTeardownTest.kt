@@ -15,6 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,9 +28,9 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAudioRecord
 
 /**
- * A call's first packet starts its microphone on the stream's own thread, which first waits for the head unit to
- * enter communication mode: about 190 ms on #1442. A call stream that lasted 265 ms there ended in that wait, and its
- * microphone then recorded and sent for at least 36 s with no call.
+ * A call's first packet starts its microphone, which first waits for the head unit to enter communication mode: about
+ * 190 ms on #1442. A call stream that lasted 265 ms there ended in that wait, and its microphone then recorded and
+ * sent for at least 36 s with no call.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], manifest = Config.NONE)
@@ -57,14 +58,17 @@ class CallMicrophoneTeardownTest {
             val stream = call()
             send(engine.onAudio(session, 100, stream)!!["dataPort"] as Int, key(engine, session, stream))
             assertTrue(SlowCallModeAudioManager.entering.await(10, TimeUnit.SECONDS))
-            // TEARDOWN runs on the control thread and waits for the start, or for the mode it is entering.
+            // TEARDOWN runs on the control thread. The start waits for the mode on the sink's microphone worker, and
+            // TEARDOWN only queues the stop behind it, so it is answered while the mode is still being entered (#1172).
             val teardown = Thread { engine.onTeardown(session, 100) }.apply { start() }
-            awaitTrue { teardown.state == Thread.State.BLOCKED }
+            teardown.join(5_000)
+            assertFalse("TEARDOWN waited for the microphone start", teardown.isAlive)
             SlowCallModeAudioManager.entered.countDown()
-            teardown.join(10_000)
 
             awaitTrue(diagnostics) { diagnostics.any { it.startsWith("Microphone: start type=telephony ") } }
             awaitTrue(diagnostics) { diagnostics.any { it.startsWith("Microphone: stats ") && it.endsWith("ended=true") } }
+            // The capture thread writes its stats line before the worker has released the recorder and restored the mode.
+            assertTrue(diagnostics.joinToString("\n"), sink.awaitMicrophoneWork())
             assertEquals(AudioManager.MODE_NORMAL, context.getSystemService(AudioManager::class.java).mode)
         } finally {
             SlowCallModeAudioManager.entered.countDown()
