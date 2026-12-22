@@ -247,6 +247,10 @@ class AndroidMediaSink(
     private val mtkDecoderTuningEnabled: Boolean = false,
     /** Opt-in (#946): navigation prompts request duckable focus while the iPhone ducks audio. Needs [audioFocusEnabled]. */
     navigationPromptAudioFocus: Boolean = false,
+    /** Serialize video startup/cleanup; takes effect with a new sink and is off by default. */
+    private val videoLifecycleGuardEnabled: Boolean = false,
+    /** On a decoder thread: the first frame a stream's own decoder shows (never a mirror's), with its output token. */
+    private val onScreenFirstFrame: (Int, Any) -> Unit = { _, _ -> },
 ) : MediaSink {
     // Each downlink publishes its own reference; a mic must match that stream and sample rate.
     private val callEchoReferences = ConcurrentHashMap<AudioStreamId, EchoReference>()
@@ -482,6 +486,12 @@ class AndroidMediaSink(
         listeners.forEach { runCatching(it) }
     }
 
+    /** Recheck at UI dispatch time: another stream/configuration may have replaced a queued callback. */
+    // 输出版本校验，防止旧排队通知解除新等待。
+    fun isCurrentVideoFrame(type: Int, token: Any): Boolean = synchronized(videoOwnershipLock) {
+        !videoClosed && videoDecoders[type]?.frameToken === token
+    }
+
     /** True when this sink paces main-screen frames (smooth video); fixed for its lifetime. */
     val videoPacingEnabled: Boolean get() = videoPacingDelayMillis > 0
 
@@ -617,6 +627,10 @@ class AndroidMediaSink(
         }
         if (before != after) onMediaAudioChanged(after)
     }
+
+    /** Covers the whole life of a voice stream, including the gaps in which a call or Siri has no downlink sound. */
+    fun hasPriorityVoiceAudio(): Boolean = microphoneUplinks.isNotEmpty() ||
+        audioRenderers.values.any { it.isPriorityVoiceStream() }
 
     /**
      * Queues the start on [MicrophoneLifecycleWorker]: it runs after every microphone stop asked for before it, so a
@@ -864,6 +878,11 @@ class AndroidMediaSink(
         report = { videoDiagnosticHandlers[type]?.invoke(it) },
         statsLabel = statsLabel,
         onExit = ::onVideoDecoderExit,
+        // 只允许当前显示解码器发出首帧通知，排除镜像。
+        onFirstFrame = { worker, token ->
+            val current = synchronized(videoOwnershipLock) { !videoClosed && videoDecoders[type] === worker }
+            if (current && statsLabel == null) onScreenFirstFrame(type, token)
+        },
         // Only the main screen goes to the host's SurfaceView; mirrors and the cluster keep their path.
         pacingDelayNanos = if (type == MAIN_SCREEN_TYPE && statsLabel == null) videoPacingDelayMillis * 1_000_000L else 0L,
         operatingRate = videoOperatingRate(type, statsLabel, mainVideoFrameRate),
@@ -873,6 +892,8 @@ class AndroidMediaSink(
         // Keep the experimental MTK mode on the main CarPlay picture only. Mirrors and the
         // cluster have separate timing and must retain their established decoder configuration.
         mtkDecoderTuningEnabled = mtkDecoderTuningEnabled && type == MAIN_SCREEN_TYPE && statsLabel == null,
+        // The same opt-in applies to every video worker: main screen, mirrors and the cluster.
+        lifecycleGuardEnabled = videoLifecycleGuardEnabled,
     ).also { if (startImmediately) it.start() }
 
     @Synchronized
@@ -1076,6 +1097,7 @@ private class VideoDecoder(
     pacingDelayNanos: Long = 0L,
     /** Called on the worker as its last step, after it has released its codec. */
     private val onExit: (VideoDecoder) -> Unit = {},
+    private val onFirstFrame: (VideoDecoder, Any) -> Unit = { _, _ -> },
     operatingRate: Int = 0,
     /** Set [vendorLowLatencyKeys] on the tuned configure attempts. */
     private val vendorLowLatency: Boolean = false,
@@ -1090,6 +1112,7 @@ private class VideoDecoder(
      */
     private val framesAtOnce: Boolean = false,
     private val mtkDecoderTuningEnabled: Boolean = false,
+    private val lifecycleGuardEnabled: Boolean = false,
 ) : Closeable {
     private val pacer = FramePacer()
     private val pacingDelay = if (pacingDelayNanos > 0) PacingDelay(pacingDelayNanos) else null
@@ -1112,6 +1135,13 @@ private class VideoDecoder(
     private val queue = VideoDecodeQueue()
     @Volatile private var running = true
     @Volatile private var decoder: MediaCodec? = null
+    // Lifecycle guard only: the label for its reports and the time of the next admission attempt.
+    private val lifecycleLabel = "$streamType/${statsLabel ?: "display"}"
+    private var nextLifecycleAttemptNs = 0L
+    private var lifecycleConfigPending = false
+    // An opaque version for each output configuration.
+    @Volatile var frameToken: Any = Any()
+        private set
     private var outputSurface: Surface? = surface
     private var parking: ParkingOutput? = null
     private var lastConfig: VideoJob.Config? = null
@@ -1342,9 +1372,22 @@ private class VideoDecoder(
     }
 
     private fun configureDecoder(config: VideoJob.Config) {
+        // With the guard, a reconfiguration waits for admission before it releases the current codec.
+        if (lifecycleGuardEnabled && (!running || System.nanoTime() < nextLifecycleAttemptNs)) {
+            // A configuration that arrives during the pause replaces the deferred one: the retry uses the newest.
+            val pending = lastConfig
+            if (running && (pending == null || pending.codec != config.codec ||
+                    !pending.codecData.contentEquals(config.codecData))) {
+                lastConfig = config
+                lifecycleConfigPending = true
+                referenceChain.reset()
+                queue.discardCurrentChain()
+            }
+            return
+        }
         val previous = lastConfig
         if (
-            decoder != null &&
+            decoder != null && !lifecycleConfigPending &&
             previous?.codec == config.codec &&
             previous.codecData.contentEquals(config.codecData)
         ) {
@@ -1356,86 +1399,105 @@ private class VideoDecoder(
         }
         lastConfig = config
         duplicateConfigLogged = false
-        releaseDecoder()
-        referenceChain.reset()
-        val surface = outputSurface ?: return
-        val codec = config.codec
-        val codecData = config.codecData
-        val mime = if (codec == VideoCodec.H265) MediaFormat.MIMETYPE_VIDEO_HEVC
-        else MediaFormat.MIMETYPE_VIDEO_AVC
-        val csd = if (codec == VideoCodec.H265) {
-            MediaCodecSupport.hevcCodecSpecificData(codecData).takeIf { it.isNotEmpty() }
-                ?.let { listOf(it) } ?: emptyList()
-        } else {
-            val (sps, pps) = MediaCodecSupport.avcParameterSets(codecData)
-            listOfNotNull(
-                sps.takeIf { it.isNotEmpty() }?.let { START_CODE + it },
-                pps.takeIf { it.isNotEmpty() }?.let { START_CODE + it },
-            )
-        }
-        val requestedRate = operatingRate
-        val atOnce = framesAtOnce && codec == VideoCodec.H264
-        val requestedMtkCodec2 = if (mtkDecoderTuningEnabled && !lowLatencyDecoderRefused) {
-            MtkDecoderTuning.codec2LowLatencyDecoderName(mime)
-        } else null
-        val requestedLowLatency = requestedMtkCodec2
-            ?: if (atOnce && !lowLatencyDecoderRefused) findLowLatencyDecoder(mime) else null
-        val requestedMtkMode = if (mtkDecoderTuningEnabled &&
-            MtkDecoderTuning.legacyAcodecDecoderName(mime) != null) maximumMtkMode else MtkDecoderMode.NONE
-        var configured: ConfiguredVideoDecoder? = null
-        var used: DecoderAttempt? = null
-        for (attempt in videoDecoderAttempts(
-            requestedRate,
-            softwareDecoderName(mime),
-            requestedLowLatency,
-            requestedMtkMode,
-        )) {
-            configured = tryConfigure(mime, csd, surface, attempt, atOnce)
-            if (configured != null) { used = attempt; break }
-        }
-        if (configured == null) {
+        val gate = VideoCodecLifecycleGuard.process
+        val lease = if (lifecycleGuardEnabled) gate.startup("video-startup $lifecycleLabel", { running }) else null
+        if (lifecycleGuardEnabled && lease == null) {
+            lifecycleConfigPending = true
+            referenceChain.reset()
             queue.discardCurrentChain()
-            report("decoder configuration failed mime=$mime size=${width}x$height")
+            nextLifecycleAttemptNs = System.nanoTime() + 1_000_000_000L
+            report("video lifecycle admission deferred; ${gate.blockedPhase().orEmpty()}")
+            return
         }
-        if (nextOperatingRate(requestedRate, used) != requestedRate) dropOperatingRate("refused at configure")
-        if (nextLowLatencyDecoder(requestedLowLatency, used) != requestedLowLatency) {
-            report("low-latency decoder $requestedLowLatency dropped: refused at configure")
-            lowLatencyDecoderRefused = true
-        }
-        renderedFrameLogged = false
-        submittedFrameLogged = false
-        synchronized(outputLock) {
-            decoder = configured?.codec
-            outputLock.notifyAll()
-        }
-        configuredRate = used?.operatingRate ?: 0
-        configuredMtkMode = configured?.mtkMode ?: MtkDecoderMode.NONE
-        configuredMtkCodec2LowLatency = configured != null && requestedMtkCodec2 != null &&
-            configured.codecName.equals(requestedMtkCodec2, ignoreCase = true)
-        if (configured != null && MtkDecoderTuning.supportsLegacyAcodecKeys(configured.codecName) &&
-            configuredMtkMode.ordinal < requestedMtkMode.ordinal) {
-            report("MTK decoder tuning fell back at configure from=${requestedMtkMode.diagnosticName} " +
-                "to=${configuredMtkMode.diagnosticName}")
-            maximumMtkMode = configuredMtkMode
-        }
-        if (configured != null) {
-            val rate = if (requestedRate > 0) " operatingRate=$configuredRate" else ""
-            val lowLatency = if (vendorLowLatency) " vendorLowLatency=$configuredVendorLowLatency" else ""
-            val output = if (outputThread != null) " outputThread=true" else ""
-            val atOnceReport = if (atOnce) " lowLatency=$startedLowLatency pictureOrder=$startedPictureOrder" else ""
-            val mtk = when {
-                configuredMtkCodec2LowLatency -> " mtkTuning=codec2-low-latency"
-                MtkDecoderTuning.isDecoderName(configured.codecName) ->
-                    " mtkTuning=${configuredMtkMode.diagnosticName}"
-                else -> ""
+        lifecycleConfigPending = false
+        try {
+            releaseDecoder(lease)
+            referenceChain.reset()
+            val surface = outputSurface ?: return
+            val codec = config.codec
+            val codecData = config.codecData
+            val mime = if (codec == VideoCodec.H265) MediaFormat.MIMETYPE_VIDEO_HEVC
+            else MediaFormat.MIMETYPE_VIDEO_AVC
+            val csd = if (codec == VideoCodec.H265) {
+                MediaCodecSupport.hevcCodecSpecificData(codecData).takeIf { it.isNotEmpty() }
+                    ?.let { listOf(it) } ?: emptyList()
+            } else {
+                val (sps, pps) = MediaCodecSupport.avcParameterSets(codecData)
+                listOfNotNull(
+                    sps.takeIf { it.isNotEmpty() }?.let { START_CODE + it },
+                    pps.takeIf { it.isNotEmpty() }?.let { START_CODE + it },
+                )
             }
-            report("decoder=${configured.codecName} mime=$mime size=${width}x$height" +
-                "$rate$lowLatency$output$atOnceReport$mtk")
-            Log.i(
-                TAG,
-                "video decoder configured name=${configured.codecName} mime=$mime size=${width}x$height$mtk",
-            )
-        }
+            val requestedRate = operatingRate
+            val atOnce = framesAtOnce && codec == VideoCodec.H264
+            val requestedMtkCodec2 = if (mtkDecoderTuningEnabled && !lowLatencyDecoderRefused) {
+                MtkDecoderTuning.codec2LowLatencyDecoderName(mime)
+            } else null
+            val requestedLowLatency = requestedMtkCodec2
+                ?: if (atOnce && !lowLatencyDecoderRefused) findLowLatencyDecoder(mime) else null
+            val requestedMtkMode = if (mtkDecoderTuningEnabled &&
+                MtkDecoderTuning.legacyAcodecDecoderName(mime) != null) maximumMtkMode else MtkDecoderMode.NONE
+            var configured: ConfiguredVideoDecoder? = null
+            var used: DecoderAttempt? = null
+            for (attempt in videoDecoderAttempts(
+                requestedRate,
+                softwareDecoderName(mime),
+                requestedLowLatency,
+                requestedMtkMode,
+            )) {
+                configured = tryConfigure(mime, csd, surface, attempt, atOnce, lease)
+                if (configured != null) { used = attempt; break }
+            }
+            if (configured == null) {
+                queue.discardCurrentChain()
+                report("decoder configuration failed mime=$mime size=${width}x$height")
+            }
+            if (lifecycleGuardEnabled && System.nanoTime() < nextLifecycleAttemptNs) {
+                lifecycleConfigPending = true
+                return
+            }
+            if (nextOperatingRate(requestedRate, used) != requestedRate) dropOperatingRate("refused at configure")
+            if (nextLowLatencyDecoder(requestedLowLatency, used) != requestedLowLatency) {
+                report("low-latency decoder $requestedLowLatency dropped: refused at configure")
+                lowLatencyDecoderRefused = true
+            }
+            renderedFrameLogged = false
+            submittedFrameLogged = false
+            synchronized(outputLock) {
+                decoder = configured?.codec
+                outputLock.notifyAll()
+            }
+            configuredRate = used?.operatingRate ?: 0
+            configuredMtkMode = configured?.mtkMode ?: MtkDecoderMode.NONE
+            configuredMtkCodec2LowLatency = configured != null && requestedMtkCodec2 != null &&
+                configured.codecName.equals(requestedMtkCodec2, ignoreCase = true)
+            if (configured != null && MtkDecoderTuning.supportsLegacyAcodecKeys(configured.codecName) &&
+                configuredMtkMode.ordinal < requestedMtkMode.ordinal) {
+                report("MTK decoder tuning fell back at configure from=${requestedMtkMode.diagnosticName} " +
+                    "to=${configuredMtkMode.diagnosticName}")
+                maximumMtkMode = configuredMtkMode
+            }
+            if (configured != null) {
+                val rate = if (requestedRate > 0) " operatingRate=$configuredRate" else ""
+                val lowLatency = if (vendorLowLatency) " vendorLowLatency=$configuredVendorLowLatency" else ""
+                val output = if (outputThread != null) " outputThread=true" else ""
+                val atOnceReport = if (atOnce) " lowLatency=$startedLowLatency pictureOrder=$startedPictureOrder" else ""
+                val mtk = when {
+                    configuredMtkCodec2LowLatency -> " mtkTuning=codec2-low-latency"
+                    MtkDecoderTuning.isDecoderName(configured.codecName) ->
+                        " mtkTuning=${configuredMtkMode.diagnosticName}"
+                    else -> ""
+                }
+                // A report then shows that the guard was on; the line is unchanged with it off.
+                val guard = if (lifecycleGuardEnabled) " lifecycleGuard=true" else ""
+                report("decoder=${configured.codecName} mime=$mime size=${width}x$height" +
+                    "$rate$lowLatency$output$atOnceReport$mtk$guard")
+                Log.i(
+                    TAG,
+                    "video decoder configured name=${configured.codecName} mime=$mime size=${width}x$height$mtk",
+                )
+            }
+        } finally { lease?.close() }
     }
 
     private fun dropOperatingRate(reason: String) {
@@ -1488,7 +1550,10 @@ private class VideoDecoder(
         attempt: DecoderAttempt,
         /** Ask for [PICTURE_ORDER_PARAMETER] when the decoder lists it ([framesAtOnce], H.264). */
         atOnce: Boolean = false,
+        /** The guard lease [configureDecoder] already holds; a second admission would wait on itself. */
+        lease: VideoCodecLifecycleGuard.Lease? = null,
     ): ConfiguredVideoDecoder? {
+        if (lifecycleGuardEnabled && (!running || System.nanoTime() < nextLifecycleAttemptNs)) return null
         var candidate: MediaCodec? = null
         var mtkMode = MtkDecoderMode.NONE
         var codecName = attempt.codecName ?: "default"
@@ -1496,8 +1561,11 @@ private class VideoDecoder(
         var phaseStartNs = System.nanoTime()
         val startedNs = phaseStartNs
         return try {
-            val codec = attempt.codecName?.let { MediaCodec.createByCodecName(it) } ?: createDecoder(mime)
+            // Between native phases: stop when the worker closed or a phase overran. A blocked call cannot be cancelled.
+            lease?.phase("create") { running }
+            val codec = attempt.codecName?.let { MediaCodec.createByCodecName(it) } ?: createDecoder(mime) { lease?.phase("create") { running } }
             candidate = codec
+            lease?.phase("configure") { running }
             val createdName = runCatching { codec.name }.getOrNull().orEmpty()
             codecName = createdName.ifEmpty { codecName }
             mtkMode = appliedMtkDecoderMode(attempt.mtkMode, createdName)
@@ -1515,19 +1583,28 @@ private class VideoDecoder(
             codec.configure(format, surface, null, 0)
             phase = "start"
             phaseStartNs = System.nanoTime()
+            lease?.phase("start") { running }
             codec.start()
+            lease?.phase("publish") { running }
             startedLowLatency = lowLatency
             startedPictureOrder = pictureOrder
             val configuredName = runCatching { codec.name }.getOrNull().orEmpty()
                 .ifEmpty { createdName }
                 .ifEmpty { attempt.codecName ?: "default" }
+            lease?.phase("ready") { running }
             ConfiguredVideoDecoder(codec, configuredName, mtkMode)
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
+            // Preserve the default path; opt-in ownership also cleans up a fatal startup failure.
+            if (error !is Exception && !lifecycleGuardEnabled) throw error
             val phaseMs = (System.nanoTime() - phaseStartNs) / 1_000_000
             val elapsedMs = (System.nanoTime() - startedNs) / 1_000_000
+            if (error is VideoCodecLifecycleGuard.StartupAborted) nextLifecycleAttemptNs = System.nanoTime() + 1_000_000_000L
+            // Cleanup is permitted even when the worker was closed between startup phases.
+            lease?.cleanupPhase("candidate-release")
             runCatching { candidate?.release() }.onFailure {
                 Log.w(TAG, "video decoder candidate release failed name=$codecName", it)
             }
+            if (error !is Exception) throw error
             reportFailure("stage=configure phase=$phase phaseMs=$phaseMs elapsedMs=$elapsedMs " +
                 "tuned=${attempt.tuned} operatingRate=${attempt.operatingRate} " +
                 "mtkTuning=${mtkMode.diagnosticName} mime=$mime", error)
@@ -1571,7 +1648,8 @@ private class VideoDecoder(
         }?.name
     }
 
-    private fun createDecoder(mime: String): MediaCodec {
+    // [beforeFactory] runs before each factory call, so the guard checks between the fallbacks too.
+    private fun createDecoder(mime: String, beforeFactory: () -> Unit = {}): MediaCodec {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             mime == MediaFormat.MIMETYPE_VIDEO_HEVC &&
             preferSoftwareHevcDecoder
@@ -1580,6 +1658,7 @@ private class VideoDecoder(
                 !it.isEncoder && it.isSoftwareOnly && mime in it.supportedTypes
             }
             if (software != null) {
+                beforeFactory()
                 try {
                     return MediaCodec.createByCodecName(software.name)
                 } catch (error: Exception) {
@@ -1587,6 +1666,7 @@ private class VideoDecoder(
                 }
             }
         }
+        beforeFactory()
         return MediaCodec.createDecoderByType(mime)
     }
 
@@ -1665,7 +1745,9 @@ private class VideoDecoder(
             requestKeyFrameIfDue()
             return
         }
-        if (decoder == null) configureDecoder(config)
+        // A deferred configuration is applied only once admitted: the old codec must not get the new stream.
+        if (decoder == null || lifecycleConfigPending) configureDecoder(config)
+        if (lifecycleConfigPending) return
         val codec = decoder ?: return
         // A slow rebuild must not immediately restart on its obsolete triggering IDR.
         if (referenceChain.needsKeyFrame && VideoRecoveryFrameAge.isObsolete(
@@ -1797,6 +1879,8 @@ private class VideoDecoder(
                 }
                 if (shown && !renderedFrameLogged) {
                     renderedFrameLogged = true
+                    // 将首帧与其输出版本一起交给等待页。
+                    onFirstFrame(this, frameToken)
                     report("first frame rendered")
                     Log.i(TAG, "video decoder rendered first frame bytes=${info.size}")
                 }
@@ -1836,7 +1920,10 @@ private class VideoDecoder(
     }
 
     // Worker only; [outputLock] orders it against the output thread.
-    private fun releaseDecoder() {
+    private fun releaseDecoder() = releaseDecoder(heldLease = null)
+
+    /** [heldLease]: the guard lease of a caller that is already admitted, reused instead of a second admission. */
+    private fun releaseDecoder(heldLease: VideoCodecLifecycleGuard.Lease?) {
         backlogRecovery.reset()
         val codec: MediaCodec?
         synchronized(outputLock) {
@@ -1844,6 +1931,8 @@ private class VideoDecoder(
             decoder = null
             // A failure reported for this codec must not retire its replacement.
             outputFailure = null
+            // 在输出锁下使旧配置首帧通知失效。
+            frameToken = Any()
             // The output thread returns from dequeueOutputBuffer within its timeout and then sees no codec.
             awaitNotDequeuing(codec)
         }
@@ -1851,16 +1940,22 @@ private class VideoDecoder(
         configuredMtkMode = MtkDecoderMode.NONE
         configuredMtkCodec2LowLatency = false
         if (codec != null) {
+            // The codec stays owned until its cleanup is admitted; a held lease is reused, not taken again.
+            val lease = heldLease ?: if (lifecycleGuardEnabled) VideoCodecLifecycleGuard.process.cleanup("video-cleanup $lifecycleLabel") else null
             try {
-                codec.stop()
-            } catch (_: Exception) {
-                // Best effort.
-            }
-            try {
-                codec.release()
-            } catch (_: Exception) {
-                // Best effort.
-            }
+                lease?.cleanupPhase("stop")
+                try {
+                    codec.stop()
+                } catch (_: Exception) {
+                    // Best effort.
+                }
+                lease?.cleanupPhase("release")
+                try {
+                    codec.release()
+                } catch (_: Exception) {
+                    // Best effort.
+                }
+            } finally { if (heldLease == null) lease?.close() }
         }
     }
 
@@ -2800,6 +2895,12 @@ private class AudioRenderer(
             rebufferRecoverReportCount++
             report("Audio: rebuffer recovered audioType=${format.audioType} rebufferCount=$rebufferCount")
         }
+    }
+
+    fun isPriorityVoiceStream(): Boolean {
+        if (!running) return false
+        val channel = mappedSelection().channel
+        return format.audioType == "telephony" || channel == AudioChannel.PHONE || channel == AudioChannel.ASSISTANT
     }
 
     /** Worker: the playing track took nothing. Says so once the car has taken nothing for long enough. */

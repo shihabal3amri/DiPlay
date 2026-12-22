@@ -47,6 +47,8 @@ interface AirPlaySessionListener {
     fun onCommand(session: AirPlaySession, type: String, params: Map<String, Any?>) {}
     /** Video in car: a playback message on a remote control session (X-Apple-StreamID). */
     fun onRemoteControlMessage(session: AirPlaySession, streamId: Long, message: Map<String, Any?>) {}
+    /** Video in car: the iPhone tore down one remote control session; CarPlay goes on. */
+    fun onRemoteControlStreamEnded(session: AirPlaySession, streamId: Long) {}
     /** Video in car: requestUI "videoplayback:", the iPhone asks the car to show its video player. */
     fun onVideoPlaybackUiRequested(session: AirPlaySession) {}
     /** False when this listener drops "TRACE " lines: the session then skips building their hex dumps. */
@@ -851,6 +853,7 @@ class AirPlaySession(
                     val videoControl = config.videoInCar && uuid in VideoInCar.REMOTE_CONTROL_UUIDS &&
                         (stream["controlType"] as? Number)?.toInt() == 1
                     val streamResponse = media.onDataStream(this, stream)
+                    if (videoControl && streamResponse != null) debugLog(VideoControlEvidence.setup(stream, streamResponse))
                     debugLog(
                         "airplay data stream type=$type accepted=${streamResponse != null} " +
                             "dataPort=${streamResponse?.get("dataPort") ?: "none"}",
@@ -912,6 +915,7 @@ class AirPlaySession(
                 val resourceReply = message["type"] == "unhandledURL" && message["kind"] == "response" &&
                     (resourceData is ByteArray || resourceData is BplistCodec.DataSlice)
                 if (request.body.size <= 1024 * 1024 || (videoResource && resourceReply)) {
+                    VideoControlEvidence.received(streamId, message)?.let(::debugLog)
                     listener.onRemoteControlMessage(this, streamId, message)
                 } else debugLog("video resource message rejected stream=$streamId reason=unexpected_type")
             }
@@ -943,7 +947,12 @@ class AirPlaySession(
         val types = teardownStreamTypes(decodedBody)
         val tornDownIds = (((decodedBody as? Map<*, *>)?.get("streams") as? List<*>).orEmpty())
             .mapNotNull { ((it as? Map<*, *>)?.get("streamID") as? Number)?.toLong() }.toSet()
-        videoControlStreamIds = if (types == null) emptySet() else videoControlStreamIds - tornDownIds
+        val videoControlBefore = videoControlStreamIds
+        videoControlStreamIds = if (types == null) emptySet() else videoControlBefore - tornDownIds
+        for (id in videoControlBefore intersect tornDownIds) {
+            debugLog("video control teardown stream=$id")
+            listener.onRemoteControlStreamEnded(this, id)
+        }
 
         debugLog(
             "airplay TEARDOWN types=${types ?: "all"} activeBefore=$activeStreams " +

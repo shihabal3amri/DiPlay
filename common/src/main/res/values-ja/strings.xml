@@ -813,6 +813,8 @@
     <string name="main_buffered_audio_description">Apple Musicなど対応アプリでは音楽を最大約2分先まで受信し、短時間のWi-Fi途切れでも音声が止まらないようにします。非対応アプリでは通常どおり動作します。次回の接続から反映されます。</string>
     <string name="settings_car_bluetooth_audio">車のBluetoothでCarPlay音声を再生（実験的機能）</string>
     <string name="settings_car_bluetooth_audio_description">DiPlayがiPhoneにCarPlay音声の出力先を提供しないことで、音楽・ナビ・通話を車とiPhoneのBluetooth接続で再生します。iPhoneを車とペアリングしたまま、車の音声入力をBluetoothにしてください。音がiPhone本体から出る場合はオフにしてください。セッション中にこの変更を適用すると、CarPlayを再接続します。</string>
+    <string name="settings_car_bluetooth_music_focus">車のBluetooth音楽を戻す（実験的機能）</string>
+    <string name="settings_car_bluetooth_music_focus_description">「車のBluetoothでCarPlay音声を再生」がオンのときだけ動作します。ラジオなど車の別のアプリが音声を取ったとき、iPhoneが再生を始めたときと、iPhoneの再生中にCarPlayに戻ったときに、DiPlayが車のBluetoothプレーヤーに音声を取り戻すよう求めます。iPhoneには何も送りません。Android標準のBluetoothプレーヤーで動作します。独自のBluetoothアプリを持つ車載機では無視されることがあります。</string>
     <string name="settings_car_music_link_drop">CarPlay中は車のBluetoothミュージックを切断（実験的機能）</string>
     <string name="settings_car_music_link_drop_description">一部のヘッドユニットでは、車自身のiPhoneとのBluetoothミュージック接続が、CarPlayの音楽を再生直後に一時停止させます。オンにすると、CarPlayの動作中はこのセッションのiPhoneとのミュージック接続だけをDiPlayが切断し、CarPlayの終了時に再接続を試みます。一部のヘッドユニットではそれができず、CarPlayの終了後も車のBluetoothミュージックが切断されたままになることがあります。ヘッドユニットが対応している場合、DiPlayはCarPlayの動作中、このiPhoneに対する車のBluetoothミュージック設定もオフにし、終了後にオンに戻します。その前にヘッドユニットの電源が切れた場合は、次にDiPlayを開いたときにオンに戻します。車のBluetoothでの通話とペアリングはそのままです。CarPlayの音声を車のBluetoothで再生している場合は何もしません。ケーブル接続ではDiPlayで選んだiPhoneを使います。次回の接続から有効になります。</string>
     <string name="call_echo_cancellation">通話のエコーキャンセル（実験的機能）</string>
@@ -914,8 +916,8 @@
     <string name="settings_ambient_colors_hint_follow">ライトに使う色をタップしてください。選んだ色の間で変化します。</string>
     <string name="settings_ambient_colors_hint_fixed">使う色をタップしてください。固定モードでは1色だけ表示されます。</string>
     <string name="settings_ambient_colors_hint_album">色はアルバムアートから決まります。自分で選ぶには「アルバムアートに合わせる」をオフにしてください。</string>
-    <string name="settings_ambient_swatch">色 %1$d</string>
-    <string name="settings_ambient_swatch_selected">色 %1$d、選択中</string>
+    <string name="settings_ambient_swatch">色 %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">色 %1$d · %2$s、選択中</string>
     <string name="settings_ambient_brightness_value">レベル %1$d / 6</string>
     <string name="settings_ambient_select_one">少なくとも1色を選んでください</string>
     <string name="settings_ambient_brightness">最大輝度</string>
@@ -1042,6 +1044,8 @@
     <string name="bluetooth_will_not_stay_on_hint">そこでBluetoothをオンのままにできない場合、この車載端末のBluetoothは端末自身の通話と音楽専用で、アプリからは利用できません。その場合ワイヤレスCarPlayは使用できないため、USBケーブルで接続してください。</string>
     <string name="settings_fce_cluster_guidance">FCEメーターへの案内表示（実験的機能）</string>
     <string name="settings_fce_cluster_guidance_description">FCE車載端末の車両サービスに情報を書き込み、CarPlayの案内矢印と次の曲がり角までの距離をメーターのナビ画面に表示します。実車検証は1台のみです。メーターに異常が起きたらオフにしてください。</string>
+    <string name="settings_direct_hud">HUDへの直接案内（実験的機能）</string>
+    <string name="settings_direct_hud_description">通常のHUDとメーターへの出力の代わりに、矢印、距離、道路名を車のHUD受信機能へ直接送信します。メーターに案内矢印が引き続き表示されることを確認し、表示されないものがあればオフにしてください。次回のCarPlay接続から反映されます。</string>
     <string name="settings_cluster_music">メーターに音楽を表示（実験的機能）</string>
     <string name="settings_cluster_music_description">メーターの地図上に正方形のアルバムアートを表示します。一時表示（8秒）または常時表示を選択できます。曲が変わると、タイトルとアーティストはどちらのモードでもアルバムアート上に8秒間表示されます。位置とサイズの変更はすぐに反映されます。メーターへの投影とiPhoneからの曲情報が必要です。</string>
     <string name="settings_cluster_music_mode">アルバムアートの表示</string>
@@ -1121,6 +1125,8 @@
     <string name="settings_launcher_bubble_unlocked">位置のロックを解除</string>
     <string name="settings_launcher_bubble_hold_to_lock">長押しでロック</string>
     <string name="settings_launcher_bubble_hold_to_unlock">長押しで解除</string>
+    <string name="settings_video_lifecycle_guard">動画デコーダーの切り替え保護（実験的機能）</string>
+    <string name="settings_video_lifecycle_guard_description">動画デコーダーの起動と解放を順番に処理し、ネイティブ処理中の重複要求を延期します。停止したドライバー呼び出しは中断できません。初期設定はオフで、次回接続時に適用されます。</string>
 
     <string name="settings_hotspot_interface">ホットスポットのインターフェース（任意）</string>
     <string name="settings_hotspot_interface_description">Android が Wi-Fi ホットスポットとして報告しないネットワークインターフェースでホットスポットを動かすヘッドユニット専用です。一部の Geely、Lynk &amp; Co、その他の Qualcomm ユニットでは eth0.3 です。空欄のままにすると自動で検出します。</string>
@@ -1138,4 +1144,11 @@
     <string name="settings_wifi_direct_unavailable">利用不可</string>
     <string name="settings_wifi_direct_unsupported_help">「接続設定」で「車載ホットスポット」または「既存のWi-Fi／同一LAN」を選んでから再試行してください。</string>
     <string name="wired_teardown_pending">USBの終了処理が続いています。iPhoneを外して待ち、「%1$s」をタップしてください。</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">メーターの音楽カードにアーティストを表示</string>
+    <string name="settings_cluster_song_artist_hint">メーターの音楽カードだけに反映します。Android のメディア情報にはアーティストを保持します。変更はすぐに反映されます。</string>
+    <string name="settings_cluster_song_worker">メーター書き込みの常駐プロセス（実験的機能）</string>
+    <string name="settings_cluster_song_worker_hint">更新のたびに書き込みプロセスを起動する代わりに、ADB で 1 つのプロセスを動かし続け、音楽ソース ID を車両自身のソフトウェアから取得します。音楽カードが更新されない場合に試し、すでに動作している場合はオフのままにしてください。変更はすぐに反映されます。</string>
+    <string name="settings_ambient_short_beats">短いビートを保持</string>
+    <string name="settings_ambient_short_beats_description">ライトの 2 回の更新の間に入った短いビートもライトに反映されます。ライトの点滅が増えることがあります。保存後に反映されます。</string>
 </resources>

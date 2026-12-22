@@ -776,6 +776,8 @@
     <string name="main_buffered_audio_description">Apple Music gibi destekleyen uygulamalar yaklaşık iki dakikaya kadar müziği önceden gönderir, böylece kısa süreli Wi-Fi kopmaları duyulmaz. Diğer uygulamalar normal akışı sürdürür. Sonraki bağlantıda uygulanır.</string>
     <string name="settings_car_bluetooth_audio">Aracın Bluetooth\'u üzerinden CarPlay sesi (deneysel)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay, iPhone\'a CarPlay sesi sunmaz; böylece müzik, navigasyon ve aramalar iPhone\'un araçla olan Bluetooth bağlantısı üzerinden gider. iPhone\'u araçla eşleştirilmiş halde tutun ve aracın ses kaynağı olarak Bluetooth\'u seçin. Ses bunun yerine iPhone\'da çalarsa bunu kapatın. Etkin bir oturumda bu değişikliği uygulamak CarPlay bağlantısını yeniden kurar.</string>
+    <string name="settings_car_bluetooth_music_focus">Aracın Bluetooth müziğini geri getir (deneysel)</string>
+    <string name="settings_car_bluetooth_music_focus_description">Yalnızca aracın Bluetooth\'u üzerinden CarPlay sesi açıkken çalışır. Radyo gibi başka bir araç uygulaması sesi aldığında, iPhone çalmaya başladığında ve iPhone çalarken CarPlay\'e döndüğünüzde DiPlay aracın Bluetooth oynatıcısından sesi geri almasını ister. iPhone\'a hiçbir şey gönderilmez. Android\'in kendi Bluetooth oynatıcısıyla çalışır; kendi Bluetooth uygulaması olan üniteler bunu yok sayabilir.</string>
     <string name="settings_car_music_link_drop">CarPlay sırasında aracın Bluetooth müziğini kes (deneysel)</string>
     <string name="settings_car_music_link_drop_description">Bazı ana ünitelerde aracın iPhone ile kendi Bluetooth müzik bağlantısı, CarPlay müziğini başlar başlamaz duraklatır. Bu açıkken DiPlay, CarPlay çalışırken yalnızca bu oturumdaki iPhone ile olan müzik bağlantısını keser ve CarPlay bitince yeniden bağlamayı dener; bazı ana ünitelerde bu mümkün değildir ve CarPlay bittikten sonra aracın Bluetooth müziği kapalı kalabilir. Ana ünite izin veriyorsa DiPlay, CarPlay çalışırken aracın bu iPhone için Bluetooth müziği ayarını da kapatır ve sonrasında yeniden açar; ana ünite bundan önce kapanırsa DiPlay ayarı bir sonraki açılışında yeniden açar. Aracın Bluetooth\'u üzerinden aramalar ve eşleştirme korunur. CarPlay sesi aracın Bluetooth\'u üzerinden çalıyorsa hiçbir şey yapmaz. Kabloyla bağlanırken DiPlay\'de seçilen iPhone kullanılır. Bir sonraki bağlantıda geçerli olur.</string>
     <string name="call_echo_cancellation">Arama yankı engelleme (deneysel)</string>
@@ -873,8 +875,8 @@
     <string name="settings_ambient_colors_hint_follow">Lambaların kullanabileceği renklere dokunun. Seçiminiz arasında değişirler.</string>
     <string name="settings_ambient_colors_hint_fixed">Kullanılacak renge dokunun. Sabit mod tek bir renk gösterir.</string>
     <string name="settings_ambient_colors_hint_album">Renkler albüm kapağından gelir. Renkleri kendiniz seçmek için Albüm kapağını takip et seçeneğini kapatın.</string>
-    <string name="settings_ambient_swatch">Renk %1$d</string>
-    <string name="settings_ambient_swatch_selected">Renk %1$d, seçildi</string>
+    <string name="settings_ambient_swatch">Renk %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Renk %1$d · %2$s, seçildi</string>
     <string name="settings_ambient_brightness_value">Seviye %1$d / 6</string>
     <string name="settings_ambient_select_one">En az bir renk seçin</string>
     <string name="settings_ambient_brightness">Maksimum parlaklık</string>
@@ -990,6 +992,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Bluetooth orada açık kalmıyorsa, bu ana ünite Bluetooth\'u kendi aramaları ve müziği için saklıyordur ve uygulamalar bunu kullanamaz. Bu durumda kablosuz CarPlay çalışamaz: USB kablosu kullanın.</string>
     <string name="settings_fce_cluster_guidance">FCE gösterge panelinde rehberlik (deneysel)</string>
     <string name="settings_fce_cluster_guidance_description">Ana ünitenin araç servisine yazarak FCE ana ünitelerinde gösterge panelinin navigasyon görünümünde CarPlay oklarını ve bir sonraki dönüş mesafesini gösterir. Yalnızca bir araçta test edilmiştir; gösterge paneli beklenmedik şekilde davranırsa kapatın.</string>
+    <string name="settings_direct_hud">HUD\'a doğrudan yönlendirme (deneysel)</string>
+    <string name="settings_direct_hud_description">Okları, mesafeyi ve sokak adlarını, normal HUD ve gösterge paneli çıkışı yerine doğrudan aracın kendi HUD alıcısına gönderir. Gösterge panelinin dönüş oklarını göstermeye devam ettiğini kontrol edin; eksik bir şey varsa kapatın. Sonraki CarPlay bağlantısında geçerli olur.</string>
     <string name="settings_cluster_music">Göstergede müzik (deneysel)</string>
     <string name="settings_cluster_music_description">Gösterge haritasının üzerinde kare bir albüm kapağı gösterin. Geçici (8 saniye) veya kalıcı kapağı seçin; şarkı değiştiğinde başlık ve sanatçı her zaman kapağın üzerinde 8 saniye boyunca görünür. Konum ve boyut hemen geçerli olur. Gösterge yansıtması ve iPhone meta verisi gerektirir.</string>
     <string name="settings_cluster_music_mode">Albüm kapağı görünürlüğü</string>
@@ -1061,6 +1065,8 @@
     <string name="settings_launcher_bubble_unlocked">Yerin kilidi açıldı</string>
     <string name="settings_launcher_bubble_hold_to_lock">Kilitlemek için basılı tutun</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Kilidi açmak için basılı tutun</string>
+    <string name="settings_video_lifecycle_guard">Video kod çözücü yaşam döngüsü koruması (deneysel)</string>
+    <string name="settings_video_lifecycle_guard_description">Video kod çözücülerinin başlatılmasını ve serbest bırakılmasını sırayla işler, yerel bir işlem meşgulken tekrarlanan istekleri erteler. Takılmış bir sürücü çağrısını iptal edemez. Varsayılan olarak kapalıdır; sonraki bağlantıda uygulanır.</string>
     <string name="settings_hotspot_interface">Erişim noktası arayüzü (isteğe bağlı)</string>
     <string name="settings_hotspot_interface_description">Yalnızca erişim noktasını Android\'in Wi-Fi erişim noktası olarak bildirmediği bir ağ arayüzünde (örneğin bazı Geely, Lynk &amp; Co ve diğer Qualcomm ünitelerinde eth0.3) çalıştıran ana üniteler içindir. Otomatik bulmak için boş bırakın.</string>
     <string name="wifi_direct_refused_beside_hotspot">Araç erişim noktası açık ve Wi-Fi Direct onun yanında başlatılamıyor</string>
@@ -1124,4 +1130,11 @@
     <string name="settings_wifi_direct_unavailable">Kullanılamıyor</string>
     <string name="settings_wifi_direct_unsupported_help">Bağlantı kurulumunda Aracın dahili erişim noktası veya Mevcut Wi-Fi / Aynı Yerel Ağ seçeneğini seçin, ardından tekrar deneyin.</string>
     <string name="wired_teardown_pending">USB temizliği hâlâ sürüyor. iPhone bağlantısını kesin, bekleyin ve “%1$s” seçeneğine dokunun.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Gösterge panelindeki müzik kartında sanatçıyı göster</string>
+    <string name="settings_cluster_song_artist_hint">Yalnızca gösterge panelindeki müzik kartını değiştirir. Android medya bilgilerinde sanatçı kalır. Hemen uygulanır.</string>
+    <string name="settings_cluster_song_worker">Kalıcı gösterge paneli yazıcısı (deneysel)</string>
+    <string name="settings_cluster_song_worker_hint">Her güncellemede yeni bir yazıcı başlatmak yerine ADB üzerinden tek bir yazıcıyı çalışır tutar ve müzik kaynağı kimliğini aracın kendi yazılımından alır. Müzik kartı güncellenmiyorsa deneyin; zaten çalışıyorsa kapalı bırakın. Hemen uygulanır.</string>
+    <string name="settings_ambient_short_beats">Kısa vuruşları koru</string>
+    <string name="settings_ambient_short_beats_description">İki lamba güncellemesi arasına düşen bir vuruş da lambalara ulaşır. Lambalar daha sık yanıp sönebilir. Değişiklikler kaydedildikten sonra geçerli olur.</string>
 </resources>

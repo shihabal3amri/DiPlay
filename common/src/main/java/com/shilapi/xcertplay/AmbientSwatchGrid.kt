@@ -41,20 +41,29 @@ internal class AmbientSwatchGrid(
         refresh()
     }
 
-    // Use the whole row width, with equal space around each fixed-size swatch.
+    // Use the whole row width, with equal space around each fixed-size swatch and its name below.
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val minimumCellWidth = dp(SWATCH_DP) + dp(MARGIN_DP) * 2
+        val fontScale = context.resources.configuration.fontScale
+        val tileWidth = maxOf(dp(SWATCH_DP), dp((TILE_WIDTH_DP * fontScale.coerceAtLeast(1f)).roundToInt()))
+        val labelHeight = dp((LABEL_HEIGHT_DP * fontScale).roundToInt())
+        val minimumCellWidth = tileWidth + dp(MARGIN_DP) * 2
         val width = resolveSize(maxOf(MeasureSpec.getSize(widthSpec),
-            minimumCellWidth + paddingLeft + paddingRight), widthSpec)
+            dp(SWATCH_DP) + dp(MARGIN_DP) * 2 + paddingLeft + paddingRight), widthSpec)
         val available = (width - paddingLeft - paddingRight).coerceAtLeast(0)
         columns = (available / minimumCellWidth).coerceAtLeast(1)
-        val swatchSize = minOf(dp(SWATCH_DP),
-            (available / columns - dp(MARGIN_DP) * 2).coerceAtLeast(0))
-        val childSpec = MeasureSpec.makeMeasureSpec(swatchSize, MeasureSpec.EXACTLY)
+        // A window narrower than one tile shrinks the tile, and the swatch with it, instead of clipping.
+        val cellWidth = minOf(tileWidth, (available / columns - dp(MARGIN_DP) * 2).coerceAtLeast(0))
+        val swatchSize = minOf(dp(SWATCH_DP), cellWidth)
         for (i in 0 until childCount) {
-            getChildAt(i).measure(childSpec, childSpec)
+            val tile = getChildAt(i) as ViewGroup
+            for (tag in listOf(COLOR, CHECK)) tile.findViewWithTag<View>(tag).layoutParams.apply {
+                this.width = swatchSize
+                height = swatchSize
+            }
+            tile.measure(MeasureSpec.makeMeasureSpec(cellWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(swatchSize + labelHeight, MeasureSpec.EXACTLY))
         }
-        rowHeight = swatchSize + dp(MARGIN_DP) * 2
+        rowHeight = swatchSize + labelHeight + dp(MARGIN_DP) * 2
         val rows = (childCount + columns - 1) / columns
         setMeasuredDimension(width, resolveSize(paddingTop + rows * rowHeight + paddingBottom, heightSpec))
     }
@@ -90,6 +99,8 @@ internal class AmbientSwatchGrid(
     }
 
     private fun swatchView(context: Context, index: Int): FrameLayout {
+        val size = dp(SWATCH_DP)
+        val labelHeight = dp((LABEL_HEIGHT_DP * context.resources.configuration.fontScale).roundToInt())
         val check = TextView(context).apply {
             text = "✓"
             textSize = 18f
@@ -99,9 +110,18 @@ internal class AmbientSwatchGrid(
             tag = CHECK
         }
         return FrameLayout(context).apply {
+            tag = "ambient-swatch"
             isClickable = true
             isFocusable = true
-            addView(check, FrameLayout.LayoutParams(-1, -1))
+            addView(View(context).apply { tag = COLOR }, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            addView(check, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            addView(TextView(context).apply {
+                text = colorName(context, index)
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(accent)
+                maxLines = 2
+            }, FrameLayout.LayoutParams(-1, labelHeight, Gravity.BOTTOM))
             setOnClickListener { toggle(index) }
         }
     }
@@ -123,14 +143,14 @@ internal class AmbientSwatchGrid(
     private fun refresh() {
         for ((index, swatch) in swatches) {
             val selected = index in selection
-            swatch.background = GradientDrawable().apply {
+            swatch.findViewWithTag<View>(COLOR).background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(AmbientAlbumPalette.previewRgb(index))
                 if (selected) setStroke(dp(3), accent) else setStroke(dp(1), UNSELECTED_RING)
             }
             swatch.findViewWithTag<View>(CHECK).visibility = if (selected) VISIBLE else INVISIBLE
             swatch.contentDescription = context.getString(
-                if (selected) R.string.settings_ambient_swatch_selected else R.string.settings_ambient_swatch, index,
+                if (selected) R.string.settings_ambient_swatch_selected else R.string.settings_ambient_swatch, index, colorName(context, index),
             )
         }
     }
@@ -142,6 +162,13 @@ internal class AmbientSwatchGrid(
 
     internal companion object {
         const val COLORS = 31
+        fun colorName(context: Context, index: Int): String {
+            require(index in 1..COLORS)
+            return context.resources.getStringArray(R.array.settings_ambient_color_names)[index - 1]
+        }
+        private const val TILE_WIDTH_DP = 84
+        private const val LABEL_HEIGHT_DP = 34
+        private const val COLOR = "color"
         private const val SWATCH_DP = 44
         private const val MARGIN_DP = 5
         private const val CHECK = "check"

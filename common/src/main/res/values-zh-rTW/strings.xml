@@ -782,6 +782,8 @@
     <string name="bt_suspend_during_carplay_description">手機與車機保持免提連線時，來電會同時彈出車機藍牙電話和 CarPlay 電話。開啟後：CarPlay 連線期間暫停車機藍牙，來電只在 CarPlay 回應；藍牙關閉期間，CarPlay 通話改走中控喇叭和車機麥克風，不再走電話免提。CarPlay 結束或下次無線連線握手前會自動恢復藍牙。配對不受影響。變更在下次連線時生效。Android 13 及更高版本需要 ADB。</string>
     <string name="settings_car_bluetooth_audio">透過車輛藍牙播放 CarPlay 音訊（實驗性）</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay 不向 iPhone 提供 CarPlay 音訊，因此音樂、導航和通話應透過 iPhone 與車輛的藍牙連線傳輸。請保持 iPhone 與車輛配對，並將車輛音源設為藍牙。如果聲音改從 iPhone 播放，請關閉此選項。在工作階段期間套用此變更會重新連線 CarPlay。</string>
+    <string name="settings_car_bluetooth_music_focus">恢復車輛藍牙音樂（實驗性）</string>
+    <string name="settings_car_bluetooth_music_focus_description">僅在「透過車輛藍牙播放 CarPlay 音訊」開啟時有效。當收音機等其他車用 App 佔用聲音後，在 iPhone 開始播放時，以及在 iPhone 播放期間回到 CarPlay 時，DiPlay 會要求車輛的藍牙播放器取回聲音。不會傳送任何內容到 iPhone。適用於 Android 內建的藍牙播放器；具有自家藍牙 App 的車機可能會忽略此要求。</string>
     <string name="settings_car_music_link_drop">CarPlay 期間中斷車機藍牙音樂（實驗性）</string>
     <string name="settings_car_music_link_drop_description">在部分車機上，車輛自身與 iPhone 的藍牙音樂連線會在 CarPlay 音樂開始時立即將其暫停。開啟後，CarPlay 執行期間 DiPlay 只中斷與本次工作階段 iPhone 的音樂連線，CarPlay 結束後嘗試重新連線；在部分車機上無法做到，CarPlay 結束後車機藍牙音樂可能保持中斷。在車機允許的情況下，CarPlay 執行期間 DiPlay 還會關閉車機中該 iPhone 的藍牙音樂設定，並在結束後重新開啟；如果車機在此之前關機，DiPlay 會在下次開啟時重新開啟該設定。車輛藍牙通話和配對保持不變。CarPlay 音訊透過車輛藍牙播放時不起作用。有線連線時使用在 DiPlay 中選擇的 iPhone。下次連線時生效。</string>
     <string name="call_echo_cancellation">通話回音消除（實驗性）</string>
@@ -952,8 +954,8 @@
     <string name="settings_ambient_colors_hint_follow">點選燈光可以使用的顏色。燈光會在你選的顏色之間變化。</string>
     <string name="settings_ambient_colors_hint_fixed">點選要使用的顏色。固定模式只顯示一種顏色。</string>
     <string name="settings_ambient_colors_hint_album">顏色取自專輯封面。關閉「跟隨專輯封面」即可自行選擇顏色。</string>
-    <string name="settings_ambient_swatch">顏色 %1$d</string>
-    <string name="settings_ambient_swatch_selected">顏色 %1$d，已選</string>
+    <string name="settings_ambient_swatch">顏色 %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">顏色 %1$d · %2$s，已選</string>
     <string name="settings_ambient_brightness_value">第 %1$d 檔，共 6 檔</string>
     <string name="settings_ambient_select_one">請至少選擇一個顏色</string>
     <string name="settings_ambient_brightness">最高亮度</string>
@@ -1000,6 +1002,8 @@
     <string name="bluetooth_will_not_stay_on_hint">如果藍牙在那裡開不起來，或開了又自己關掉，代表這台車機的藍牙只供它自己的通話和音樂使用，App 無法使用。這種情況下無法使用無線 CarPlay，請改用 USB 線。</string>
     <string name="settings_fce_cluster_guidance">FCE 儀表導航（實驗性）</string>
     <string name="settings_fce_cluster_guidance_description">在 FCE 平台車機上，透過車機的車輛服務把 CarPlay 轉向箭頭和到下一路口的距離顯示在儀表的導航畫面。僅在一輛車上測試過；如果儀表顯示異常，請關閉。</string>
+    <string name="settings_direct_hud">HUD 直接導航（實驗性）</string>
+    <string name="settings_direct_hud_description">把箭頭、距離和道路名稱直接傳送給原車的 HUD 接收程式，取代平常的 HUD 和儀表輸出。請確認儀表上仍顯示轉向箭頭；如果有內容缺失，請關閉。下次 CarPlay 連線時生效。</string>
     <string name="settings_cluster_music">儀表音樂（實驗性）</string>
     <string name="settings_cluster_music_description">在儀表地圖上顯示方形專輯封面。可選擇暫時（8秒）或常駐封面；切歌時，歌曲名稱和藝人始終在封面上顯示8秒。位置和大小變更立即生效。需要儀表投影及iPhone歌曲資訊。</string>
     <string name="settings_cluster_music_mode">封面顯示模式</string>
@@ -1079,6 +1083,8 @@
     <string name="settings_launcher_bubble_unlocked">位置已解鎖</string>
     <string name="settings_launcher_bubble_hold_to_lock">長按 鎖定</string>
     <string name="settings_launcher_bubble_hold_to_unlock">長按 解鎖</string>
+    <string name="settings_video_lifecycle_guard">視訊解碼器交接保護（實驗性）</string>
+    <string name="settings_video_lifecycle_guard_description">依序處理視訊解碼器啟動與釋放，原生操作忙碌時延後重複申請。無法取消已卡住的驅動程式呼叫。預設關閉，下次連線生效。</string>
 
     <string name="settings_hotspot_interface">熱點網路介面（選填）</string>
     <string name="settings_hotspot_interface_description">僅用於把熱點放在 Android 不認為是 Wi-Fi 熱點的網路介面上的車機，例如部分吉利、領克及其它高通車機上的 eth0.3。留空則自動尋找。</string>
@@ -1096,4 +1102,11 @@
     <string name="settings_wifi_direct_unavailable">無法使用</string>
     <string name="settings_wifi_direct_unsupported_help">請在「連線設定」選擇「車載熱點」或「現有 Wi-Fi / 同一區域網路」，再重試。</string>
     <string name="wired_teardown_pending">USB 清理仍在進行中。請拔除 iPhone，稍候，然後點按「%1$s」。</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">儀表板音樂卡片顯示歌手</string>
+    <string name="settings_cluster_song_artist_hint">只影響儀表板音樂卡片，Android 媒體資訊仍保留歌手。立即生效。</string>
+    <string name="settings_cluster_song_worker">常駐儀表寫入程序（實驗性）</string>
+    <string name="settings_cluster_song_worker_hint">透過 ADB 保持一個寫入程序常駐，不再每次更新都啟動新程序，並從車機自身的軟體讀取音樂來源 ID。音樂卡片不更新時可以試試；已經正常顯示就保持關閉。立即生效。</string>
+    <string name="settings_ambient_short_beats">保留短拍</string>
+    <string name="settings_ambient_short_beats_description">落在兩次燈光寫入之間的短拍也會顯示到燈上，燈光可能閃動得更頻繁。儲存後生效。</string>
 </resources>

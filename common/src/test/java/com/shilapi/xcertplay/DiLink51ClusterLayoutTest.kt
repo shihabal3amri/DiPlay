@@ -97,6 +97,17 @@ class DiLink51ClusterLayoutTest {
         assertFalse(DiLink51ClusterLayout.supported(DiLink51ClusterLayout.DENZA_N9_2609152_FINGERPRINT.replace("181121", "181122")))
     }
 
+    @Test fun theTangLFirmwareUsesTheSharedLayers() {
+        // A 2026-04-23 build on the same base; its 0.2.21 diagnostic report lists the same three
+        // 1920x720 layers and the same verified receiver build 10601004.
+        val tang = DiLink51ClusterLayout.TANG_L_FINGERPRINT
+        assertTrue(DiLink51ClusterLayout.supported(tang))
+        assertEquals(DiLink51ClusterLayout.FULL, DiLink51ClusterLayout.displayName(names, tang, Theme.MAP))
+        assertEquals(DiLink51ClusterLayout.SIDE, DiLink51ClusterLayout.displayName(names, tang, Theme.SCENARIO))
+        assertEquals(1920 to 720, DiLink51ClusterLayout.streamSize(tang))
+        assertFalse(DiLink51ClusterLayout.supported(tang.replace("233011", "233012")))
+    }
+
     @Test fun the1920ClustersKeepTheirMeasuredPlans() {
         // The DiLink 5.1 and Leopard 5 clusters are 1920x720; the N9 side-map change must not reach them.
         for (theme in listOf(Theme.SCENARIO, Theme.SIMPLE)) {

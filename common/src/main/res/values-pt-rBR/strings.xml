@@ -802,6 +802,8 @@
     <string name="main_buffered_audio_description">Apps que suportam, como o Apple Music, enviam até cerca de dois minutos de música à frente, então pequenas falhas de Wi-Fi não são ouvidas. Outros apps mantêm o fluxo normal. Vale na próxima conexão.</string>
     <string name="settings_car_bluetooth_audio">Áudio do CarPlay pelo Bluetooth do carro (experimental)</string>
     <string name="settings_car_bluetooth_audio_description">O DiPlay não oferece áudio do CarPlay ao iPhone, então música, navegação e chamadas devem ir pela conexão Bluetooth do iPhone com o carro. Mantenha o iPhone pareado com o carro e escolha Bluetooth como fonte de áudio do carro. Se o som tocar no iPhone, desligue isto. Durante uma sessão ativa, aplicar esta mudança reconecta o CarPlay.</string>
+    <string name="settings_car_bluetooth_music_focus">Trazer de volta a música por Bluetooth do carro (experimental)</string>
+    <string name="settings_car_bluetooth_music_focus_description">Só com o áudio do CarPlay pelo Bluetooth do carro. Quando outro app do carro, como o rádio, ficou com o som, o DiPlay pede ao player Bluetooth do carro que o retome quando o iPhone começa a tocar e quando você volta ao CarPlay enquanto o iPhone toca. Nada é enviado ao iPhone. Funciona com o player Bluetooth do próprio Android; centrais com app de Bluetooth próprio podem ignorar isso.</string>
     <string name="call_echo_cancellation">Cancelamento de eco de chamadas (experimental)</string>
     <string name="call_echo_cancellation_description">Tenta reduzir o eco do alto-falante enviado à outra pessoa durante chamadas do CarPlay. Os resultados dependem da central. Vale na próxima conexão do CarPlay.</string>
     <string name="call_voice_filter">Vozes de chamada mais claras (experimental)</string>
@@ -888,8 +890,8 @@
     <string name="settings_ambient_colors_hint_follow">Toque nas cores que as lâmpadas podem usar. Elas mudam entre a sua seleção.</string>
     <string name="settings_ambient_colors_hint_fixed">Toque na cor a usar. O modo fixo mostra uma cor.</string>
     <string name="settings_ambient_colors_hint_album">As cores vêm da capa do álbum. Desligue Seguir a capa do álbum para escolher as cores você mesmo.</string>
-    <string name="settings_ambient_swatch">Cor %1$d</string>
-    <string name="settings_ambient_swatch_selected">Cor %1$d, selecionada</string>
+    <string name="settings_ambient_swatch">Cor %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Cor %1$d · %2$s, selecionada</string>
     <string name="settings_ambient_brightness_value">Nível %1$d de 6</string>
     <string name="settings_ambient_select_one">Selecione pelo menos uma cor</string>
     <string name="settings_ambient_brightness">Brilho máximo</string>
@@ -1012,6 +1014,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Se o Bluetooth não permanecer ligado ali, esta central mantém o Bluetooth para as próprias chamadas e música, e os apps não podem usá-lo. O CarPlay sem fio não pode funcionar nesse caso: use um cabo USB.</string>
     <string name="settings_fce_cluster_guidance">Orientação no cluster FCE (experimental)</string>
     <string name="settings_fce_cluster_guidance_description">Mostra as setas do CarPlay e a distância da próxima curva na visão de navegação do cluster em centrais FCE, gravando no serviço de veículo da central. Testado em um carro só; desligue se o cluster se comportar de forma inesperada.</string>
+    <string name="settings_direct_hud">Orientação direta no HUD (experimental)</string>
+    <string name="settings_direct_hud_description">Envia setas, distância e nomes das ruas direto para o receptor do HUD do carro, no lugar da saída normal para o HUD e o painel. Confira se o painel continua mostrando as setas de curva e desligue se faltar alguma coisa. Vale na próxima conexão do CarPlay.</string>
     <string name="settings_cluster_music">Música no cluster (experimental)</string>
     <string name="settings_cluster_music_description">Mostra uma capa de álbum quadrada sobre o mapa do cluster. Escolha arte temporária (8 segundos) ou permanente; o título e o artista sempre aparecem sobre a capa por 8 segundos quando a música muda. Posição e tamanho valem na hora. Exige projeção no cluster e metadados do iPhone.</string>
     <string name="settings_cluster_music_mode">Visibilidade da capa do álbum</string>
@@ -1083,6 +1087,8 @@
     <string name="settings_launcher_bubble_unlocked">Lugar destravado</string>
     <string name="settings_launcher_bubble_hold_to_lock">Segure para travar</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Segure para destravar</string>
+    <string name="settings_video_lifecycle_guard">Proteção do ciclo de vida do decodificador de vídeo (experimental)</string>
+    <string name="settings_video_lifecycle_guard_description">Processa em sequência a inicialização e a liberação dos decodificadores de vídeo e adia pedidos repetidos enquanto uma operação nativa está ocupada. Não consegue cancelar uma chamada de driver travada. Desligado por padrão; vale na próxima conexão.</string>
 
     <string name="settings_hotspot_interface">Interface de hotspot (opcional)</string>
     <string name="settings_hotspot_interface_description">Só para centrais que rodam o hotspot em uma interface de rede que o Android não relata como hotspot Wi-Fi, por exemplo eth0.3 em algumas unidades Geely, Lynk &amp; Co e outras Qualcomm. Deixe vazio para encontrá-la automaticamente.</string>
@@ -1136,4 +1142,11 @@
     <string name="settings_wifi_direct_unavailable">Não disponível</string>
     <string name="settings_wifi_direct_unsupported_help">Escolha Hotspot interno do carro ou Wi-Fi existente / Mesma LAN em Configuração de conexão e tente de novo.</string>
     <string name="wired_teardown_pending">A limpeza do USB ainda está em andamento. Desconecte o iPhone, aguarde e toque em %1$s.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Mostrar o artista no cartão de música do painel</string>
+    <string name="settings_cluster_song_artist_hint">Muda só o cartão de música do painel. As informações de mídia do Android mantêm o artista. Vale na hora.</string>
+    <string name="settings_cluster_song_worker">Gravador permanente do painel (experimental)</string>
+    <string name="settings_cluster_song_worker_hint">Mantém um único gravador rodando pelo ADB em vez de iniciar um a cada atualização, e pega o ID da fonte de música do próprio software do carro. Experimente se o cartão de música não atualizar; deixe desligado se ele já funciona. Vale na hora.</string>
+    <string name="settings_ambient_short_beats">Manter batidas curtas</string>
+    <string name="settings_ambient_short_beats_description">Uma batida que cai entre duas atualizações das lâmpadas também chega a elas. As lâmpadas podem pulsar com mais frequência. As mudanças valem após salvar.</string>
 </resources>

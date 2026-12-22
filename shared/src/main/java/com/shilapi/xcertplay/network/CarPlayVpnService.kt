@@ -394,6 +394,10 @@ class CarPlayVpnService : VpnService() {
                             current.listener.onVideoPlaybackUiRequested(session)
                         }
 
+                        override fun onRemoteControlStreamEnded(session: AirPlaySession, streamId: Long) {
+                            current.listener.onRemoteControlStreamEnded(session, streamId)
+                        }
+
                         override fun onSessionEnded(session: AirPlaySession) {
                             slot?.let(connectionLimits::release)
                             ended.set(true)

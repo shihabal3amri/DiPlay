@@ -810,6 +810,8 @@
     <string name="main_buffered_audio_description">Các ứng dụng hỗ trợ, như Apple Music, gửi trước tối đa khoảng hai phút nhạc, nên sẽ không nghe thấy những lúc Wi-Fi gián đoạn ngắn. Các ứng dụng khác vẫn dùng luồng thông thường. Áp dụng ở lần kết nối tiếp theo.</string>
     <string name="settings_car_bluetooth_audio">Âm thanh CarPlay qua Bluetooth của xe (thử nghiệm)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay không cung cấp âm thanh CarPlay cho iPhone, nên nhạc, dẫn đường và cuộc gọi sẽ đi qua kết nối Bluetooth của iPhone với xe. Giữ iPhone ghép nối với xe và chọn Bluetooth làm nguồn âm thanh của xe. Nếu âm thanh lại phát trên iPhone, hãy tắt tùy chọn này. Trong phiên đang hoạt động, áp dụng thay đổi này sẽ kết nối lại CarPlay.</string>
+    <string name="settings_car_bluetooth_music_focus">Đưa nhạc Bluetooth của xe trở lại (thử nghiệm)</string>
+    <string name="settings_car_bluetooth_music_focus_description">Chỉ khi bật âm thanh CarPlay qua Bluetooth của xe. Khi một ứng dụng khác của xe, chẳng hạn radio, đã lấy âm thanh, DiPlay yêu cầu trình phát Bluetooth của xe lấy lại khi iPhone bắt đầu phát và khi bạn quay lại CarPlay trong lúc iPhone đang phát. Không có gì được gửi tới iPhone. Hoạt động với trình phát Bluetooth sẵn có của Android; đầu xe có ứng dụng Bluetooth riêng có thể bỏ qua.</string>
     <string name="settings_car_music_link_drop">Ngắt nhạc Bluetooth của xe khi dùng CarPlay (thử nghiệm)</string>
     <string name="settings_car_music_link_drop_description">Trên một số đầu xe, kết nối nhạc Bluetooth riêng của xe với iPhone sẽ tạm dừng nhạc CarPlay ngay khi nhạc bắt đầu. Khi bật, DiPlay chỉ ngắt kết nối nhạc đó với iPhone của phiên này trong lúc CarPlay chạy và thử kết nối lại khi CarPlay kết thúc; trên một số đầu xe việc này không thực hiện được, và nhạc Bluetooth của xe có thể vẫn tắt sau khi CarPlay kết thúc. Nếu đầu xe cho phép, DiPlay cũng tắt cài đặt nhạc Bluetooth của xe cho iPhone đó trong lúc CarPlay chạy và bật lại sau đó; nếu đầu xe tắt trước lúc đó, DiPlay sẽ bật lại ở lần mở tiếp theo. Cuộc gọi qua Bluetooth của xe và việc ghép nối vẫn giữ nguyên. Không làm gì khi âm thanh CarPlay phát qua Bluetooth của xe. Khi kết nối bằng cáp, DiPlay dùng iPhone đã chọn trong DiPlay. Áp dụng ở lần kết nối tiếp theo.</string>
     <string name="call_echo_cancellation">Khử tiếng vọng cuộc gọi (thử nghiệm)</string>
@@ -896,8 +898,8 @@
     <string name="settings_ambient_colors_hint_follow">Nhấn chọn các màu đèn có thể dùng. Đèn sẽ đổi qua lại giữa các màu bạn chọn.</string>
     <string name="settings_ambient_colors_hint_fixed">Nhấn chọn màu sẽ dùng. Chế độ cố định hiện một màu.</string>
     <string name="settings_ambient_colors_hint_album">Màu được lấy từ ảnh bìa album. Tắt Theo ảnh bìa album để tự chọn màu.</string>
-    <string name="settings_ambient_swatch">Màu %1$d</string>
-    <string name="settings_ambient_swatch_selected">Màu %1$d, đã chọn</string>
+    <string name="settings_ambient_swatch">Màu %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Màu %1$d · %2$s, đã chọn</string>
     <string name="settings_ambient_brightness_value">Mức %1$d/6</string>
     <string name="settings_ambient_select_one">Chọn ít nhất một màu</string>
     <string name="settings_ambient_brightness">Độ sáng tối đa</string>
@@ -1024,6 +1026,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Nếu Bluetooth không giữ được trạng thái bật ở đó, hệ thống giải trí này đang giữ Bluetooth cho cuộc gọi và nhạc của riêng nó, và ứng dụng không dùng được. Khi đó CarPlay không dây không thể hoạt động: hãy dùng cáp USB.</string>
     <string name="settings_fce_cluster_guidance">Chỉ dẫn trên cụm đồng hồ FCE (thử nghiệm)</string>
     <string name="settings_fce_cluster_guidance_description">Hiện mũi tên CarPlay và khoảng cách đến lối rẽ tiếp theo trong chế độ xem dẫn đường của cụm đồng hồ trên hệ thống giải trí FCE, bằng cách ghi vào dịch vụ xe của hệ thống giải trí. Mới chỉ thử trên một xe; hãy tắt nếu cụm đồng hồ hoạt động bất thường.</string>
+    <string name="settings_direct_hud">Chỉ dẫn trực tiếp trên HUD (thử nghiệm)</string>
+    <string name="settings_direct_hud_description">Gửi mũi tên, khoảng cách và tên đường thẳng đến bộ nhận HUD của xe, thay cho đầu ra HUD và cụm đồng hồ thông thường. Hãy kiểm tra xem cụm đồng hồ còn hiện mũi tên rẽ không và tắt tùy chọn này nếu thiếu thông tin nào. Áp dụng ở lần kết nối CarPlay tiếp theo.</string>
     <string name="settings_cluster_music">Nhạc trên cụm đồng hồ (thử nghiệm)</string>
     <string name="settings_cluster_music_description">Hiện ảnh bìa album hình vuông trên bản đồ cụm đồng hồ. Chọn ảnh bìa tạm thời (8 giây) hoặc cố định; tên bài hát và nghệ sĩ luôn hiện trên ảnh bìa trong 8 giây khi đổi bài. Vị trí và kích thước áp dụng ngay. Cần chiếu lên cụm đồng hồ và siêu dữ liệu từ iPhone.</string>
     <string name="settings_cluster_music_mode">Hiển thị ảnh bìa album</string>
@@ -1100,6 +1104,8 @@
     <string name="settings_launcher_bubble_unlocked">Đã mở khóa vị trí</string>
     <string name="settings_launcher_bubble_hold_to_lock">Giữ để khóa</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Giữ để mở khóa</string>
+    <string name="settings_video_lifecycle_guard">Bảo vệ vòng đời bộ giải mã video (thử nghiệm)</string>
+    <string name="settings_video_lifecycle_guard_description">Xử lý lần lượt việc khởi động và giải phóng bộ giải mã video, đồng thời hoãn các yêu cầu lặp lại khi một thao tác gốc đang bận. Không thể hủy một lệnh gọi trình điều khiển bị treo. Mặc định tắt; áp dụng ở lần kết nối tiếp theo.</string>
     <string name="settings_hotspot_interface">Giao diện mạng điểm phát sóng (tùy chọn)</string>
     <string name="settings_hotspot_interface_description">Chỉ dành cho hệ thống giải trí chạy điểm phát sóng trên giao diện mạng mà Android không nhận là điểm phát sóng Wi-Fi, ví dụ eth0.3 trên một số xe Geely, Lynk &amp; Co và các thiết bị Qualcomm khác. Để trống để tự động tìm.</string>
     <string name="settings_existing_wifi_interface">Giao diện mạng (tùy chọn)</string>
@@ -1139,4 +1145,11 @@
     <string name="settings_wifi_direct_unavailable">Không khả dụng</string>
     <string name="settings_wifi_direct_unsupported_help">Trong «Thiết lập kết nối», chọn «Điểm phát sóng tích hợp của xe» hoặc «Wi-Fi có sẵn / Cùng mạng LAN», rồi thử lại.</string>
     <string name="wired_teardown_pending">Vẫn đang dọn dẹp kết nối USB. Hãy rút iPhone, chờ một lát rồi nhấn “%1$s”.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Hiện nghệ sĩ trên thẻ nhạc của cụm đồng hồ</string>
+    <string name="settings_cluster_song_artist_hint">Chỉ thay đổi thẻ nhạc trên cụm đồng hồ. Thông tin đa phương tiện của Android vẫn giữ nghệ sĩ. Áp dụng ngay.</string>
+    <string name="settings_cluster_song_worker">Tiến trình ghi thường trú cho cụm đồng hồ (thử nghiệm)</string>
+    <string name="settings_cluster_song_worker_hint">Giữ một tiến trình ghi chạy liên tục qua ADB thay vì khởi động tiến trình mới cho mỗi lần cập nhật, và lấy ID nguồn nhạc từ phần mềm của chính chiếc xe. Hãy thử nếu thẻ nhạc không cập nhật; để tắt nếu thẻ đã hoạt động. Áp dụng ngay.</string>
+    <string name="settings_ambient_short_beats">Giữ nhịp ngắn</string>
+    <string name="settings_ambient_short_beats_description">Một nhịp rơi vào giữa hai lần cập nhật đèn vẫn đến được đèn. Đèn có thể nháy theo nhịp nhiều hơn. Thay đổi áp dụng sau khi lưu.</string>
 </resources>

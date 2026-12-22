@@ -22,6 +22,7 @@ class VideoResourceListenerRelayTest {
     @Test fun realServiceAndWirelessRelayPreserveTheLiveSettingAndOriginalBodyLimit() {
         val enabled = AtomicBoolean(false)
         val rejected = java.util.concurrent.LinkedBlockingQueue<Triple<Long, String, Int>>()
+        val ended = java.util.concurrent.LinkedBlockingQueue<Long>()
         val logs = java.util.Collections.synchronizedList(mutableListOf<String>())
         val config = AirPlayConfig("test", "test", "", "1", AirPlayDisplayConfig(800, 480), port = 0, videoInCar = true)
         val media = object : AirPlayMediaHandler {
@@ -47,6 +48,7 @@ class VideoResourceListenerRelayTest {
             override fun onVideoAllowedChanged(allowed: Boolean) {}
             override fun onVideoMessage(streamId: Long, message: Map<String, Any?>) {}
             override fun onVideoUiRequested() {}
+            override fun onVideoStreamEnded(streamId: Long) { ended.offer(streamId) }
             override fun onVideoSessionEnded() {}
         }
         val phase = CarPlayController::class.java.getDeclaredField("phase").apply { isAccessible = true }
@@ -124,6 +126,11 @@ class VideoResourceListenerRelayTest {
             assertEquals(Triple(3L, "relay_disabled", size), rejected.poll(2, java.util.concurrent.TimeUnit.SECONDS))
             send("OPTIONS / RTSP/1.0\r\nContent-Length: 0\r\n\r\n".toByteArray())
             assertEquals("200", reply().path)
+            // The player learns of a torn-down control stream only through every listener wrapper on the way.
+            val teardown = BplistCodec.encode(mapOf("streams" to listOf(mapOf("type" to 130L, "streamID" to 3L))))
+            send("TEARDOWN / RTSP/1.0\r\nContent-Length: ${teardown.size}\r\n\r\n".toByteArray() + teardown)
+            assertEquals("200", reply().path)
+            assertEquals(3L, ended.poll(2, java.util.concurrent.TimeUnit.SECONDS))
         } finally {
             socket?.close()
             service.detach()

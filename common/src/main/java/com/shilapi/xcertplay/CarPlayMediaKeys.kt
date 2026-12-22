@@ -61,6 +61,7 @@ internal object CarPlayMediaKeys {
     private val ambientColorCache = LinkedHashMap<Int, Int?>()
     private var initialAlbumRecovery = InitialAlbumRecovery()
     private var initialAlbumRetry: Runnable? = null
+    private var vehicleMute: VehicleMediaMuteController? = null
     private var controller: CarPlayController? = null
     private var session: MediaSession? = null
     private var focusRequest: AudioFocusRequestCompat? = null
@@ -73,6 +74,10 @@ internal object CarPlayMediaKeys {
     private var mediaAudioActive = false
     /** "CarPlay audio over the car's Bluetooth" was on when the controller attached. */
     private var carBluetoothAudio = false
+    /** The attached session's diagnostic log. */
+    private var report: (String) -> Unit = {}
+    /** Asks the car's own Bluetooth player for audio focus (#1450); made on first use, replaced in tests. */
+    internal var carBluetoothPlayerFocus: CarBluetoothPlayerFocus? = null
     /** The session only shows what is playing: no audio focus, no transport actions, keys only logged. */
     private var displayOnly = false
     private var nowPlaying = CarPlayNowPlaying()
@@ -81,18 +86,24 @@ internal object CarPlayMediaKeys {
     private val artworkCache = LinkedHashMap<Int, Bitmap?>()
     private var placeholder: Bitmap? = null
 
+    /** [report] writes a line to the session's diagnostic report. */
     @Synchronized
-    fun attach(context: Context, next: CarPlayController) {
+    fun attach(context: Context, next: CarPlayController, report: (String) -> Unit = {}) {
         if (controller !== next) {
             releaseLocked()
             artworkOwner = artworkQueue.newSession()
         }
         appContext = context.applicationContext
         controller = next
+        this.report = report
         // Read once per connection, as the session's audio setup reads it.
         carBluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(context.applicationContext)
+        if (vehicleMute == null) vehicleMute = VehicleMediaMuteController(context, next)
         GeelyWheelKeys.start(context)
         com.shilapi.xcertplay.media.AmbientMusicController.claimPlaybackOwner(next)
+        next.manualMediaControlListener = {
+            synchronized(this) { if (controller === next) vehicleMute?.manualControl() }
+        }
         next.playbackListener = { playing ->
             com.shilapi.xcertplay.media.AmbientMusicController.phonePlaybackChanged(next, playing)
             onIphonePlaying(next, playing)
@@ -109,6 +120,7 @@ internal object CarPlayMediaKeys {
     fun detach(expected: CarPlayController?) {
         if (expected == null || controller !== expected) return
         com.shilapi.xcertplay.media.AmbientMusicController.releasePlaybackOwner(expected)
+        expected.manualMediaControlListener = null
         expected.playbackListener = null
         expected.nowPlayingListener = null
         expected.artworkListener = null
@@ -124,9 +136,41 @@ internal object CarPlayMediaKeys {
 
     /** The iPhone started or stopped playing; may run on any thread. */
     private fun onIphonePlaying(expected: CarPlayController, playing: Boolean) {
+        mainHandler.post { synchronized(this) { if (controller === expected) vehicleMute?.playbackChanged() } }
         if (playing) mainHandler.post {
-            synchronized(this) {
-                if (controller === expected) regainFocusLocked(onIphonePlaybackResume = true)
+            val askPlayer = synchronized(this) {
+                if (controller !== expected) return@synchronized null
+                regainFocusLocked(onIphonePlaybackResume = true)
+                carBluetoothPlayerRequestLocked()
+            }
+            askPlayer?.invoke("iphone-playing")
+        }
+    }
+
+    /**
+     * The CarPlay screen is shown again (the host's onStart); main thread. With car Bluetooth audio the iPhone plays
+     * on while another car app, such as the radio, keeps the sound (#1450), so coming back asks for it again.
+     */
+    fun onCarPlayScreenShown() {
+        val askPlayer = synchronized(this) { if (nowPlaying.playing) carBluetoothPlayerRequestLocked() else null }
+        askPlayer?.invoke("screen-back")
+    }
+
+    /**
+     * How to ask the car's own Bluetooth player to take audio focus back, or null when DiPlay must not: only with
+     * "CarPlay audio over the car's Bluetooth", where DiPlay plays nothing and holds no focus itself, and with
+     * "Bring back the car's Bluetooth music (experimental)" on, read at each use.
+     * The returned request runs outside the monitor.
+     */
+    private fun carBluetoothPlayerRequestLocked(): ((String) -> Unit)? {
+        val context = appContext ?: return null
+        if (controller == null || !carBluetoothAudio || !AirPlayPersistence.loadCarBluetoothMusicFocus(context)) return null
+        val player = carBluetoothPlayerFocus ?: CarBluetoothPlayerFocus.android(context).also { carBluetoothPlayerFocus = it }
+        val sessionReport = report
+        return { reason ->
+            player.ask(reason) { line ->
+                Log.i(TAG, line)
+                sessionReport(line)
             }
         }
     }
@@ -136,6 +180,7 @@ internal object CarPlayMediaKeys {
         mainHandler.post {
             synchronized(this) {
                 if (controller !== expected) return@synchronized
+                vehicleMute?.mediaChanged()
                 // Resolve retained state at delivery: a queued callback cannot roll a replay back.
                 val update = expected.nowPlayingSnapshot()
                 val previousArtwork = artwork
@@ -417,7 +462,11 @@ internal object CarPlayMediaKeys {
     }
 
     private fun releaseLocked() {
+        vehicleMute?.stop()
+        vehicleMute = null
+        controller?.manualMediaControlListener = null
         focusOwner = null
+        report = {}
         controller?.let(com.shilapi.xcertplay.media.AmbientMusicController::releasePlaybackOwner)
         artworkOwner = null
         initialAlbumRetry?.let(mainHandler::removeCallbacks)

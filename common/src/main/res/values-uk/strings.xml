@@ -729,6 +729,8 @@
     <string name="main_buffered_audio_description">Застосунки, які це підтримують (наприклад, Apple Music), надсилають музику приблизно на дві хвилини наперед, тож короткі провали Wi-Fi не чути. Інші застосунки працюють як раніше. Застосовується під час наступного підключення.</string>
     <string name="settings_car_bluetooth_audio">Звук CarPlay через Bluetooth автомобіля (експериментально)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay не пропонує iPhone звук CarPlay, тому музика, навігація та дзвінки мають іти через Bluetooth-з’єднання iPhone з автомобілем. Залиште iPhone сполученим з автомобілем і виберіть Bluetooth джерелом звуку в автомобілі. Якщо звук іде з iPhone, вимкніть цей параметр. Під час сеансу застосування зміни перепідключає CarPlay.</string>
+    <string name="settings_car_bluetooth_music_focus">Повертати музику Bluetooth автомобіля (експериментально)</string>
+    <string name="settings_car_bluetooth_music_focus_description">Лише зі звуком CarPlay через Bluetooth автомобіля. Якщо звук забрав інший застосунок автомобіля, наприклад радіо, DiPlay просить Bluetooth-плеєр автомобіля повернути його, коли iPhone починає відтворення і коли ви повертаєтеся до CarPlay, поки iPhone грає. На iPhone нічого не надсилається. Працює з вбудованим Bluetooth-плеєром Android; головні пристрої з власним Bluetooth-застосунком можуть це ігнорувати.</string>
     <string name="settings_car_music_link_drop">Вимикати Bluetooth-музику автомобіля під час CarPlay (експериментально)</string>
     <string name="settings_car_music_link_drop_description">На деяких головних пристроях власна Bluetooth-музика автомобіля ставить музику CarPlay на паузу, щойно та починає грати. Коли параметр увімкнено, DiPlay на час CarPlay вимикає лише музичне з’єднання з iPhone цього сеансу і намагається знову підключити його, коли CarPlay завершиться; на деяких головних пристроях це неможливо, і Bluetooth-музика автомобіля може залишитися вимкненою після завершення CarPlay. Якщо головний пристрій це дозволяє, DiPlay на час CarPlay також вимикає налаштування Bluetooth-музики автомобіля для цього iPhone, а потім вмикає його знову; якщо головний пристрій вимкнеться раніше, DiPlay увімкне його під час наступного запуску. Дзвінки через Bluetooth автомобіля і сполучення залишаються. Нічого не робить, якщо звук CarPlay іде через Bluetooth автомобіля. Під час підключення кабелем використовується iPhone, вибраний у DiPlay. Застосовується під час наступного підключення.</string>
     <string name="call_echo_cancellation">Придушення луни у дзвінках (експериментально)</string>
@@ -908,8 +910,8 @@
     <string name="settings_ambient_colors_hint_follow">Торкніться кольорів, які може використовувати підсвічування. Воно змінюється між вибраними.</string>
     <string name="settings_ambient_colors_hint_fixed">Торкніться потрібного кольору. У фіксованому режимі показується один колір.</string>
     <string name="settings_ambient_colors_hint_album">Кольори беруться з обкладинки альбому. Вимкніть «Колір обкладинки альбому», щоб вибрати кольори самостійно.</string>
-    <string name="settings_ambient_swatch">Колір %1$d</string>
-    <string name="settings_ambient_swatch_selected">Колір %1$d, вибрано</string>
+    <string name="settings_ambient_swatch">Колір %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Колір %1$d · %2$s, вибрано</string>
     <string name="settings_ambient_brightness_value">Рівень %1$d з 6</string>
     <string name="settings_ambient_select_one">Виберіть хоча б один колір</string>
     <string name="settings_ambient_brightness">Максимальна яскравість</string>
@@ -956,6 +958,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Якщо Bluetooth там не залишається ввімкненим, цей головний пристрій залишає Bluetooth лише для власних дзвінків і музики, і застосункам він недоступний. У такому разі бездротовий CarPlay працювати не може: скористайтеся USB-кабелем.</string>
     <string name="settings_fce_cluster_guidance">Підказки на панелі приладів FCE (експериментально)</string>
     <string name="settings_fce_cluster_guidance_description">Показує стрілки CarPlay і відстань до наступного маневру в навігаційному поданні панелі приладів на головних пристроях FCE, записуючи дані в сервіс автомобіля. Перевірено лише на одному автомобілі; вимкніть, якщо панель поводиться незвично.</string>
+    <string name="settings_direct_hud">Прямі підказки на HUD (експериментально)</string>
+    <string name="settings_direct_hud_description">Надсилає стрілки, відстань і назви вулиць безпосередньо до приймача HUD автомобіля замість звичайного виведення на HUD і панель приладів. Перевірте, що панель приладів і далі показує стрілки поворотів, і вимкніть, якщо чогось бракує. Застосовується з наступного підключення CarPlay.</string>
     <string name="settings_cluster_music">Музика на панелі приладів (експериментально)</string>
     <string name="settings_cluster_music_description">Показує квадратну обкладинку поверх карти. Виберіть тимчасову обкладинку (8 секунд) або постійну; назва й виконавець завжди з’являються поверх неї на 8 секунд при зміні пісні. Положення й розмір застосовуються одразу. Потрібні проєкція та дані iPhone.</string>
     <string name="settings_cluster_music_mode">Видимість обкладинки</string>
@@ -1035,6 +1039,8 @@
     <string name="settings_launcher_bubble_unlocked">Закріплення знято</string>
     <string name="settings_launcher_bubble_hold_to_lock">Утримуйте: закріпити</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Утримуйте: зняти</string>
+    <string name="settings_video_lifecycle_guard">Захист життєвого циклу відеодекодера (експериментально)</string>
+    <string name="settings_video_lifecycle_guard_description">Послідовно запускає та звільняє відеодекодери, відкладаючи повторні запити, поки зайнята нативна операція. Не може скасувати завислий виклик драйвера. Типово вимкнено; застосовується під час наступного підключення.</string>
 
     <string name="settings_hotspot_interface">Інтерфейс точки доступу (необов’язково)</string>
     <string name="settings_hotspot_interface_description">Лише для головних пристроїв, які тримають точку доступу на мережевому інтерфейсі, що Android не вважає точкою доступу Wi-Fi, наприклад eth0.3 на деяких пристроях Geely, Lynk &amp; Co та інших Qualcomm. Залиште порожнім для автоматичного пошуку.</string>
@@ -1052,4 +1058,11 @@
     <string name="settings_wifi_direct_unavailable">Недоступно</string>
     <string name="settings_wifi_direct_unsupported_help">У розділі «Налаштування підключення» виберіть «Вбудована точка доступу автомобіля» або «Наявна Wi-Fi / Одна LAN» і повторіть спробу.</string>
     <string name="wired_teardown_pending">Завершення роботи USB ще триває. Від’єднайте iPhone, зачекайте та натисніть «%1$s».</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Показувати виконавця в музичній картці на панелі приладів</string>
+    <string name="settings_cluster_song_artist_hint">Змінює лише музичну картку на панелі приладів. Android зберігає інформацію про виконавця. Застосовується одразу.</string>
+    <string name="settings_cluster_song_worker">Постійний процес запису на панель приладів (експериментально)</string>
+    <string name="settings_cluster_song_worker_hint">Тримає один процес запису через ADB замість запуску нового під час кожного оновлення і бере ID джерела музики з власного ПЗ автомобіля. Спробуйте, якщо музична картка не оновлюється; залиште вимкненим, якщо вона вже працює. Застосовується одразу.</string>
+    <string name="settings_ambient_short_beats">Зберігати короткі удари</string>
+    <string name="settings_ambient_short_beats_description">Короткий удар між двома оновленнями підсвічування все одно до нього доходить. Підсвічування може пульсувати частіше. Зміни застосовуються після збереження.</string>
 </resources>

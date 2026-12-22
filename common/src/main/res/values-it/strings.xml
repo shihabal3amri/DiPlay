@@ -790,6 +790,8 @@
     <string name="main_buffered_audio_description">Le app che lo supportano, come Apple Music, inviano fino a circa due minuti di musica in anticipo, così brevi interruzioni del Wi-Fi non si sentono. Le altre app mantengono lo stream normale. Si applica alla prossima connessione.</string>
     <string name="settings_car_bluetooth_audio">Audio di CarPlay tramite il Bluetooth dell’auto (sperimentale)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay non offre all’iPhone alcun audio CarPlay, così musica, navigazione e chiamate dovrebbero passare dalla connessione Bluetooth dell’iPhone con l’auto. Tieni l’iPhone associato all’auto e scegli Bluetooth come sorgente audio dell’auto. Se il suono viene riprodotto invece sull’iPhone, disattiva questa opzione. Durante una sessione attiva, applicare questa modifica riconnette CarPlay.</string>
+    <string name="settings_car_bluetooth_music_focus">Riporta la musica Bluetooth dell’auto (sperimentale)</string>
+    <string name="settings_car_bluetooth_music_focus_description">Solo con l’audio di CarPlay tramite il Bluetooth dell’auto. Quando un’altra app dell’auto, come la radio, ha preso l’audio, DiPlay chiede al lettore Bluetooth dell’auto di riprenderlo quando l’iPhone inizia la riproduzione e quando torni a CarPlay mentre l’iPhone riproduce. All’iPhone non viene inviato nulla. Funziona con il lettore Bluetooth di Android; un’unità principale con una propria app Bluetooth può ignorarlo.</string>
     <string name="settings_car_music_link_drop">Scollega la musica Bluetooth dell’auto durante CarPlay (sperimentale)</string>
     <string name="settings_car_music_link_drop_description">Su alcune unità il collegamento musicale Bluetooth dell’auto con l’iPhone mette in pausa la musica di CarPlay appena parte. Con questa opzione, DiPlay scollega solo quel collegamento musicale con l’iPhone di questa sessione mentre CarPlay è attivo e prova a ricollegarlo quando CarPlay termina; su alcune unità non è possibile, e la musica Bluetooth dell’auto può restare scollegata dopo la fine di CarPlay. Dove l’unità lo consente, DiPlay disattiva anche l’impostazione della musica Bluetooth dell’auto per quell’iPhone mentre CarPlay è attivo e la riattiva dopo; se l’unità si spegne prima, DiPlay la riattiva alla prossima apertura. Le chiamate tramite il Bluetooth dell’auto e l’abbinamento restano. Non fa nulla se l’audio di CarPlay passa dal Bluetooth dell’auto. Via cavo usa l’iPhone scelto in DiPlay. Ha effetto alla prossima connessione.</string>
     <string name="call_echo_cancellation">Cancellazione dell’eco nelle chiamate (sperimentale)</string>
@@ -889,8 +891,8 @@
     <string name="settings_ambient_colors_hint_follow">Tocca i colori che le luci possono usare. Cambiano tra quelli selezionati.</string>
     <string name="settings_ambient_colors_hint_fixed">Tocca il colore da usare. La modalità fissa mostra un solo colore.</string>
     <string name="settings_ambient_colors_hint_album">I colori vengono dalla copertina dell’album. Disattiva Segui la copertina dell’album per scegliere i colori tu.</string>
-    <string name="settings_ambient_swatch">Colore %1$d</string>
-    <string name="settings_ambient_swatch_selected">Colore %1$d, selezionato</string>
+    <string name="settings_ambient_swatch">Colore %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Colore %1$d · %2$s, selezionato</string>
     <string name="settings_ambient_brightness_value">Livello %1$d di 6</string>
     <string name="settings_ambient_select_one">Seleziona almeno un colore</string>
     <string name="settings_ambient_brightness">Luminosità massima</string>
@@ -1017,6 +1019,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Se il Bluetooth non resta attivo, questa head unit tiene il Bluetooth per le proprie chiamate e la propria musica, e le app non possono usarlo. In tal caso CarPlay wireless non può funzionare: usa un cavo USB.</string>
     <string name="settings_fce_cluster_guidance">Guida nel quadro strumenti FCE (sperimentale)</string>
     <string name="settings_fce_cluster_guidance_description">Mostra le frecce di CarPlay e la distanza dalla prossima svolta nella vista di navigazione del quadro strumenti su head unit FCE, scrivendo nel servizio veicolo della head unit. Testato su una sola auto; disattivalo se il quadro strumenti si comporta in modo imprevisto.</string>
+    <string name="settings_direct_hud">Guida diretta sull’HUD (sperimentale)</string>
+    <string name="settings_direct_hud_description">Invia frecce, distanza e nomi delle strade direttamente al ricevitore HUD dell’auto, al posto della normale uscita su HUD e cruscotto. Controlla che il cruscotto mostri ancora le frecce di svolta e disattivalo se manca qualcosa. Si applica alla prossima connessione CarPlay.</string>
     <string name="settings_cluster_music">Musica sul quadro strumenti (sperimentale)</string>
     <string name="settings_cluster_music_description">Mostra una copertina album quadrata sopra la mappa del quadro strumenti. Scegli copertina temporanea (8 secondi) o permanente; titolo e artista compaiono sempre sopra la copertina per 8 secondi quando il brano cambia. Posizione e dimensione si applicano subito. Richiede la proiezione sul quadro strumenti e i metadati dell’iPhone.</string>
     <string name="settings_cluster_music_mode">Visibilità della copertina dell’album</string>
@@ -1126,4 +1130,13 @@
     <string name="settings_wifi_direct_unavailable">Non disponibile</string>
     <string name="settings_wifi_direct_unsupported_help">In Configurazione connessione scegli Hotspot integrato dell’auto o Wi-Fi esistente / Stessa LAN, poi riprova.</string>
     <string name="wired_teardown_pending">La pulizia USB è ancora in corso. Scollega l’iPhone, attendi e tocca «%1$s».</string>
+    <string name="settings_video_lifecycle_guard">Protezione dell’avvio e del rilascio del decoder video (sperimentale)</string>
+    <string name="settings_video_lifecycle_guard_description">Esegue in sequenza l’avvio e il rilascio dei decoder video; rinvia i tentativi ripetuti quando un’operazione nativa è occupata. Non può annullare una chiamata bloccata nel driver. Disattivata per impostazione predefinita; si applica alla prossima connessione.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Mostra l’artista nella scheda musicale del cruscotto</string>
+    <string name="settings_cluster_song_artist_hint">Modifica solo la scheda musicale del cruscotto. Le informazioni multimediali Android conservano l’artista. Si applica subito.</string>
+    <string name="settings_cluster_song_worker">Scrittura permanente sul cruscotto (sperimentale)</string>
+    <string name="settings_cluster_song_worker_hint">Mantiene attivo un solo processo di scrittura via ADB invece di avviarne uno a ogni aggiornamento, e prende l’ID della sorgente musicale dal software dell’auto. Provalo se la scheda musicale non si aggiorna; lascialo disattivato se funziona già. Si applica subito.</string>
+    <string name="settings_ambient_short_beats">Mantieni i battiti brevi</string>
+    <string name="settings_ambient_short_beats_description">Un battito che cade tra due aggiornamenti delle luci arriva comunque alle luci. Le luci possono pulsare più spesso. Le modifiche si applicano dopo il salvataggio.</string>
 </resources>

@@ -713,6 +713,8 @@
     <string name="main_buffered_audio_description">التطبيقات التي تدعم ذلك، مثل Apple Music، ترسل الموسيقى مسبقًا لمدة دقيقتين تقريبًا، فلا تُسمع الانقطاعات القصيرة في Wi-Fi. تعمل التطبيقات الأخرى كما كانت. يُطبَّق عند الاتصال التالي.</string>
     <string name="settings_car_bluetooth_audio">صوت CarPlay عبر بلوتوث السيارة (تجريبي)</string>
     <string name="settings_car_bluetooth_audio_description">لا يقدّم DiPlay صوت CarPlay إلى iPhone، لذا يُفترض أن تمر الموسيقى والملاحة والمكالمات عبر اتصال البلوتوث بين iPhone والسيارة. أبقِ iPhone مقترنًا بالسيارة واختر البلوتوث مصدرًا للصوت في السيارة. إذا خرج الصوت من iPhone بدلًا من ذلك، فأوقف هذا الخيار. أثناء الجلسة النشطة، يؤدي تطبيق هذا التغيير إلى إعادة اتصال CarPlay.</string>
+    <string name="settings_car_bluetooth_music_focus">إعادة موسيقى بلوتوث السيارة (تجريبي)</string>
+    <string name="settings_car_bluetooth_music_focus_description">يعمل فقط مع صوت CarPlay عبر بلوتوث السيارة. عندما يأخذ تطبيق آخر في السيارة الصوت، مثل الراديو، يطلب DiPlay من مشغّل البلوتوث في السيارة أن يستعيده عندما يبدأ iPhone التشغيل وعندما تعود إلى CarPlay بينما يشغّل iPhone. لا يُرسَل أي شيء إلى iPhone. يعمل مع مشغّل البلوتوث المدمج في Android؛ وقد تتجاهله السيارات التي لها تطبيق بلوتوث خاص بها.</string>
     <string name="settings_car_music_link_drop">قطع موسيقى بلوتوث السيارة أثناء CarPlay (تجريبي)</string>
     <string name="settings_car_music_link_drop_description">في بعض الوحدات، يوقف اتصال موسيقى البلوتوث الخاص بالسيارة مع iPhone موسيقى CarPlay مؤقتًا فور بدئها. عند التفعيل، يقطع DiPlay اتصال الموسيقى فقط مع iPhone هذه الجلسة أثناء عمل CarPlay ويحاول إعادة توصيله عند انتهاء CarPlay؛ وفي بعض الوحدات لا يمكن ذلك، وقد تبقى موسيقى بلوتوث السيارة مقطوعة بعد انتهاء CarPlay. وحيثما تسمح الوحدة بذلك، يعطّل DiPlay أيضًا إعداد موسيقى بلوتوث السيارة لهذا iPhone أثناء عمل CarPlay ثم يعيد تفعيله بعد ذلك؛ وإذا أُطفئت الوحدة قبل ذلك، يعيد DiPlay تفعيله عند فتحه في المرة التالية. تبقى المكالمات عبر بلوتوث السيارة والاقتران كما هي. لا يفعل شيئًا إذا كان صوت CarPlay يعمل عبر بلوتوث السيارة. عند الاتصال بالكابل يُستخدم iPhone المختار في DiPlay. يسري عند الاتصال التالي.</string>
     <string name="call_echo_cancellation">إلغاء صدى المكالمات (تجريبي)</string>
@@ -892,8 +894,8 @@
     <string name="settings_ambient_colors_hint_follow">اضغط على الألوان التي يمكن للإضاءة استخدامها. تتنقل الإضاءة بين اختيارك.</string>
     <string name="settings_ambient_colors_hint_fixed">اضغط على اللون المطلوب. الوضع الثابت يعرض لونًا واحدًا.</string>
     <string name="settings_ambient_colors_hint_album">تؤخذ الألوان من غلاف الألبوم. أوقف اتباع غلاف الألبوم لاختيار الألوان بنفسك.</string>
-    <string name="settings_ambient_swatch">اللون %1$d</string>
-    <string name="settings_ambient_swatch_selected">اللون %1$d، محدد</string>
+    <string name="settings_ambient_swatch">اللون %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">اللون %1$d · %2$s، محدد</string>
     <string name="settings_ambient_brightness_value">المستوى %1$d من 6</string>
     <string name="settings_ambient_select_one">حدد لونًا واحدًا على الأقل</string>
     <string name="settings_ambient_brightness">أقصى سطوع</string>
@@ -940,6 +942,8 @@
     <string name="bluetooth_will_not_stay_on_hint">إذا لم يبقَ البلوتوث مُشغّلًا هناك، فهذه الوحدة تحتفظ بالبلوتوث لمكالماتها وموسيقاها فقط ولا تستطيع التطبيقات استخدامه. في هذه الحالة لا يمكن أن يعمل CarPlay اللاسلكي: استخدم كابل USB.</string>
     <string name="settings_fce_cluster_guidance">الإرشاد في عدادات FCE (تجريبي)</string>
     <string name="settings_fce_cluster_guidance_description">يعرض أسهم CarPlay ومسافة المنعطف التالي في واجهة الملاحة بلوحة العدادات على وحدات FCE، عبر الكتابة إلى خدمة المركبة في الوحدة. جُرّب على سيارة واحدة فقط؛ أوقفه إذا تصرفت لوحة العدادات بشكل غير متوقع.</string>
+    <string name="settings_direct_hud">إرشاد مباشر على شاشة HUD (تجريبي)</string>
+    <string name="settings_direct_hud_description">يرسل الأسهم والمسافة وأسماء الشوارع مباشرة إلى مستقبِل شاشة HUD في السيارة، بدلًا من الإخراج المعتاد لشاشة HUD ولوحة العدادات. تأكد من أن لوحة العدادات ما زالت تعرض أسهم الانعطاف، وأوقف هذا الخيار إذا غاب أي شيء. يُطبَّق عند اتصال CarPlay التالي.</string>
     <string name="settings_cluster_music">الموسيقى في لوحة العدادات (تجريبي)</string>
     <string name="settings_cluster_music_description">يعرض غلافاً مربعاً فوق خريطة العدادات. اختر غلافاً مؤقتاً لمدة 8 ثوان أو دائماً؛ يظهر العنوان والفنان فوق الغلاف لمدة 8 ثوان عند تغيير الأغنية. تُطبّق تغييرات الموضع والحجم فوراً. يتطلب إسقاط الشاشة وبيانات iPhone.</string>
     <string name="settings_cluster_music_mode">ظهور غلاف الألبوم</string>
@@ -1068,6 +1072,8 @@
     <string name="settings_launcher_bubble_unlocked">تم تحرير الموضع</string>
     <string name="settings_launcher_bubble_hold_to_lock">اضغط مطولاً للتثبيت</string>
     <string name="settings_launcher_bubble_hold_to_unlock">اضغط مطولاً للتحرير</string>
+    <string name="settings_video_lifecycle_guard">حماية دورة فك ترميز الفيديو (تجريبي)</string>
+    <string name="settings_video_lifecycle_guard_description">تنفذ بدء فك ترميز الفيديو وتحرير موارده بالتتابع، وتؤجل الطلبات المتكررة أثناء انشغال عملية أصلية. لا يمكنها إلغاء استدعاء برنامج تشغيل عالق. معطلة افتراضياً؛ تسري عند الاتصال التالي.</string>
 
     <string name="settings_hotspot_interface">واجهة نقطة الاتصال (اختياري)</string>
     <string name="settings_hotspot_interface_description">لوحدات الرأس التي تشغّل نقطة الاتصال على واجهة شبكة لا يبلّغ عنها أندرويد كنقطة اتصال Wi-Fi، مثل eth0.3 في بعض وحدات Geely وLynk &amp; Co وغيرها من وحدات Qualcomm. اتركه فارغاً للعثور عليها تلقائياً.</string>
@@ -1085,4 +1091,11 @@
     <string name="settings_wifi_direct_unavailable">غير متاح</string>
     <string name="settings_wifi_direct_unsupported_help">اختر «نقطة اتصال السيارة المدمجة» أو «شبكة Wi-Fi موجودة / نفس الشبكة المحلية» في «إعداد الاتصال»، ثم أعد المحاولة.</string>
     <string name="wired_teardown_pending">لا يزال تنظيف USB جارياً. افصل iPhone وانتظر، ثم اضغط على «%1$s».</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">إظهار الفنان في بطاقة الموسيقى على لوحة العدادات</string>
+    <string name="settings_cluster_song_artist_hint">يغيّر بطاقة الموسيقى على لوحة العدادات فقط. تبقى معلومات الفنان في وسائط Android. يُطبَّق فورًا.</string>
+    <string name="settings_cluster_song_worker">كاتب دائم للوحة العدادات (تجريبي)</string>
+    <string name="settings_cluster_song_worker_hint">يُبقي كاتبًا واحدًا يعمل عبر ADB بدلًا من تشغيل كاتب جديد لكل تحديث، ويأخذ معرّف مصدر الموسيقى من برنامج السيارة نفسه. جرّبه إذا لم تتحدّث بطاقة الموسيقى، واتركه متوقفًا إذا كانت تعمل. يُطبَّق فورًا.</string>
+    <string name="settings_ambient_short_beats">الاحتفاظ بالإيقاعات القصيرة</string>
+    <string name="settings_ambient_short_beats_description">الإيقاع الذي يقع بين تحديثين للإضاءة يصل إليها أيضًا. قد تنبض الإضاءة أكثر. تُطبق التغييرات بعد الحفظ.</string>
 </resources>

@@ -810,6 +810,8 @@
     <string name="main_buffered_audio_description">Les apps compatibles, comme Apple Music, envoient jusqu’à environ deux minutes de musique à l’avance : les courtes coupures du Wi-Fi ne s’entendent donc pas. Les autres apps gardent le flux normal. S’applique à la prochaine connexion.</string>
     <string name="settings_car_bluetooth_audio">Audio CarPlay via le Bluetooth de la voiture (expérimental)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay ne propose aucun audio CarPlay à l’iPhone : la musique, la navigation et les appels doivent donc passer par la connexion Bluetooth de l’iPhone avec la voiture. Gardez l’iPhone associé à la voiture et choisissez Bluetooth comme source audio de la voiture. Si le son sort de l’iPhone, désactivez cette option. Pendant une session active, appliquer ce changement reconnecte CarPlay.</string>
+    <string name="settings_car_bluetooth_music_focus">Rétablir la musique Bluetooth de la voiture (expérimental)</string>
+    <string name="settings_car_bluetooth_music_focus_description">Uniquement avec l’audio CarPlay via le Bluetooth de la voiture. Quand une autre app de la voiture, comme la radio, a pris le son, DiPlay demande au lecteur Bluetooth de la voiture de le reprendre quand l’iPhone commence la lecture et quand vous revenez à CarPlay pendant que l’iPhone joue. Rien n’est envoyé à l’iPhone. Fonctionne avec le lecteur Bluetooth d’Android ; un autoradio doté de sa propre app Bluetooth peut l’ignorer.</string>
     <string name="call_echo_cancellation">Annulation d’écho des appels (expérimental)</string>
     <string name="call_echo_cancellation_description">Essaie de réduire l’écho du haut-parleur renvoyé à votre interlocuteur pendant les appels CarPlay. Les résultats dépendent de l’autoradio. S’applique à la prochaine connexion CarPlay.</string>
     <string name="call_voice_filter">Voix d’appel plus claires (expérimental)</string>
@@ -905,8 +907,8 @@
     <string name="settings_ambient_colors_hint_follow">Touchez les couleurs que les lampes peuvent utiliser. Elles alternent entre votre sélection.</string>
     <string name="settings_ambient_colors_hint_fixed">Touchez la couleur à utiliser. Le mode fixe affiche une seule couleur.</string>
     <string name="settings_ambient_colors_hint_album">Les couleurs viennent de la pochette de l’album. Désactivez Suivre la pochette de l’album pour choisir vous-même les couleurs.</string>
-    <string name="settings_ambient_swatch">Couleur %1$d</string>
-    <string name="settings_ambient_swatch_selected">Couleur %1$d, sélectionnée</string>
+    <string name="settings_ambient_swatch">Couleur %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Couleur %1$d · %2$s, sélectionnée</string>
     <string name="settings_ambient_brightness_value">Niveau %1$d sur 6</string>
     <string name="settings_ambient_select_one">Sélectionnez au moins une couleur</string>
     <string name="settings_ambient_brightness">Luminosité maximale</string>
@@ -1031,6 +1033,8 @@
     <string name="bluetooth_will_not_stay_on_hint">Si le Bluetooth ne reste pas activé, cet autoradio garde le Bluetooth pour ses propres appels et sa musique, et les apps ne peuvent pas l’utiliser. CarPlay sans fil ne peut alors pas fonctionner : utilisez un câble USB.</string>
     <string name="settings_fce_cluster_guidance">Guidage sur le combiné FCE (expérimental)</string>
     <string name="settings_fce_cluster_guidance_description">Affiche les flèches CarPlay et la distance jusqu’au prochain virage dans la vue navigation du combiné d’instruments des autoradios FCE, en écrivant dans le service véhicule de l’autoradio. Testé sur une seule voiture ; désactivez cette option si le combiné se comporte de façon inattendue.</string>
+    <string name="settings_direct_hud">Guidage direct sur l’affichage tête haute (expérimental)</string>
+    <string name="settings_direct_hud_description">Envoie les flèches, la distance et les noms de rue directement au récepteur de l’affichage tête haute de la voiture, à la place de la sortie habituelle vers l’affichage tête haute et le tableau de bord. Vérifiez que le tableau de bord affiche toujours les flèches de direction et désactivez cette option s’il manque quelque chose. S’applique à la prochaine connexion CarPlay.</string>
     <string name="settings_cluster_music">Musique sur le combiné (expérimental)</string>
     <string name="settings_cluster_music_description">Affiche une pochette d’album carrée sur la carte du combiné. Choisissez une pochette temporaire (8 secondes) ou permanente ; le titre et l’artiste s’affichent toujours sur la pochette pendant 8 secondes quand le morceau change. La position et la taille s’appliquent immédiatement. Nécessite la projection sur le combiné et les métadonnées de l’iPhone.</string>
     <string name="settings_cluster_music_mode">Visibilité de la pochette</string>
@@ -1108,6 +1112,8 @@
     <string name="settings_launcher_bubble_unlocked">Place déverrouillée</string>
     <string name="settings_launcher_bubble_hold_to_lock">Maintenir pour verrouiller</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Maintenir pour déverrouiller</string>
+    <string name="settings_video_lifecycle_guard">Protection du cycle de vie du décodeur vidéo (expérimental)</string>
+    <string name="settings_video_lifecycle_guard_description">Traite l’un après l’autre le démarrage et la libération des décodeurs vidéo, et reporte les demandes répétées tant qu’une opération native est occupée. Ne peut pas annuler un appel de pilote bloqué. Désactivé par défaut ; s’applique à la prochaine connexion.</string>
     <string name="settings_hotspot_interface">Interface du point d’accès (facultatif)</string>
     <string name="settings_hotspot_interface_description">Uniquement pour les autoradios qui font fonctionner leur point d’accès sur une interface réseau qu’Android ne signale pas comme point d’accès Wi-Fi, par exemple eth0.3 sur certains Geely, Lynk &amp; Co et autres autoradios Qualcomm. Laissez vide pour la trouver automatiquement.</string>
     <string name="settings_existing_wifi_interface">Interface réseau (facultatif)</string>
@@ -1133,4 +1139,11 @@
     <string name="settings_call_media_output">Appels via la sortie multimédia (expérimental)</string>
     <string name="settings_call_media_output_description">Pour un autoradio où la musique s’entend mais où les appels CarPlay sont muets : diffuse les appels comme la musique, sans le mode appel d’Android, et les enregistre avec le micro simple. La réduction d’écho et de bruit propre à Android pour les appels ne fonctionne pas : activez donc l’annulation d’écho des appels si votre interlocuteur entend un écho. L’appel suit le volume multimédia. Sans effet tant que « Audio téléphone de la voiture pour les appels CarPlay » est activé. Laissez désactivé si les appels ont déjà du son. S’applique dès le prochain appel.</string>
     <string name="wired_teardown_pending">Le nettoyage USB est toujours en cours. Débranchez l’iPhone, attendez, puis touchez « %1$s ».</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Afficher l’artiste sur la fiche musique du tableau de bord</string>
+    <string name="settings_cluster_song_artist_hint">Ne change que la fiche musique du tableau de bord. Les informations multimédias d’Android gardent l’artiste. S’applique immédiatement.</string>
+    <string name="settings_cluster_song_worker">Écriture permanente vers le tableau de bord (expérimental)</string>
+    <string name="settings_cluster_song_worker_hint">Garde un seul processus d’écriture actif via ADB au lieu d’en lancer un à chaque mise à jour, et prend l’identifiant de la source musicale dans le logiciel de la voiture. Essayez-le si la fiche musique ne se met pas à jour ; laissez-le désactivé si elle fonctionne déjà. S’applique immédiatement.</string>
+    <string name="settings_ambient_short_beats">Garder les battements courts</string>
+    <string name="settings_ambient_short_beats_description">Un battement qui tombe entre deux mises à jour des lampes leur parvient quand même. Les lampes peuvent pulser plus souvent. Les changements s’appliquent après l’enregistrement.</string>
 </resources>

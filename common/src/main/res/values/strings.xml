@@ -812,6 +812,8 @@
     <string name="main_buffered_audio_description">Apps that support it, such as Apple Music, send up to about two minutes of music ahead, so short Wi-Fi gaps are not heard. Other apps keep the normal stream. Applies at the next connection.</string>
     <string name="settings_car_bluetooth_audio">CarPlay audio over the car\'s Bluetooth (experimental)</string>
     <string name="settings_car_bluetooth_audio_description">DiPlay offers the iPhone no CarPlay audio, so music, navigation and calls should go over the iPhone\'s Bluetooth connection with the car. Keep the iPhone paired with the car and choose Bluetooth as the car\'s audio source. If the sound plays on the iPhone instead, turn this off. During an active session, applying this change reconnects CarPlay.</string>
+    <string name="settings_car_bluetooth_music_focus">Bring back the car\'s Bluetooth music (experimental)</string>
+    <string name="settings_car_bluetooth_music_focus_description">Only with CarPlay audio over the car\'s Bluetooth. When another car app, such as the radio, has taken the sound, DiPlay asks the car\'s Bluetooth player to take it back when the iPhone starts playing and when you return to CarPlay while the iPhone plays. Nothing is sent to the iPhone. Works with Android\'s own Bluetooth player; head units with a Bluetooth app of their own may ignore it.</string>
     <string name="settings_car_music_link_drop">Drop the car\'s Bluetooth music during CarPlay (experimental)</string>
     <string name="settings_car_music_link_drop_description">On some head units the car\'s own Bluetooth music link with the iPhone pauses CarPlay music as soon as it starts. With this on, DiPlay drops only that music link to this session\'s iPhone while CarPlay runs and tries to connect it again when CarPlay ends; on some head units that isn\'t possible, and the car\'s Bluetooth music can stay off after CarPlay ends. Where the head unit allows it, DiPlay also turns off the car\'s own Bluetooth music setting for that iPhone while CarPlay runs and turns it back on afterwards; if the head unit is switched off before that, DiPlay turns it back on the next time it opens. Calls over the car\'s Bluetooth and the pairing stay. Does nothing when CarPlay audio plays over the car\'s Bluetooth. Over a cable it uses the iPhone chosen in DiPlay. Applies at the next connection.</string>
     <string name="call_echo_cancellation">Call echo cancellation (experimental)</string>
@@ -915,8 +917,8 @@
     <string name="settings_ambient_colors_hint_follow">Tap the colors the lamps may use. They change between your selection.</string>
     <string name="settings_ambient_colors_hint_fixed">Tap the color to use. Fixed mode shows one color.</string>
     <string name="settings_ambient_colors_hint_album">Colors come from the album cover. Turn off Follow album cover to pick colors yourself.</string>
-    <string name="settings_ambient_swatch">Color %1$d</string>
-    <string name="settings_ambient_swatch_selected">Color %1$d, selected</string>
+    <string name="settings_ambient_swatch">Color %1$d · %2$s</string>
+    <string name="settings_ambient_swatch_selected">Color %1$d · %2$s, selected</string>
     <string name="settings_ambient_brightness_value">Level %1$d of 6</string>
     <string name="settings_ambient_select_one">Select at least one color</string>
     <string name="settings_ambient_brightness">Maximum brightness</string>
@@ -1043,6 +1045,8 @@
     <string name="bluetooth_will_not_stay_on_hint">If Bluetooth will not stay on there, this head unit keeps Bluetooth for its own calls and music, and apps cannot use it. Wireless CarPlay cannot work in that case: use a USB cable.</string>
     <string name="settings_fce_cluster_guidance">Guidance in the FCE cluster (experimental)</string>
     <string name="settings_fce_cluster_guidance_description">Shows CarPlay arrows and the next-turn distance in the instrument cluster’s navigation view on FCE head units, by writing to the head unit’s vehicle service. Tested on one car only; turn it off if the cluster behaves unexpectedly.</string>
+    <string name="settings_direct_hud">Direct HUD guidance (experimental)</string>
+    <string name="settings_direct_hud_description">Sends arrows, distance and street names straight to the car’s own HUD receiver, in place of the usual HUD and dashboard output. Check that the dashboard still shows the turn arrows, and turn this off if anything is missing. Applies at the next CarPlay connection.</string>
     <string name="settings_cluster_music">Music on cluster (experimental)</string>
     <string name="settings_cluster_music_description">Show a square album cover over the cluster map. Choose temporary (8 seconds) or permanent artwork; the title and artist always appear over the cover for 8 seconds when the song changes. Position and size apply immediately. Requires cluster projection and iPhone metadata.</string>
     <string name="settings_cluster_music_mode">Album cover visibility</string>
@@ -1122,6 +1126,8 @@
     <string name="settings_launcher_bubble_unlocked">Place unlocked</string>
     <string name="settings_launcher_bubble_hold_to_lock">Hold to lock</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Hold to unlock</string>
+    <string name="settings_video_lifecycle_guard">Video decoder lifecycle guard (experimental)</string>
+    <string name="settings_video_lifecycle_guard_description">Serializes video decoder startup and cleanup, and defers repeated requests while a native operation is busy. Cannot cancel a stuck driver. Off by default; applies at the next connection.</string>
 
     <string name="settings_hotspot_interface">Hotspot interface (optional)</string>
     <string name="settings_hotspot_interface_description">Only for head units that run their hotspot on a network interface Android does not report as a Wi-Fi hotspot, for example eth0.3 on some Geely, Lynk &amp; Co and other Qualcomm units. Leave empty to find it automatically.</string>
@@ -1139,4 +1145,11 @@
     <string name="settings_wifi_direct_unavailable">Not available</string>
     <string name="settings_wifi_direct_unsupported_help">Choose Built-in car hotspot or Existing Wi-Fi / Same LAN in Connection setup, then retry.</string>
     <string name="wired_teardown_pending">USB cleanup is still running. Unplug the iPhone, wait, then tap %1$s.</string>
+    <!-- Dashboard song: artist on the card, experimental persistent writer; ambient lighting: short beats -->
+    <string name="settings_cluster_song_artist">Show artist on the dashboard music card</string>
+    <string name="settings_cluster_song_artist_hint">Changes only the dashboard music card. Android media information keeps the artist. Applies at once.</string>
+    <string name="settings_cluster_song_worker">Persistent dashboard writer (experimental)</string>
+    <string name="settings_cluster_song_worker_hint">Keeps one writer running over ADB instead of starting one for each update, and takes the music source ID from the car’s own software. Try it if the music card does not update; leave it off if it already works. Applies at once.</string>
+    <string name="settings_ambient_short_beats">Keep short beats</string>
+    <string name="settings_ambient_short_beats_description">A beat that falls between two lamp updates still reaches the lamps. The lamps may pulse more often. Changes apply after saving.</string>
 </resources>
