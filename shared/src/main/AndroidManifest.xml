@@ -34,6 +34,10 @@
         android:required="false" />
 
     <queries>
+        <!-- A head unit's own Bluetooth link, bound only when Settings.Global names it (docs/BLUETOOTH_LINK.md). -->
+        <intent>
+            <action android:name="com.shihab.diplay.action.WIRELESS_BLUETOOTH_LINK" />
+        </intent>
         <package android:name="com.byd.carsettings" />
         <package android:name="com.byd.appmgr" />
         <package android:name="com.byd.deviceinfo" />

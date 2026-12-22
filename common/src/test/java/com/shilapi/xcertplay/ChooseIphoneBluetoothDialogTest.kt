@@ -2,8 +2,11 @@ package com.shilapi.xcertplay
 
 import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
+import android.content.ComponentName
 import android.content.Context
 import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -13,6 +16,8 @@ import com.shilapi.xcertplay.backup.SettingsBackupServer
 import com.shilapi.xcertplay.backup.SettingsImportOutcome
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.BydBluetoothSuspend
+import com.shilapi.xcertplay.transport.IWirelessBluetoothLink
+import com.shilapi.xcertplay.transport.WirelessBluetoothLinkService
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +66,38 @@ class ChooseIphoneBluetoothDialogTest {
     private fun descendants(view: View): Sequence<View> = sequence {
         yield(view)
         if (view is ViewGroup) for (index in 0 until view.childCount) yieldAll(descendants(view.getChildAt(index)))
+    }
+
+    // The iPhone comes from the car's own Bluetooth, so Android's missing adapter is no obstacle.
+    @Test fun aHeadUnitWithItsOwnLinkOffersThatLinksIphones() {
+        ShadowBluetoothAdapter.setIsBluetoothSupported(false)
+        val component = ComponentName("car.link", "car.link.LinkService")
+        shadowOf(RuntimeEnvironment.getApplication()).setComponentNameAndServiceForBindService(component,
+            object : IWirelessBluetoothLink.Stub() {
+                override fun version() = 1
+                override fun localAddress() = "AA:BB:CC:00:00:FF"
+                override fun phoneAddresses() = arrayOf("AA:BB:CC:00:00:01")
+                override fun phoneName(address: String) = "Car iPhone"
+                override fun open(address: String): ParcelFileDescriptor? = null
+            })
+        Settings.Global.putString(context.contentResolver, WirelessBluetoothLinkService.SETTING, component.flattenToString())
+        try {
+            val screen = open()
+            val before = ShadowAlertDialog.getLatestAlertDialog()
+            ReflectionHelpers.callInstanceMethod<Unit>(screen, "choosePhone")
+            val deadline = System.nanoTime() + 10_000_000_000
+            while (ShadowAlertDialog.getLatestAlertDialog() === before && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(5)
+            }
+            val dialog = ShadowAlertDialog.getLatestAlertDialog()
+            assertEquals(context.getString(R.string.choose_your_iphone), shadowOf(dialog).title)
+            assertEquals(listOf("Car iPhone"), shadowOf(dialog).items.map { it.toString() })
+            shadowOf(dialog).clickOnItem(0)
+            assertEquals("AA:BB:CC:00:00:01", DiPlayPreferences.phoneAddress(context))
+        } finally {
+            Settings.Global.putString(context.contentResolver, WirelessBluetoothLinkService.SETTING, null)
+        }
     }
 
     // Issue 703's screen: the car's own Bluetooth is on, Android has none, and DiPlay asked to turn it on.

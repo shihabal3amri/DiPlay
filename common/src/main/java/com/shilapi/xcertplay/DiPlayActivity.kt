@@ -105,6 +105,7 @@ import com.shilapi.xcertplay.update.NoNewerReleaseException
 import com.shilapi.xcertplay.update.UpdateApkExport
 import com.shilapi.xcertplay.update.UpdateAvailability
 import com.shilapi.xcertplay.update.UpdateCatalog
+import com.shilapi.xcertplay.transport.WirelessBluetoothLinkService
 import com.shilapi.xcertplay.update.UpdateChecksums
 import com.shilapi.xcertplay.update.UpdateClient
 import com.shilapi.xcertplay.update.UpdateRelease
@@ -6857,6 +6858,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         return dialog
     }
     private fun choosePhone() {
+        WirelessBluetoothLinkService.configured(this)?.let { choosePhoneFromCarLink(it); return }
         if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT); return
         }
@@ -6890,15 +6892,43 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         appDialogBuilder().setTitle(getString(R.string.choose_your_iphone))
             .setItems(devices.map { phoneLabel(it, devices) }.toTypedArray()) { _, index ->
                 val device = devices[index]
-                DiPlayPreferences.savePhone(this, device.address, device.name ?: "iPhone")
-                // The driver's own pick answers the start-up question until DiPlay next comes on screen.
-                iphoneQuestionAnswered = true
-                StartupPhonePicker.coveredAutomaticQuestion = false
-                val start = pendingWireless; pendingWireless = false
-                render()
-                if (start) connect(true)
+                phoneChosen(device.address, device.name)
             }.setNeutralButton(getString(R.string.pair_another)) { _, _ -> openBluetoothSettings() }
             .setNegativeButton(getString(R.string.cancel)) { _, _ -> pendingWireless = false }.showHomeDialog()
+    }
+
+    /** [choosePhone] on a head unit set up with its own Bluetooth link: Android's Bluetooth has no iPhone to offer. */
+    private fun choosePhoneFromCarLink(link: WirelessBluetoothLinkService) {
+        Thread({
+            val result = runCatching { link.phones() }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val phones = result.getOrDefault(emptyList())
+                if (phones.isEmpty()) {
+                    pendingWireless = false
+                    appDialogBuilder().setTitle(getString(R.string.pair_your_iphone))
+                        .setMessage(result.exceptionOrNull()?.message
+                            ?: getString(R.string.on_your_iphone_open_settings_bluetooth_and_pair_with_the_c))
+                        .setPositiveButton(getString(R.string.got_it), null).showHomeDialog()
+                    return@runOnUiThread
+                }
+                appDialogBuilder().setTitle(getString(R.string.choose_your_iphone))
+                    .setItems(phones.map { it.name ?: it.address }.toTypedArray()) { _, index ->
+                        phoneChosen(phones[index].address, phones[index].name)
+                    }
+                    .setNegativeButton(getString(R.string.cancel)) { _, _ -> pendingWireless = false }.showHomeDialog()
+            }
+        }, "diplay-car-link-phones").apply { isDaemon = true; start() }
+    }
+
+    private fun phoneChosen(address: String, name: String?) {
+        DiPlayPreferences.savePhone(this, address, name ?: "iPhone")
+        // The driver's own pick answers the start-up question until DiPlay next comes on screen.
+        iphoneQuestionAnswered = true
+        StartupPhonePicker.coveredAutomaticQuestion = false
+        val start = pendingWireless; pendingWireless = false
+        render()
+        if (start) connect(true)
     }
 
     /** The car's paired devices as it reports them now; empty without Bluetooth or its permission. */
