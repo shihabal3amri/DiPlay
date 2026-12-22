@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -14,6 +15,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import com.shilapi.xcertplay.adb.AdbKeys
 import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.telecom.PhoneAudioRoute
@@ -43,6 +45,17 @@ import com.shilapi.xcertplay.hud.BydOutputSettings
 class WheelKeyService : AccessibilityService() {
     private val keys = WheelZoomKeys()
     private val navigationKeys = NavigationWheelKeyPolicy()
+    // The key filter flag, looked at only while the navigation volume setting is on (see refreshKeyFilter).
+    private val filterHealth = WheelFilterHealthPolicy()
+    /** Whether the service asks Android for the key filter (see inspectKeyFilter); null when not read. */
+    @Volatile private var filterRequested: Boolean? = null
+    @Volatile private var filterRecoveryRequired = false
+    private var filterRestoreRequested = false
+    /** Android's copy of this service's settings; null when it cannot be read. */
+    internal var readServiceInfo: () -> AccessibilityServiceInfo? = { serviceInfo }
+    internal var writeServiceInfo: (AccessibilityServiceInfo) -> Unit = { serviceInfo = it }
+    /** The rebind over the car's adb, already allowed. Tests replace it: the real one opens that connection. */
+    internal var restoreKeyFilter: () -> Unit = { restoreIfNeeded(this) }
     private val joystick = WheelJoystick()
     private val siriKey = WheelSiriKey()
     private val unusedKeyTiming = KeyHoldTiming<PhysicalWheelKey>()
@@ -100,6 +113,7 @@ class WheelKeyService : AccessibilityService() {
         override fun run() {
             if (running !== this@WheelKeyService) return
             refreshEligibility()
+            refreshKeyFilter()
             handler.postDelayed(this, ELIGIBILITY_POLL_MILLIS)
         }
     }
@@ -110,6 +124,7 @@ class WheelKeyService : AccessibilityService() {
         unboundAfterRestore = false
         NavigationWheelSettings.recordAuthorization(this)
         WheelKeyServiceReset.serviceBound(this)
+        refreshKeyFilter()
         CarPlayCallKeys.install(this)
         // Lets the watcher for other apps' calls run whenever this accessibility service does.
         PhoneAudioRoute.attach(this)
@@ -349,22 +364,79 @@ class WheelKeyService : AccessibilityService() {
     private fun adjustNavigation(delta: Int): Boolean {
         val stream = navigationStream() ?: return false
         val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
-        return try {
-            val minimum = navigationWheelMinimum(stream, android.os.Build.VERSION.SDK_INT) {
+        // Which presses DiPlay keeps once the write was tried: see NavigationWheelAudioAdjustment.
+        return NavigationWheelAudioAdjustment.adjust(
+            delta = delta,
+            eligible = { navigationStream() == stream },
+            minimum = { navigationWheelMinimum(stream, android.os.Build.VERSION.SDK_INT) {
                 if (android.os.Build.VERSION.SDK_INT >= 28) audio.getStreamMinVolume(it) else 0
-            }
-            val current = audio.getStreamVolume(stream)
-            val maximum = audio.getStreamMaxVolume(stream)
-            val target = navigationWheelTarget(current, minimum, maximum, delta) ?: return false
-            if (navigationStream() != stream) return false
-            audio.setStreamVolume(stream, target, AudioManager.FLAG_SHOW_UI)
-            // Failed/unsupported writes leave the initial press with the head unit.
-            audio.getStreamVolume(stream) == target
-        } catch (error: Exception) {
-            Log.w(TAG, "navigation volume unavailable for stream $stream", error)
-            WheelKeyLog.note("navigation volume unavailable for stream $stream: ${error.javaClass.simpleName}")
-            false
+            } },
+            maximum = { audio.getStreamMaxVolume(stream) },
+            current = { audio.getStreamVolume(stream) },
+            write = { audio.setStreamVolume(stream, it, AudioManager.FLAG_SHOW_UI) },
+            readback = { audio.getStreamVolume(stream) },
+            failed = { error ->
+                Log.w(TAG, "navigation volume unavailable for stream $stream", error)
+                WheelKeyLog.note("navigation volume unavailable for stream $stream: ${error.javaClass.simpleName}")
+            },
+        )
+    }
+
+    /**
+     * A bound service can be without its key filter. While the navigation volume setting is on, the filter is
+     * looked at every few seconds and asked for again in place when it is off. Only a filter that is off on two
+     * checks in a row asks for the rebind over the car's adb: outside a call, and at most [FILTER_REBIND_LIMIT]
+     * times while DiPlay runs. A state that cannot be read is never a reason to rebind.
+     */
+    private fun refreshKeyFilter() {
+        if (!NavigationWheelSettings.enabled(this)) {
+            keyFilterObserved(null)
+            return
         }
+        if (!filterHealth.shouldInspect(android.os.SystemClock.elapsedRealtime())) return
+        if (keyFilterObserved(inspectKeyFilter())) {
+            if (filterRebinds.get() < FILTER_REBIND_LIMIT) {
+                filterRecoveryRequired = true
+                note("wheel key filter still disabled after local repair; checking authorized restore")
+            } else {
+                note("wheel key filter still disabled after $FILTER_REBIND_LIMIT rebinds; not rebinding again")
+            }
+        }
+        if (!filterRecoveryRequired) return
+        // A call puts the rebind off, also one that began after it was asked for: it is asked for again afterwards.
+        if (inCall(this)) {
+            filterRestoreRequested = false
+        } else if (!filterRestoreRequested) {
+            filterRestoreRequested = true
+            restoreKeyFilter()
+        }
+    }
+
+    /** True when the filter was off on two checks in a row. Any other state than off ends a fault. */
+    private fun keyFilterObserved(healthy: Boolean?): Boolean {
+        filterRequested = healthy
+        if (healthy != false) {
+            filterRecoveryRequired = false
+            filterRestoreRequested = false
+        }
+        return filterHealth.observed(healthy)
+    }
+
+    /**
+     * Whether this service still asks Android for the key filter, after asking again when it did not; null when
+     * that cannot be read. True does not prove that key events arrive: on standard Android the flag comes from the
+     * service's XML and only the service itself changes it, so this finds something only on firmware that drops
+     * it. Whether keys arrive shows in presses= of the "Wheel keys since DiPlay started" report line.
+     */
+    private fun inspectKeyFilter(): Boolean? {
+        val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        val info = runCatching { readServiceInfo() }.getOrNull() ?: return null
+        if (info.flags and flag != 0) return true
+        runCatching {
+            info.flags = info.flags or flag
+            writeServiceInfo(info)
+        }
+        return runCatching { readServiceInfo() }.getOrNull()?.let { it.flags and flag != 0 }
     }
 
     private fun eligibleRoute(): Any? = if (WheelZoomSettings.enabled(this)) mapRoute() else null
@@ -520,6 +592,20 @@ class WheelKeyService : AccessibilityService() {
         /** An allowed service that adb wrote back did not start; only its start in this process clears it. */
         @Volatile private var unboundAfterRestore = false
 
+        /**
+         * How often this process took a bound service down for a key filter that stayed off. A rebind makes a new
+         * service object, so the count is not the object's: a head unit that goes on reporting the filter as off
+         * must not have the service rebound again and again.
+         */
+        private val filterRebinds = AtomicInteger()
+        internal const val FILTER_REBIND_LIMIT = 2
+
+        /** A bound service whose key filter stayed off may be taken down now: with a rebind left, and not in a call. */
+        private fun filterRebindDue(context: Context): Boolean = running?.filterRecoveryRequired == true &&
+            filterRebinds.get() < FILTER_REBIND_LIMIT && !inCall(context)
+
+        internal fun resetFilterRebindsForTest() = filterRebinds.set(0)
+
         fun connected(): Boolean = running != null
 
         /** The allowed list did not start the service, so the driver may restart DiPlay instead. */
@@ -633,7 +719,12 @@ class WheelKeyService : AccessibilityService() {
             // it for a moment first.
             lists.first?.let {
                 if (!shouldContinue()) return false
-                if (!connected() && checkedShell(
+                // A bound service leaves the list only for a key filter that stayed off, and not during a call.
+                // A call that starts after this check does not stop the write back.
+                val filterRebind = filterRebindDue(context)
+                // Counted before the command: an answer that was lost does not mean that the command was.
+                if (filterRebind) filterRebinds.incrementAndGet()
+                if ((!connected() || filterRebind) && checkedShell(
                         "settings put secure enabled_accessibility_services '$it' && sleep $CRASH_RESET_PAUSE_SECONDS",
                         shell,
                     ) == null
@@ -649,7 +740,8 @@ class WheelKeyService : AccessibilityService() {
                 Settings.Secure.getInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
         }
 
-        internal fun needsRestore(context: Context): Boolean = !connected() && wanted(context)
+        internal fun needsRestore(context: Context): Boolean =
+            (!connected() || filterRebindDue(context)) && wanted(context)
 
         /**
          * The call controls need the service too: outside the CarPlay screen the call key reaches DiPlay
@@ -734,8 +826,8 @@ class WheelKeyService : AccessibilityService() {
                 "[$it ageMs=${System.currentTimeMillis() - prefs.getLong("stateAt", 0L)}]"
             } ?: "none"
             return "Wheel key service: wanted=${wanted(context)} allowedInSettings=${enabledInSettings(context)} " +
-                "bound=${connected()} lastRestore=$last stateAfterLastFailedRestore=$state " +
-                "lastRestart=${WheelKeyServiceReset.report(context)} " +
+                "bound=${connected()} keyFilterRequested=${running?.filterRequested ?: "unknown"} lastRestore=$last " +
+                "stateAfterLastFailedRestore=$state lastRestart=${WheelKeyServiceReset.report(context)} " +
                 "siriDoublePress=${WheelZoomSettings.siriDoublePress(context)} " +
                 "siriDoubleIntervalMs=${WheelZoomSettings.siriDoublePressIntervalMillis(context)} " +
                 "siriTriggerDelayMs=${WheelZoomSettings.siriTriggerDelayMillis(context)}"
