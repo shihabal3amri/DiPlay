@@ -2193,6 +2193,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 AirPlayPersistence.saveLimitControlConnections(this, it)
                 markReconnectNeeded()
             }
+            wirelessPerformanceControls(card)
         }
         filteredSection(content, SettingsSection.EXPERIMENTAL_DISPLAY,
             getString(R.string.settings_experimental_display), R.drawable.ic_dp_display) { card ->
@@ -2216,6 +2217,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             toggle(card, getString(R.string.split_screen_areas), getString(R.string.split_screen_areas_description),
                 SplitScreenSettings.enabled(this)) {
                 SplitScreenSettings.setEnabled(this, it)
+                markReconnectNeeded()
+            }
+            toggle(card, getString(R.string.settings_display_transitions),
+                getString(R.string.settings_display_transitions_description), DisplayTransitionSettings.enabled(this)) {
+                DisplayTransitionSettings.setEnabled(this, it)
                 markReconnectNeeded()
             }
             toggle(card, getString(R.string.carplay_rotation), getString(R.string.carplay_rotation_description),
@@ -7460,6 +7466,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (page == "settings") normalizeSettingsCard(card)
         parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(SETTINGS_BLOCK_GAP_DP) })
     }
+    private fun wirelessPerformanceControls(parent: LinearLayout) {
+        toggle(parent, getString(R.string.settings_wireless_performance),
+            getString(R.string.settings_wireless_performance_description),
+            com.shilapi.xcertplay.network.WirelessPerformanceSettings.enabled(this)) {
+            com.shilapi.xcertplay.network.WirelessPerformanceSettings.save(this, it)
+            markReconnectNeeded()
+        }
+    }
+
     private fun audioFocusControls(parent: LinearLayout) {
         toggle(parent, getString(R.string.settings_disable_media_key_audio_focus),
             getString(R.string.settings_disable_media_key_audio_focus_description),

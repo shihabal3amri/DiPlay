@@ -326,6 +326,9 @@ class CarPlayController(
 
     @Volatile private var hotspot: WirelessHotspotManager? = null
     @Volatile private var wifiScanPause: WifiScanPause? = null
+    // The opt-in Wi-Fi performance hints, held while a wireless session is the active one. Written under
+    // wirelessResourceLock; the session callbacks take that lock only while the hints are on or still held.
+    @Volatile private var wirelessPerformance: com.shilapi.xcertplay.network.WirelessPerformanceLock? = null
     @Volatile private var bonjour: CarPlayBonjour? = null
     private val wirelessResourceLock = Any()
     private val wirelessFailureReported = AtomicBoolean(false)
@@ -401,6 +404,10 @@ class CarPlayController(
         return Triple(current.session, current.png.copyOf(), current.width)
     }
 
+    /** Settings → Advanced → Connection (experimental): Wi-Fi performance hints, for wireless sessions only. */
+    private fun wirelessHintsWanted(): Boolean = config.transport == CarPlayTransport.WIRELESS &&
+        com.shilapi.xcertplay.network.WirelessPerformanceSettings.enabled(appContext)
+
     private val sessionListener = object : AirPlaySessionListener {
         // Trace lines reach logcat and the UI; build them only for `setprop log.tag.DiPlayTrace VERBOSE` or a UI that wants them.
         override val wantsTrace: Boolean
@@ -434,7 +441,20 @@ class CarPlayController(
                     debugLog("video in car session allowed=${VideoInCar.allowed} delivery=$delivery")
                 }
             }
-            activeSession = session
+            val wantsHints = wirelessHintsWanted()
+            if (!wantsHints && wirelessPerformance == null) {
+                // Hints off (the default): no lock, so the RTSP reply never waits for the wireless stack.
+                activeSession = session
+            } else synchronized(wirelessResourceLock) {
+                if (wantsHints && !closed && !session.isClosed) {
+                    (wirelessPerformance ?: com.shilapi.xcertplay.network.WirelessPerformanceLock.create(appContext, ::debugLog)
+                        .also { wirelessPerformance = it }).acquire()
+                } else {
+                    wirelessPerformance?.close()
+                    wirelessPerformance = null
+                }
+                activeSession = session
+            }
             val btPrefs = appContext.getSharedPreferences("xcertplay_airplay", android.content.Context.MODE_PRIVATE)
             if (btPrefs.getBoolean("bt_suspend_during_carplay", false)) {
                 // close() marks [closed], and a closing session marks itself before onSessionEnded
@@ -465,8 +485,19 @@ class CarPlayController(
 
         override fun onSessionEnded(session: AirPlaySession) {
             if (currentCornerMask?.session === session) currentCornerMask = null
-            if (activeSession === session) {
-                activeSession = null
+            val endedCurrent = if (!wirelessHintsWanted() && wirelessPerformance == null) {
+                // Hints off (the default): as before, without wirelessResourceLock. This can run under the VPN
+                // service's monitor, which closeWirelessStack takes while it holds that lock.
+                (activeSession === session).also { if (it) activeSession = null }
+            } else synchronized(wirelessResourceLock) {
+                if (activeSession !== session) false else {
+                    wirelessPerformance?.close()
+                    wirelessPerformance = null
+                    activeSession = null
+                    true
+                }
+            }
+            if (endedCurrent) {
                 finishRouteGuidance()
                 synchronized(albumReplayLock) { initialArtworkReplay = null }
                 BydNavigationOutputs.endNow(preserveTurnOverlay = !closed && config.transport == CarPlayTransport.WIRELESS)
@@ -861,6 +892,8 @@ class CarPlayController(
         synchronized(wirelessResourceLock) {
             if (closed) return
             closed = true
+            wirelessPerformance?.close()
+            wirelessPerformance = null
             // Order cancellation with address-preference commits and generation replacement.
             wirelessGeneration.incrementAndGet()
             dashboardMapOutputVisible = false

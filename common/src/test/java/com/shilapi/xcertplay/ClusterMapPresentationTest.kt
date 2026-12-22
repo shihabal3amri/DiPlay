@@ -118,6 +118,86 @@ class ClusterMapPresentationTest {
     private fun spinner(view: android.view.View): android.widget.ProgressBar =
         (view as android.view.ViewGroup).getChildAt(0) as android.widget.ProgressBar
 
+    // The bounded waiting artwork is opt-in (Advanced → Display); the tests above keep main's default.
+    @Test fun repeatedActiveNotificationsDoNotRestartTheBoundedWait() = bounded { withMeasuredPresentation { presentation ->
+        presentation.setStreamActive(true)
+        val label: ProjectionWaitingView = org.robolectric.util.ReflectionHelpers.getField(presentation, "waitingLabel")
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(4_000))
+        presentation.setStreamActive(true)
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1_001))
+        assertEquals(android.view.View.GONE, label.visibility)
+    } }
+
+    @Test fun disconnectedPageRestoresOpaqueWaitingAndDoesNotUseAnOldFrame() = bounded { withMeasuredPresentation { presentation ->
+        presentation.setStreamActive(true)
+        presentation.frameRendered()
+        presentation.setStreamActive(false)
+        val label: ProjectionWaitingView = org.robolectric.util.ReflectionHelpers.getField(presentation, "waitingLabel")
+        presentation.frameRendered()
+        assertEquals(android.view.View.VISIBLE, label.visibility)
+        assertEquals(1f, label.alpha, .001f)
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(5_001))
+        assertEquals(android.view.View.VISIBLE, label.visibility)
+    } }
+
+    @Test fun aNewPresentationKeepsItsDecoderSurfaceAndShowsWaiting() = bounded { withPresentation { presentation ->
+        val video: android.view.View = org.robolectric.util.ReflectionHelpers.getField(presentation, "videoView")
+        val label: ProjectionWaitingView = org.robolectric.util.ReflectionHelpers.getField(presentation, "waitingLabel")
+        assertEquals(1f, video.alpha, .001f)
+        assertEquals(android.view.View.VISIBLE, label.visibility)
+    } }
+
+    @Test fun measuredDarkClusterKeepsReadableWaitingArtwork() = bounded {
+        val original = android.os.Build.FINGERPRINT
+        val contrast = DiLink51ClusterLayout.contrast(context)
+        org.robolectric.shadows.ShadowBuild.setFingerprint(DiLink51ClusterLayout.FINGERPRINT)
+        DiLink51ClusterLayout.saveContrast(context, DiLink51ClusterLayout.Contrast.DARK)
+        try {
+            withPresentation(DiLink51ClusterLayout.FULL, DiLink51ClusterLayout.Theme.MAP) { presentation ->
+                val label: ProjectionWaitingView = org.robolectric.util.ReflectionHelpers.getField(presentation, "waitingLabel")
+                assertEquals(android.graphics.Color.WHITE, label.waitingForegroundColor)
+            }
+        } finally {
+            org.robolectric.shadows.ShadowBuild.setFingerprint(original)
+            DiLink51ClusterLayout.saveContrast(context, contrast)
+        }
+    }
+
+    @Test @Config(sdk = [28, 29])
+    fun legacySurfaceUsesAnOpaquePlaceholderAndHidesItOnFirstOutputWithoutChangingSurfaceAlpha() = bounded { withPresentation { presentation ->
+        val video: android.view.View = org.robolectric.util.ReflectionHelpers.getField(presentation, "videoView")
+        val label: ProjectionWaitingView = org.robolectric.util.ReflectionHelpers.getField(presentation, "waitingLabel")
+        assertTrue(video is android.view.SurfaceView)
+        assertEquals(255, android.graphics.Color.alpha(label.waitingBackgroundColor))
+        assertEquals(android.graphics.Color.BLACK, label.waitingBackgroundColor)
+        presentation.setStreamActive(true)
+        assertEquals(android.view.View.VISIBLE, label.visibility)
+        presentation.frameRendered()
+        assertEquals(android.view.View.GONE, label.visibility)
+        assertEquals(1f, video.alpha, .001f)
+        presentation.setStreamActive(false)
+        assertEquals(android.view.View.VISIBLE, label.visibility)
+        assertEquals(1f, label.alpha, .001f)
+        assertEquals(1f, video.alpha, .001f)
+    } }
+
+    @Test fun boundedPlaceholderFollowsALightAppTheme() = bounded {
+        val appearance = AirPlayPersistence.loadAppAppearance(context)
+        AirPlayPersistence.saveAppAppearance(context, AppAppearance.LIGHT)
+        try {
+            withPresentation { presentation ->
+                val label: ProjectionWaitingView = org.robolectric.util.ReflectionHelpers.getField(presentation, "waitingLabel")
+                assertEquals(android.graphics.Color.rgb(233, 238, 246), label.waitingBackgroundColor)
+                assertEquals(android.graphics.Color.DKGRAY, label.waitingForegroundColor)
+            }
+        } finally { AirPlayPersistence.saveAppAppearance(context, appearance) }
+    }
+
+    private fun bounded(block: () -> Unit) {
+        DisplayTransitionSettings.setEnabled(context, true)
+        try { block() } finally { DisplayTransitionSettings.setEnabled(context, false) }
+    }
+
     private fun withMeasuredPresentation(block: (ClusterMapPresentation) -> Unit) {
         val original = android.os.Build.FINGERPRINT
         org.robolectric.shadows.ShadowBuild.setFingerprint(DiLink51ClusterLayout.FINGERPRINT)
