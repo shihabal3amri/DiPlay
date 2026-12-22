@@ -1081,6 +1081,8 @@
     <string name="settings_launcher_bubble_unlocked">위치 잠금 해제됨</string>
     <string name="settings_launcher_bubble_hold_to_lock">길게 눌러 잠그기</string>
     <string name="settings_launcher_bubble_hold_to_unlock">길게 눌러 잠금 해제</string>
+    <string name="settings_video_lifecycle_guard">동영상 디코더 수명 주기 보호 (실험 기능)</string>
+    <string name="settings_video_lifecycle_guard_description">동영상 디코더의 시작과 해제를 차례로 처리하고, 네이티브 작업이 진행 중일 때는 반복 요청을 미룹니다. 멈춘 드라이버 호출은 취소할 수 없습니다. 기본값은 꺼짐이며 다음 연결부터 적용됩니다.</string>
     <string name="settings_hotspot_interface">핫스팟 인터페이스(선택 사항)</string>
     <string name="settings_hotspot_interface_description">일부 Geely, Lynk &amp; Co 및 기타 Qualcomm 장치의 eth0.3처럼 Android가 Wi-Fi 핫스팟으로 보고하지 않는 네트워크 인터페이스에서 핫스팟을 실행하는 헤드 유닛에만 사용합니다. 비워 두면 자동으로 찾습니다.</string>
     <string name="settings_existing_wifi_interface">네트워크 인터페이스(선택 사항)</string>

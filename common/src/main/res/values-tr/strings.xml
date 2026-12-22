@@ -1061,6 +1061,8 @@
     <string name="settings_launcher_bubble_unlocked">Yerin kilidi açıldı</string>
     <string name="settings_launcher_bubble_hold_to_lock">Kilitlemek için basılı tutun</string>
     <string name="settings_launcher_bubble_hold_to_unlock">Kilidi açmak için basılı tutun</string>
+    <string name="settings_video_lifecycle_guard">Video kod çözücü yaşam döngüsü koruması (deneysel)</string>
+    <string name="settings_video_lifecycle_guard_description">Video kod çözücülerinin başlatılmasını ve serbest bırakılmasını sırayla işler, yerel bir işlem meşgulken tekrarlanan istekleri erteler. Takılmış bir sürücü çağrısını iptal edemez. Varsayılan olarak kapalıdır; sonraki bağlantıda uygulanır.</string>
     <string name="settings_hotspot_interface">Erişim noktası arayüzü (isteğe bağlı)</string>
     <string name="settings_hotspot_interface_description">Yalnızca erişim noktasını Android\'in Wi-Fi erişim noktası olarak bildirmediği bir ağ arayüzünde (örneğin bazı Geely, Lynk &amp; Co ve diğer Qualcomm ünitelerinde eth0.3) çalıştıran ana üniteler içindir. Otomatik bulmak için boş bırakın.</string>
     <string name="wifi_direct_refused_beside_hotspot">Araç erişim noktası açık ve Wi-Fi Direct onun yanında başlatılamıyor</string>
