@@ -2213,6 +2213,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 AirPlayPersistence.saveDeclareAutomaticAppearance(this, it)
                 markReconnectNeeded()
             }
+            toggle(card, getString(R.string.settings_display_appearance_updates),
+                getString(R.string.settings_display_appearance_updates_description),
+                AirPlayPersistence.loadDisplayAppearanceUpdates(this)) {
+                AirPlayPersistence.saveDisplayAppearanceUpdates(this, it)
+                markReconnectNeeded()
+            }
             toggle(card, getString(R.string.split_screen_areas), getString(R.string.split_screen_areas_description),
                 SplitScreenSettings.enabled(this)) {
                 SplitScreenSettings.setEnabled(this, it)

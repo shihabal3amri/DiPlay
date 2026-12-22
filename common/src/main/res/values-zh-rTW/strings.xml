@@ -995,6 +995,8 @@
     <string name="settings_wheel_long_press_seek_description">在方向盤為長按「下一首」和「上一首」送出單獨按鍵的車機上（比亞迪 DiLink 3），長按會快轉或倒轉約 2.5 秒，而不是沒有反應。尚未在 iPhone 上測試。下次連線時生效。</string>
     <string name="settings_declare_automatic_appearance">告知 iPhone CarPlay 外觀為自動（實驗性）</string>
     <string name="settings_declare_automatic_appearance_description">iPhone 連線時告知它 CarPlay 及其地圖會自動選擇淺色或深色，DiPlay 自 0.2.16 起一直這樣做。如果 CarPlay 不跟隨「CarPlay 日夜模式」設定，請關閉此項。下次連線時生效。</string>
+    <string name="settings_display_appearance_updates">依螢幕分別傳送日夜（實驗性）</string>
+    <string name="settings_display_appearance_updates_description">除了原有的日夜訊號，還分別告知 iPhone 中控螢幕和儀表板上的 CarPlay 及其地圖是淺色還是深色，連線時和每次日夜切換時都會傳送。如果 CarPlay 已是深色而儀表板地圖仍是淺色，可以試試此項。僅在「告知 iPhone CarPlay 外觀為自動」開啟時有效。下次連線時生效。</string>
     <string name="bluetooth_connections_not_real">此車機的系統藍牙回報「已連線」，但實際上沒有連到 iPhone：連一個不存在的服務也回報成功。這裡的藍牙由廠商自己的模組處理，App 無法使用，所以此車機無法使用無線 CarPlay。請嘗試使用 USB 連線。</string>
     <string name="bluetooth_cannot_open_connections">此車機的系統藍牙無法替 App 建立連線：韌體沒有提供 App 連線要用的那一部分。車機自己的藍牙通話和音樂不受影響，但此車機無法使用無線 CarPlay。請嘗試使用 USB 連線。</string>
     <string name="bluetooth_will_not_stay_on_hint">如果藍牙在那裡開不起來，或開了又自己關掉，代表這台車機的藍牙只供它自己的通話和音樂使用，App 無法使用。這種情況下無法使用無線 CarPlay，請改用 USB 線。</string>

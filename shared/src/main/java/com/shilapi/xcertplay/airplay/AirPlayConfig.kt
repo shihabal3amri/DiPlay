@@ -112,13 +112,26 @@ data class AirPlayConfig(
      */
     val mediaSeekKeys: Boolean = false,
     /**
-     * Declare uiAppearanceMode, uiAppearanceSetting, mapAppearanceMode and mapAppearanceSetting (all 0, automatic)
-     * on every display in /info. A 2023 Tang (platform 21) needed them to follow the head unit's day/night theme
-     * (#346). While they were declared, CarPlay on a 2024 Yuan Plus (iOS 18) did not follow setNightMode, and on a
-     * Harman head unit (iOS 26) only the map followed it (#1159, #1021). On by default since 0.2.16; off, the
-     * display entries carry no appearance fields, as in 0.2.15.
+     * Declare uiAppearanceMode, uiAppearanceSetting, mapAppearanceMode and mapAppearanceSetting (all 0) on every
+     * display in /info. In CarPlaySDK a mode of 0 is Light and 1 is Dark; a setting of 0 is Automatic (1 is User
+     * Choice, 2 Always). So every display is declared Light, automatic. A 2023 Tang (platform 21) needed them to
+     * follow the head unit's day/night theme (#346). While they were declared, CarPlay on a 2024 Yuan Plus (iOS 18)
+     * did not follow setNightMode, and on a Harman head unit (iOS 26) only the map followed it (#1159, #1021). On by
+     * default since 0.2.16; off, the display entries carry no appearance fields, as in 0.2.15.
      */
     val declareAutomaticAppearance: Boolean = true,
+    /**
+     * Keep each declared display's appearance in step with the day/night mode DiPlay applies: /info declares
+     * mode 1 (Dark) for both UI and map when [nightAtConnect], and every setNightMode is followed by
+     * uiAppearanceUpdate and mapAppearanceUpdate for the main display and, when there is one, the cluster, as
+     * CarPlaySDK's AirPlayReceiverSessionUIAppearanceUpdate / MapAppearanceUpdate send them. Has no effect while
+     * [declareAutomaticAppearance] is off, because then no display declares an appearance to update.
+     * Experimental and off by default (#1445): since iOS 27.3 the dashboard map stayed light on a DiLink 5.0 car
+     * while the main screen followed setNightMode. Untested on a car. Off, /info and the commands are as before.
+     */
+    val displayAppearanceUpdates: Boolean = false,
+    /** The day/night mode DiPlay applies when the session's config is built; read only with [displayAppearanceUpdates]. */
+    val nightAtConnect: Boolean = false,
     /**
      * Bound the control connections the listener keeps and close one that has not passed pair-verify in time
      * (see [com.shilapi.xcertplay.network.AirPlayConnectionLimits]). Experimental and off by default: it has
@@ -127,6 +140,10 @@ data class AirPlayConfig(
      */
     val limitControlConnections: Boolean = false,
 )
+
+/** Per-display appearance updates need displays that declare an appearance (#1445). */
+internal val AirPlayConfig.sendsDisplayAppearanceUpdates: Boolean
+    get() = displayAppearanceUpdates && declareAutomaticAppearance
 
 /** The offer, SETUP and controls must all honor the user's audio-output setting. */
 internal val AirPlayConfig.bufferedAudioOutputEnabled: Boolean

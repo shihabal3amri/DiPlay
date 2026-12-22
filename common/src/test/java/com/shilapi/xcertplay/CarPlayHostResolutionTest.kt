@@ -119,6 +119,19 @@ class CarPlayHostResolutionTest {
         assertTrue(config(100).declareAutomaticAppearance)
     }
 
+    // #1445: the per-display appearance updates are an opt-in, and they start from the day/night mode applied now.
+    @Test fun theDisplayAppearanceUpdatesFollowTheirSettingAndStartFromTheAppliedNightMode() {
+        assertFalse(config(100).displayAppearanceUpdates)
+        AirPlayPersistence.saveDisplayAppearanceUpdates(activity, true)
+        assertTrue(config(100).displayAppearanceUpdates)
+        set("darkMode", true)
+        assertTrue(config(100).nightAtConnect)
+        set("darkMode", false)
+        assertFalse(config(100).nightAtConnect)
+        AirPlayPersistence.saveDisplayAppearanceUpdates(activity, false)
+        assertFalse(config(100).displayAppearanceUpdates)
+    }
+
     @Test fun theConnectionLimitsFollowTheirSettingAndAreOffUntilTheDriverTurnsThemOn() {
         assertFalse(config(100).limitControlConnections)
         AirPlayPersistence.saveLimitControlConnections(activity, true)

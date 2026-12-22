@@ -81,6 +81,81 @@ class AirPlayInfoPlistTest {
         assertArrayEquals(BplistCodec.encode(onWithoutAppearance), BplistCodec.encode(off))
     }
 
+    /** The #1445 switch off, a night connection still declares Light on every display, as since 0.2.16. */
+    @Test
+    fun theNightAtConnectIsReadOnlyWithDisplayAppearanceUpdates() {
+        assertArrayEquals(
+            BplistCodec.encode(AirPlayInfoPlist.build(twoDisplayConfig())),
+            BplistCodec.encode(AirPlayInfoPlist.build(twoDisplayConfig().copy(nightAtConnect = true))),
+        )
+    }
+
+    @Test
+    fun withDisplayAppearanceUpdatesANightConnectionDeclaresEveryDisplayDarkAndAutomatic() {
+        val info = AirPlayInfoPlist.build(twoDisplayConfig().copy(displayAppearanceUpdates = true, nightAtConnect = true))
+        val displays = (info["displays"] as List<*>).map { it as Map<*, *> }
+        assertEquals(listOf(AirPlayInfoPlist.MAIN_UUID, AirPlayInfoPlist.ALT_UUID), displays.map { it["uuid"] })
+        for (display in displays) {
+            // CarPlaySDK: mode 1 is Dark, setting 0 is Automatic.
+            assertEquals(1, display["uiAppearanceMode"])
+            assertEquals(0, display["uiAppearanceSetting"])
+            assertEquals(1, display["mapAppearanceMode"])
+            assertEquals(0, display["mapAppearanceSetting"])
+        }
+        // Only the two modes differ from the reply every release since 0.2.16 sent.
+        val light = LinkedHashMap(info)
+        light["displays"] = displays.map { display ->
+            LinkedHashMap(display).apply { this["uiAppearanceMode"] = 0; this["mapAppearanceMode"] = 0 }
+        }
+        assertArrayEquals(BplistCodec.encode(AirPlayInfoPlist.build(twoDisplayConfig())), BplistCodec.encode(light))
+    }
+
+    @Test
+    fun withDisplayAppearanceUpdatesADaytimeConnectionSendsTheDefaultReply() {
+        assertArrayEquals(
+            BplistCodec.encode(AirPlayInfoPlist.build(twoDisplayConfig())),
+            BplistCodec.encode(AirPlayInfoPlist.build(twoDisplayConfig().copy(displayAppearanceUpdates = true))),
+        )
+    }
+
+    @Test
+    fun displayAppearanceUpdatesDeclareNothingWhileTheDeclarationIsOff() {
+        val config = twoDisplayConfig().copy(declareAutomaticAppearance = false, displayAppearanceUpdates = true,
+            nightAtConnect = true)
+        assertEquals(null, AirPlayInfoPlist.declaredAppearanceMode(config))
+        assertArrayEquals(
+            BplistCodec.encode(AirPlayInfoPlist.build(twoDisplayConfig().copy(declareAutomaticAppearance = false))),
+            BplistCodec.encode(AirPlayInfoPlist.build(config)),
+        )
+    }
+
+    /** As CarPlaySDK's AirPlayReceiverSessionUIAppearanceUpdate and MapAppearanceUpdate build them (#1445). */
+    @Test
+    fun appearanceUpdatesNameEachDisplayAndCarryItsModeAndAnAutomaticSetting() {
+        val night = AirPlayInfoPlist.appearanceUpdateCommands(night = true, cluster = true)
+        assertEquals(
+            listOf(
+                linkedMapOf("type" to "uiAppearanceUpdate", "params" to linkedMapOf(
+                    "uuid" to AirPlayInfoPlist.MAIN_UUID, "appearanceMode" to 1, "appearanceSetting" to 0)),
+                linkedMapOf("type" to "mapAppearanceUpdate", "params" to linkedMapOf(
+                    "uuid" to AirPlayInfoPlist.MAIN_UUID, "appearanceMode" to 1, "appearanceSetting" to 0)),
+                linkedMapOf("type" to "uiAppearanceUpdate", "params" to linkedMapOf(
+                    "uuid" to AirPlayInfoPlist.ALT_UUID, "appearanceMode" to 1, "appearanceSetting" to 0)),
+                linkedMapOf("type" to "mapAppearanceUpdate", "params" to linkedMapOf(
+                    "uuid" to AirPlayInfoPlist.ALT_UUID, "appearanceMode" to 1, "appearanceSetting" to 0)),
+            ),
+            night,
+        )
+        val day = AirPlayInfoPlist.appearanceUpdateCommands(night = false, cluster = false)
+        assertEquals(listOf("uiAppearanceUpdate", "mapAppearanceUpdate"), day.map { it["type"] })
+        for (command in day) {
+            val params = command["params"] as Map<*, *>
+            assertEquals(AirPlayInfoPlist.MAIN_UUID, params["uuid"])
+            assertEquals(0, params["appearanceMode"])
+            assertEquals(0, params["appearanceSetting"])
+        }
+    }
+
     @Test
     fun defaultDisplayIncludesFullViewAndSafeAreas() {
         val info = AirPlayInfoPlist.build(
