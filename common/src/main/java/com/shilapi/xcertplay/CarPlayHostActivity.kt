@@ -6168,6 +6168,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             } else {
                 null
             },
+            bluetoothLinkProvider = com.shilapi.xcertplay.transport.WirelessBluetoothLinkService.configured(this),
         )
         controller = next
         resetSidePanel() // a new session starts without the side panel
