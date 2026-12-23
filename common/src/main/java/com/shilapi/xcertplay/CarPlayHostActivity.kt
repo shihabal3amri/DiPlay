@@ -6260,6 +6260,11 @@ open class CarPlayHostActivity : ComponentActivity() {
 
     private fun scheduleDisplaySize(width: Int, height: Int) {
         if (width <= 0 || height <= 0 || shuttingDown.get()) return
+        val decor = window.decorView
+        val visible = ViewCompat.getRootWindowInsets(decor)
+            ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        ProjectionViewport.last = ProjectionViewport(decor.width, decor.height, width, height,
+            visible?.let { ProjectionViewport.Edges(it.left, it.top, it.right, it.bottom) })
         val size = DisplaySize(width, height)
         if (size == pendingDisplaySize) return
         mainHandler.removeCallbacks(applyDisplaySize)
