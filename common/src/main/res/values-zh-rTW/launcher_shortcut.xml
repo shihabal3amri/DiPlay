@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_pin_launcher_shortcut">加入主畫面</string>
+    <string name="settings_pin_launcher_unavailable">無法固定捷徑，請查看原車應用程式和底部工具列。</string>
+</resources>
