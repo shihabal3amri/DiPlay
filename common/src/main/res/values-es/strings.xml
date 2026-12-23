@@ -1053,4 +1053,7 @@
     <string name="settings_cluster_song_worker_hint">Mantiene un solo escritor activo por ADB en lugar de iniciar uno en cada actualización, y toma el ID de la fuente de música del propio software del coche. Pruébalo si la tarjeta de música no se actualiza; déjalo desactivado si ya funciona. Se aplica al instante.</string>
     <string name="settings_ambient_short_beats">Conservar los pulsos cortos</string>
     <string name="settings_ambient_short_beats_description">Un pulso que cae entre dos actualizaciones de las luces también llega a ellas. Las luces pueden latir más a menudo. Los cambios se aplican al guardar.</string>
+
+    <string name="settings_auto_hotspot_wifi_client_title">Apagar también el cliente Wi-Fi del coche (experimental)</string>
+    <string name="settings_auto_hotspot_wifi_client_description">Solo para el punto de acceso automático del coche: cuando el punto de acceso esté listo, anota si el cliente Wi-Fi del coche está encendido y lo apaga para detener las búsquedas de red durante CarPlay. DiPlay solo restaura el Wi-Fi si lo apagó él mismo: al detener la conexión o al desactivar esta opción o el punto de acceso automático. Activar esta opción se aplica en la próxima conexión.</string>
 </resources>

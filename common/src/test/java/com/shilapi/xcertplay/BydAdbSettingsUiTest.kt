@@ -62,10 +62,11 @@ class BydAdbSettingsUiTest {
         val advanced = advancedVehicleData()
         val page = LinearLayout(activity).apply { addView(controls); addView(advanced) }
         assertEquals(View.VISIBLE, controls.visibility)
-        assertEquals(1, switches(controls).size)
+        assertEquals(2, switches(controls).size)
         assertFalse(CarHotspotSettings.enabled(activity))
         for (id in listOf(R.string.car_battery_for_the_iphone, R.string.wheel_speed_for_tunnels,
-            R.string.video_while_parked, R.string.auto_car_hotspot_title)) {
+            R.string.video_while_parked, R.string.auto_car_hotspot_title,
+            R.string.settings_auto_hotspot_wifi_client_title)) {
             assertEquals(1, switches(page).count { it.contentDescription == activity.getString(id) })
         }
         assertEquals(1, labels(page).count { it == activity.getString(R.string.check_adb_access) })
@@ -76,7 +77,7 @@ class BydAdbSettingsUiTest {
         render(LocalAdb.Access.NOT_APPROVED)
         assertEquals(View.VISIBLE, controls.visibility)
         assertTrue(labels(controls).contains(activity.getString(R.string.adb_not_approved)))
-        assertEquals(1, switches(controls).size)
+        assertEquals(2, switches(controls).size)
         assertTrue(labels(advancedVehicleData()).contains(activity.getString(R.string.check_adb_access)))
     }
 

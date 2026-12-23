@@ -1152,4 +1152,7 @@
     <string name="settings_cluster_song_worker_hint">Keeps one writer running over ADB instead of starting one for each update, and takes the music source ID from the car’s own software. Try it if the music card does not update; leave it off if it already works. Applies at once.</string>
     <string name="settings_ambient_short_beats">Keep short beats</string>
     <string name="settings_ambient_short_beats_description">A beat that falls between two lamp updates still reaches the lamps. The lamps may pulse more often. Changes apply after saving.</string>
+
+    <string name="settings_auto_hotspot_wifi_client_title">Also turn off the car Wi-Fi client (experimental)</string>
+    <string name="settings_auto_hotspot_wifi_client_description">Only for the automatic car hotspot: after the hotspot is ready, record whether the Wi-Fi client is on and turn it off so the car stops searching for networks during CarPlay. DiPlay restores Wi-Fi only if it turned it off itself: when the connection is stopped, or when this option or the automatic hotspot is turned off. Turning this option on applies at the next connection.</string>
 </resources>

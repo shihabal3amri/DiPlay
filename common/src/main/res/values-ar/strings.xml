@@ -1098,4 +1098,7 @@
     <string name="settings_cluster_song_worker_hint">يُبقي كاتبًا واحدًا يعمل عبر ADB بدلًا من تشغيل كاتب جديد لكل تحديث، ويأخذ معرّف مصدر الموسيقى من برنامج السيارة نفسه. جرّبه إذا لم تتحدّث بطاقة الموسيقى، واتركه متوقفًا إذا كانت تعمل. يُطبَّق فورًا.</string>
     <string name="settings_ambient_short_beats">الاحتفاظ بالإيقاعات القصيرة</string>
     <string name="settings_ambient_short_beats_description">الإيقاع الذي يقع بين تحديثين للإضاءة يصل إليها أيضًا. قد تنبض الإضاءة أكثر. تُطبق التغييرات بعد الحفظ.</string>
+
+    <string name="settings_auto_hotspot_wifi_client_title">إيقاف عميل Wi-Fi في السيارة أيضًا (تجريبي)</string>
+    <string name="settings_auto_hotspot_wifi_client_description">لنقطة اتصال السيارة التلقائية فقط: بعد جاهزية نقطة الاتصال، يسجّل هل عميل Wi-Fi في السيارة مفعّل ثم يوقفه لإيقاف بحث الشبكة أثناء CarPlay. لا يستعيد DiPlay Wi-Fi إلا إذا كان هو من أوقفه: عند إيقاف الاتصال أو عند إيقاف هذا الخيار أو نقطة الاتصال التلقائية. تفعيل هذا الخيار يسري على الاتصال التالي.</string>
 </resources>

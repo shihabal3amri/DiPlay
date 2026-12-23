@@ -1152,4 +1152,7 @@
     <string name="settings_cluster_song_worker_hint">Giữ một tiến trình ghi chạy liên tục qua ADB thay vì khởi động tiến trình mới cho mỗi lần cập nhật, và lấy ID nguồn nhạc từ phần mềm của chính chiếc xe. Hãy thử nếu thẻ nhạc không cập nhật; để tắt nếu thẻ đã hoạt động. Áp dụng ngay.</string>
     <string name="settings_ambient_short_beats">Giữ nhịp ngắn</string>
     <string name="settings_ambient_short_beats_description">Một nhịp rơi vào giữa hai lần cập nhật đèn vẫn đến được đèn. Đèn có thể nháy theo nhịp nhiều hơn. Thay đổi áp dụng sau khi lưu.</string>
+
+    <string name="settings_auto_hotspot_wifi_client_title">Tắt luôn máy khách Wi-Fi của xe (thử nghiệm)</string>
+    <string name="settings_auto_hotspot_wifi_client_description">Chỉ dành cho điểm truy cập tự động của xe: sau khi điểm truy cập sẵn sàng, ghi nhận máy khách Wi-Fi của xe có bật hay không rồi tắt nó để dừng việc quét mạng trong lúc CarPlay. DiPlay chỉ khôi phục Wi-Fi nếu chính nó đã tắt: khi dừng kết nối, hoặc khi tắt tùy chọn này hay điểm truy cập tự động. Bật tùy chọn này có hiệu lực ở lần kết nối tiếp theo.</string>
 </resources>

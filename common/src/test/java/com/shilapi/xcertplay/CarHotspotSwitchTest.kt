@@ -219,7 +219,11 @@ class CarHotspotSwitchTest {
     }
 
     @Test fun vehicleControlsAreNotDuplicatedInTheHotspotPermissionCard() {
-        assertEquals(1, switches(controls).size)
+        assertEquals(2, switches(controls).size)
+        assertEquals(setOf(
+            activity.getString(R.string.auto_car_hotspot_title),
+            activity.getString(R.string.settings_auto_hotspot_wifi_client_title),
+        ), switches(controls).map { it.contentDescription.toString() }.toSet())
         assertFalse(BydOutputSettings.batteryToIphone(activity))
         assertFalse(BydOutputSettings.wheelSpeedToIphone(activity))
         assertFalse(BydOutputSettings.videoWhileParked(activity))

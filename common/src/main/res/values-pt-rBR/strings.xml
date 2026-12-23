@@ -1149,4 +1149,7 @@
     <string name="settings_cluster_song_worker_hint">Mantém um único gravador rodando pelo ADB em vez de iniciar um a cada atualização, e pega o ID da fonte de música do próprio software do carro. Experimente se o cartão de música não atualizar; deixe desligado se ele já funciona. Vale na hora.</string>
     <string name="settings_ambient_short_beats">Manter batidas curtas</string>
     <string name="settings_ambient_short_beats_description">Uma batida que cai entre duas atualizações das lâmpadas também chega a elas. As lâmpadas podem pulsar com mais frequência. As mudanças valem após salvar.</string>
+
+    <string name="settings_auto_hotspot_wifi_client_title">Também desligar o cliente Wi-Fi do carro (experimental)</string>
+    <string name="settings_auto_hotspot_wifi_client_description">Somente para o hotspot automático do carro: depois que o hotspot está pronto, registra se o cliente Wi-Fi do carro está ligado e o desliga para parar as buscas de rede durante o CarPlay. O DiPlay só restaura o Wi-Fi se ele mesmo o tiver desligado: quando a conexão é encerrada ou quando esta opção ou o hotspot automático é desligado. Ativar esta opção vale na próxima conexão.</string>
 </resources>

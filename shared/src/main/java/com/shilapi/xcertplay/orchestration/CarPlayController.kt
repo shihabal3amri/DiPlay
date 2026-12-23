@@ -2999,6 +2999,11 @@ class CarPlayController(
                         else -> null
                     })
             }
+            if (result == com.shilapi.xcertplay.network.CarHotspotTethering.Result.READY) {
+                com.shilapi.xcertplay.network.WifiClientAutoOff.disableAfterHotspot(appContext) {
+                    debugLog("generation=$generation $it")
+                }
+            }
         }
         var pastOffReport = false
         if (hotspotMode == WirelessHotspotMode.MANUAL) {

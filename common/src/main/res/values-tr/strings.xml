@@ -1137,4 +1137,7 @@
     <string name="settings_cluster_song_worker_hint">Her güncellemede yeni bir yazıcı başlatmak yerine ADB üzerinden tek bir yazıcıyı çalışır tutar ve müzik kaynağı kimliğini aracın kendi yazılımından alır. Müzik kartı güncellenmiyorsa deneyin; zaten çalışıyorsa kapalı bırakın. Hemen uygulanır.</string>
     <string name="settings_ambient_short_beats">Kısa vuruşları koru</string>
     <string name="settings_ambient_short_beats_description">İki lamba güncellemesi arasına düşen bir vuruş da lambalara ulaşır. Lambalar daha sık yanıp sönebilir. Değişiklikler kaydedildikten sonra geçerli olur.</string>
+
+    <string name="settings_auto_hotspot_wifi_client_title">Aracın Wi-Fi istemcisini de kapat (deneysel)</string>
+    <string name="settings_auto_hotspot_wifi_client_description">Yalnızca otomatik araç erişim noktası için: erişim noktası hazır olduğunda aracın Wi-Fi istemcisinin açık olup olmadığını kaydeder ve CarPlay sırasında ağ aramalarını durdurmak için kapatır. DiPlay, Wi-Fi’yi yalnızca kendisi kapattıysa geri yükler: bağlantı durdurulduğunda ya da bu seçenek veya otomatik erişim noktası kapatıldığında. Bu seçeneğin açılması sonraki bağlantıda geçerli olur.</string>
 </resources>
