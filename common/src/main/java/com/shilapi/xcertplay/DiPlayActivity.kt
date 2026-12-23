@@ -2489,6 +2489,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 card.addView(label(if (overlay) getString(R.string.center_map_overlay_allowed)
                     else getString(R.string.center_map_overlay_missing, packageName), 14, if (overlay) MUTED else WARNING))
             }
+            if (LauncherShortcut.supported(this)) {
+                card.addView(button(getString(R.string.settings_pin_launcher_shortcut), false) {
+                    if (!LauncherShortcut.request(this)) toast(getString(R.string.settings_pin_launcher_unavailable))
+                }, settingsButtonLayout())
+            }
         }
         // Cluster video does not require a BYD navigation broadcast receiver.
         filteredSection(content, SettingsSection.CLUSTER_MAP,
