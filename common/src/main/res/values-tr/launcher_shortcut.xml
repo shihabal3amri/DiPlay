@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_pin_launcher_shortcut">Ana ekrana ekle</string>
+    <string name="settings_pin_launcher_unavailable">Kısayol kullanılamıyor. Uygulamaları ve alt çubuğu kontrol edin.</string>
+</resources>
