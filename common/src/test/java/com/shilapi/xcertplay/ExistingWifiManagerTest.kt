@@ -226,6 +226,51 @@ class ExistingWifiManagerTest {
         assertTrue(diagnostics.any { it.contains("address changed") })
     }
 
+    @Test fun transientLossWithSameLinkReturningKeepsSession() {
+        val replacement = mock(Network::class.java)
+        doReturn(capabilities(NetworkCapabilities.TRANSPORT_WIFI)).`when`(connectivity)
+            .getNetworkCapabilities(replacement)
+        `when`(connectivity.getLinkProperties(replacement)).thenAnswer { properties }
+        manager().use {
+            start(it)
+            `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
+            callback.onLost(network)
+            awaitRecovery()
+            // Let the grace thread clear its pending flag before the next loss.
+            Thread.sleep(200)
+            assertEquals(0, changes)
+            assertTrue(diagnostics.any { line -> line.contains("transient loss recovered") })
+            // The replacement is adopted: losing it restarts the session.
+            `when`(connectivity.allNetworks).thenReturn(emptyArray())
+            callback.onLost(replacement)
+            awaitChanges(1)
+        }
+    }
+
+    @Test fun lossWithDifferentLinkReturningRestartsSession() {
+        val replacement = mock(Network::class.java)
+        doReturn(capabilities(NetworkCapabilities.TRANSPORT_WIFI)).`when`(connectivity)
+            .getNetworkCapabilities(replacement)
+        val otherLink = link("192.0.2.99/24")
+        `when`(connectivity.getLinkProperties(replacement)).thenReturn(otherLink)
+        manager().use {
+            start(it)
+            `when`(connectivity.allNetworks).thenReturn(arrayOf(replacement))
+            callback.onLost(network)
+            awaitChanges(1)
+        }
+    }
+
+    @Test fun lossWithoutReplacementRestartsAfterTheGrace() {
+        manager().use {
+            start(it)
+            `when`(connectivity.allNetworks).thenReturn(emptyArray())
+            callback.onLost(network)
+            awaitChanges(1)
+            assertTrue(diagnostics.any { line -> line.contains("network lost") })
+        }
+    }
+
     @Test fun refusesAmbiguousWifiNetworksAndInvalidCredentials() {
         val other = mock(Network::class.java)
         `when`(connectivity.allNetworks).thenReturn(arrayOf(network, other))
@@ -260,7 +305,21 @@ class ExistingWifiManagerTest {
     }
 
     private fun manager(password: String = "pocket-password", preferredInterface: String? = null) =
-        ExistingWifiManager(context, "Pocket Wi-Fi", password, diagnostics::add, { changes++ }, preferredInterface)
+        ExistingWifiManager(context, "Pocket Wi-Fi", password, diagnostics::add, { changes++ }, preferredInterface,
+            lostGraceMillis = 60, lostPollMillis = 10)
+
+    private fun awaitChanges(expected: Int, timeoutMillis: Long = 2000) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (changes != expected && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals(expected, changes)
+    }
+
+    private fun awaitRecovery(timeoutMillis: Long = 2000) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (diagnostics.none { it.contains("transient loss recovered") } &&
+            System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertTrue(diagnostics.any { it.contains("transient loss recovered") })
+    }
 
     private fun link(address: String) = LinkProperties().apply {
         interfaceName = iface.name
