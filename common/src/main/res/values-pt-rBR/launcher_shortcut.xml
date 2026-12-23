@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_pin_launcher_shortcut">Adicionar à tela inicial</string>
+    <string name="settings_pin_launcher_unavailable">Atalho indisponível. Confira os apps e a barra inferior.</string>
+</resources>

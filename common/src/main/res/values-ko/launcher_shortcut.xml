@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_pin_launcher_shortcut">홈 화면에 추가</string>
+    <string name="settings_pin_launcher_unavailable">추가할 수 없습니다. 앱 목록과 하단 바를 확인하세요.</string>
+</resources>

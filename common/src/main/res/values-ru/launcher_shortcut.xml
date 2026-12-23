@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_pin_launcher_shortcut">На главный экран</string>
+    <string name="settings_pin_launcher_unavailable">Ярлык недоступен. Проверьте список приложений и нижнюю панель.</string>
+</resources>

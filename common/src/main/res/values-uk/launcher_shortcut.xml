@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_pin_launcher_shortcut">На головний екран</string>
+    <string name="settings_pin_launcher_unavailable">Ярлик недоступний. Перевірте програми й нижню панель.</string>
+</resources>

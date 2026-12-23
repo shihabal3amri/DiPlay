@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_pin_launcher_shortcut">Add DiPlay to home screen</string>
+    <string name="settings_pin_launcher_unavailable">Shortcut unavailable. Check the app list or dock settings.</string>
+</resources>
