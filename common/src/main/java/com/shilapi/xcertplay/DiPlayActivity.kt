@@ -4659,6 +4659,34 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         fields.addView(hotspotInterface)
         fields.addView(label(getString(interfaceDescription), 14, MUTED))
+        if (!existingWifi) {
+            // A suggestion edits only this dialog. Save and reconnect still require confirmation.
+            val title = getString(interfaceHint)
+            val choices = mutableListOf("")
+            val picker = button(title, false) {
+                hideKeyboard()
+                val labels = choices.toTypedArray().also { it[0] = getString(R.string.auto) }
+                appDialogBuilder().setTitle(title)
+                    .setSingleChoiceItems(labels, choices.indexOf(hotspotInterface.text.toString().trim())) { dialog, index ->
+                        hotspotInterface.setText(choices[index])
+                        dialog.dismiss()
+                    }.setNegativeButton(getString(R.string.cancel), null).show()
+            }
+            picker.visibility = View.GONE
+            fields.addView(picker, settingsButtonLayout())
+            picker.post {
+                Thread({
+                    val available = HotspotVlanDiagnostics.available()
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed && picker.isAttachedToWindow && available.isNotEmpty()) {
+                            choices.addAll(available)
+                            picker.text = title + VALUE_SEPARATOR + available.joinToString(" / ")
+                            picker.visibility = View.VISIBLE
+                        }
+                    }
+                }, "hotspot-interface-options").start()
+            }
+        }
         fields.addView(CheckBox(dialogContext).apply {
             text = getString(R.string.show_password)
             setOnCheckedChangeListener { _, checked ->
@@ -7247,6 +7275,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         appendLine("Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}")
         appendLine("Head unit: ${Build.MANUFACTURER} ${Build.MODEL}")
         appendLine("Connection: ${if (AirPlayPersistence.loadWirelessEnabled(appContext)) "wireless" else "USB"}")
+        if (AirPlayPersistence.loadWirelessEnabled(appContext) &&
+            AirPlayPersistence.loadWirelessHotspotMode(appContext) == WirelessHotspotMode.MANUAL) {
+            HotspotVlanDiagnostics.report()?.let { appendLine(it) }
+        }
         AirPlayPersistence.loadUsbChargingCurrent(appContext).let {
             appendLine("USB charging offer: ${it.key} (${it.milliAmps} mA)")
         }
