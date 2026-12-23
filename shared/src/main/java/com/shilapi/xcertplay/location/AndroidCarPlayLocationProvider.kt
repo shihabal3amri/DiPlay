@@ -19,6 +19,31 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The freshest usable fix from GPS, fused, or network location is sent.
  */
+internal data class RecordedLocationFix(
+    val location: Location,
+    val receivedAtNanos: Long,
+    val liveUpdate: Boolean,
+)
+
+/**
+ * A live fix is as old as the time since it arrived, not as old as the system clock
+ * says it is: a head unit RTC that resets and later jumps must not hide fresh fixes
+ * or keep stale ones alive. Seeded fixes have no arrival time to use, so they keep
+ * the provider timestamp comparison against the wall clock.
+ */
+internal fun isLocationFixFresh(
+    liveUpdate: Boolean,
+    receivedAtNanos: Long,
+    locationTimeMillis: Long,
+    nowNanos: Long,
+    nowMillis: Long,
+    maxAgeMillis: Long,
+): Boolean = if (liveUpdate) {
+    (nowNanos - receivedAtNanos).coerceAtLeast(0L) / 1_000_000L <= maxAgeMillis
+} else {
+    nowMillis - locationTimeMillis <= maxAgeMillis
+}
+
 class AndroidCarPlayLocationProvider(
     context: Context,
     private val preferredLocationAgeMillis: Long = DEFAULT_PREFERRED_LOCATION_AGE_MILLIS,
@@ -33,12 +58,16 @@ class AndroidCarPlayLocationProvider(
         }
         add(LocationManager.NETWORK_PROVIDER)
     }.filter { it in locationManager.allProviders }
-    private val latestFixes = ConcurrentHashMap<String, Location>()
+    private val latestFixes = ConcurrentHashMap<String, RecordedLocationFix>()
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             val provider = location.provider ?: return
             if (provider in preferredProviders) {
-                latestFixes[provider] = location
+                latestFixes[provider] = RecordedLocationFix(
+                    location = location,
+                    receivedAtNanos = System.nanoTime(),
+                    liveUpdate = true,
+                )
             }
         }
 
@@ -87,7 +116,11 @@ class AndroidCarPlayLocationProvider(
                 Log.w(TAG, "Could not read last known location from $provider", error)
                 null
             } ?: continue
-            latestFixes[provider] = location
+            latestFixes[provider] = RecordedLocationFix(
+                location = location,
+                receivedAtNanos = System.nanoTime(),
+                liveUpdate = false,
+            )
             Log.i(
                 TAG,
                 "Seeded $provider location ageMs=${(System.currentTimeMillis() - location.time).coerceAtLeast(0)}",
@@ -130,11 +163,18 @@ class AndroidCarPlayLocationProvider(
     }
 
     private fun latestFix(): Location? {
-        val now = System.currentTimeMillis()
+        val nowMillis = System.currentTimeMillis()
+        val nowNanos = System.nanoTime()
         return preferredProviders.asSequence()
             .mapNotNull(latestFixes::get)
-            .filter { now - it.time <= preferredLocationAgeMillis }
-            .maxByOrNull { it.time }
+            .filter {
+                isLocationFixFresh(
+                    it.liveUpdate, it.receivedAtNanos, it.location.time,
+                    nowNanos, nowMillis, preferredLocationAgeMillis,
+                )
+            }
+            .maxByOrNull { it.receivedAtNanos }
+            ?.location
     }
 
     companion object {
