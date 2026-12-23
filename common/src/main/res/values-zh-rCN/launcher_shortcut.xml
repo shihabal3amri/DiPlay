@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_pin_launcher_shortcut">将 DiPlay 添加到桌面</string>
+    <string name="settings_pin_launcher_unavailable">当前桌面未接受固定请求。请在原车应用列表和底栏编辑页查找 DiPlay。</string>
+</resources>
