@@ -56,6 +56,7 @@ import com.shilapi.xcertplay.network.ExistingWifiManager
 import com.shilapi.xcertplay.network.HotspotAddressPolicy
 import com.shilapi.xcertplay.network.HotspotAddressRecovery
 import com.shilapi.xcertplay.network.ProvenAddressFamily
+import com.shilapi.xcertplay.network.WirelessOfferAllProgress
 import com.shilapi.xcertplay.network.WifiP2pGroupManager
 import com.shilapi.xcertplay.network.WifiScanPause
 import com.shilapi.xcertplay.network.WirelessHotspotInfo
@@ -341,6 +342,7 @@ class CarPlayController(
     @Volatile private var wiredStartSentAtNanos: Long? = null
     @Volatile private var wirelessPublishedAddress: InetAddress? = null
     @Volatile private var wirelessAlternateAddress: InetAddress? = null
+    @Volatile private var wirelessOfferAllAttempt = false
     @Volatile private var wirelessAddressRecovery: HotspotAddressRecovery? = null
     @Volatile private var wirelessHotspotInfo: WirelessHotspotInfo? = null
     private val startupTimer = java.util.concurrent.ScheduledThreadPoolExecutor(1) { task ->
@@ -1716,6 +1718,33 @@ class CarPlayController(
                     )
                 }
             }
+            val servedFamilies = servedAddresses.map(HotspotAddressPolicy::familyOf).toSet()
+            val offerAllProgress = if (config.offerAllWirelessAddresses) {
+                loadWirelessOfferAllProgress(hotspotInfo)
+            } else {
+                WirelessOfferAllProgress.EMPTY
+            }
+            val offerBothAddresses = offerAllProgress.shouldOfferBoth(
+                config.offerAllWirelessAddresses,
+                servedFamilies,
+            )
+            if (offerBothAddresses) {
+                // One attempt only. Any failure now returns to single-family attempts instead of
+                // offering both again from the persisted single-family failures.
+                saveWirelessOfferAllProgress(hotspotInfo, WirelessOfferAllProgress.EMPTY)
+            } else if (!config.offerAllWirelessAddresses) {
+                // Switching the experimental option off starts the next opt-in from the ladder's top.
+                if (loadWirelessOfferAllProgress(hotspotInfo).failedFamilies.isNotEmpty()) {
+                    saveWirelessOfferAllProgress(hotspotInfo, WirelessOfferAllProgress.EMPTY)
+                }
+            }
+            wirelessOfferAllAttempt = offerBothAddresses
+            if (config.offerAllWirelessAddresses) {
+                debugLog(
+                    "wireless offer-all optIn=true both=$offerBothAddresses " +
+                        "singleFailures=${offerAllProgress.failedFamilies.sorted().joinToString(",").ifEmpty { "none" }}",
+                )
+            }
             val publishedHostText = hostAddressText(publishedHost)
             val listenerPort = service.boundPort() ?: wirelessAirPlayConfig.port
             val advertisedAirPlayConfig = wirelessAirPlayConfig.copy(port = listenerPort)
@@ -1830,10 +1859,11 @@ class CarPlayController(
                 Iap2WirelessLinkRole.RUNTIME_TUNNEL,
                 wirelessIdentification,
             )
-            // One family per attempt unless the driver opted in to all of them; then only addresses
-            // that have a listener are offered, the published one first (#1356).
+            // One family per attempt unless single IPv4 and single IPv6 have both failed with the
+            // experimental option on. Then one attempt offers every served address, published first
+            // (#1356); its failure consumes the escalation and returns to single-family attempts.
             val endpointHosts = startSessionHostAddresses(
-                publishedHost, servedAddresses, config.offerAllWirelessAddresses,
+                publishedHost, servedAddresses, offerBothAddresses,
             )
             val endpoint = Iap2WirelessCarPlayEndpoint(
                 ssid = hotspotInfo.ssid,
@@ -1851,7 +1881,7 @@ class CarPlayController(
             wirelessAirPlayEndpoint = endpoint
             debugLog(
                 "wireless endpoint " +
-                    "${startSessionAddressSummary(endpointHosts, config.offerAllWirelessAddresses)} " +
+                    "${startSessionAddressSummary(endpointHosts, offerBothAddresses)} " +
                     "port=${endpoint.airPlayPort} channel=${endpoint.channel} security=${endpoint.security}",
             )
             media.setIapTunnelHandler(::startWirelessTunnelControl)
@@ -3338,6 +3368,7 @@ class CarPlayController(
             diagnostics?.close()
             wirelessConnectionProof.clear()
             wirelessAirPlayHandshake.clear()
+            wirelessOfferAllAttempt = false
             cancelSetupKeepAlive()
             media.setIapTunnelHandler(null)
             val activeTunnel = wirelessTunnelChannel
@@ -3470,6 +3501,14 @@ class CarPlayController(
                 )
                 return@synchronized
             }
+            if (info != null && config.offerAllWirelessAddresses && !wirelessOfferAllAttempt) {
+                val progress = loadWirelessOfferAllProgress(info).singleFamilyFailed(from)
+                saveWirelessOfferAllProgress(info, progress)
+                debugLog(
+                    "wireless offer-all single failure family=$from " +
+                        "failed=${progress.failedFamilies.sorted().joinToString(",")}",
+                )
+            }
             val edit = prefs.edit().putString(HOTSPOT_FAMILY_PREFERENCE_KEY, next.family)
             next.proven?.let { edit.putString(provenKey, it.save()) }
             edit.apply()
@@ -3493,6 +3532,8 @@ class CarPlayController(
     private fun rememberWirelessAddressFamily(session: AirPlaySession, afterMissingEvent: Boolean) {
         val info = wirelessHotspotInfo ?: return
         val interfaceName = info.interfaceName ?: return
+        // A session resets the experimental offer-all ladder: the next connection starts with single families.
+        saveWirelessOfferAllProgress(info, WirelessOfferAllProgress.EMPTY)
         val family = HotspotAddressPolicy.familyOf(session.remoteAddress ?: return)
         val published = wirelessPublishedAddress?.let(HotspotAddressPolicy::familyOf)
         val proven = ProvenAddressFamily(interfaceName, family).save()
@@ -3509,6 +3550,22 @@ class CarPlayController(
     /** One key per backend; the saved value names the interface. */
     private fun provenAddressFamilyKey(info: WirelessHotspotInfo): String =
         "$PROVEN_HOTSPOT_FAMILY_KEY_PREFIX${info.backend.name}"
+
+    private fun offerAllFailureKey(info: WirelessHotspotInfo): String =
+        "$OFFER_ALL_SINGLE_FAILURES_KEY_PREFIX${info.backend.name}_${info.interfaceName.orEmpty()}"
+
+    private fun loadWirelessOfferAllProgress(info: WirelessHotspotInfo): WirelessOfferAllProgress =
+        WirelessOfferAllProgress.decode(
+            appContext.getSharedPreferences(WIRELESS_PREFS, Context.MODE_PRIVATE)
+                .getString(offerAllFailureKey(info), null),
+        )
+
+    private fun saveWirelessOfferAllProgress(info: WirelessHotspotInfo, progress: WirelessOfferAllProgress) {
+        val edit = appContext.getSharedPreferences(WIRELESS_PREFS, Context.MODE_PRIVATE).edit()
+        if (progress.failedFamilies.isEmpty()) edit.remove(offerAllFailureKey(info))
+        else edit.putString(offerAllFailureKey(info), progress.encode())
+        edit.apply()
+    }
 
     private fun hotspotCandidates(info: WirelessHotspotInfo, fallbackToSnapshot: Boolean = true): List<InetAddress> {
         val name = info.interfaceName ?: return info.hostAddresses
@@ -3844,6 +3901,7 @@ class CarPlayController(
         private const val WIRELESS_PREFS = "diplay_wireless"
         private const val HOTSPOT_FAMILY_PREFERENCE_KEY = "hotspot_address_family"
         private const val PROVEN_HOTSPOT_FAMILY_KEY_PREFIX = "proven_hotspot_family_"
+        private const val OFFER_ALL_SINGLE_FAILURES_KEY_PREFIX = "offer_all_single_failures_"
         private const val PROVEN_BLUETOOTH_ADAPTER_KEY = "proven_bluetooth_adapter"
         /** Process-wide, so a new controller still knows what an earlier one's links carried. */
         private val bluetoothAdapterProof = BluetoothAdapterProof()
