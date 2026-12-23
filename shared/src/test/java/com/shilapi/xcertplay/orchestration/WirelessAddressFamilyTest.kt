@@ -157,6 +157,18 @@ class WirelessAddressFamilyTest {
             it.startsWith("wireless address family flip skipped published=IPv4 alternate=false ") }.map { it.substringAfterLast(' ') })
     }
 
+    // The experimental offer-all option must not put two addresses in every StartSession: both single
+    // families first; a success clears the ladder again.
+    @Test fun offerAllOptionWaitsUntilBothSingleFamiliesFailedAndSuccessClearsIt() {
+        val key = "offer_all_single_failures_MANUAL_HOTSPOT_wlan0"
+        assertEquals("IPv4", attempt(offerAll = true) { firstTcpTimeout() })
+        assertEquals("IPv4", prefs.getString(key, null))
+        assertEquals("IPv6", attempt(offerAll = true) { firstTcpTimeout() })
+        assertEquals("IPv4,IPv6", prefs.getString(key, null))
+        attempt(offerAll = true) { session(IPV4_PEER) }
+        assertFalse(prefs.contains(key))
+    }
+
     @Test fun proofIsKeptPerBackendAndHoldsForOneInterface() {
         attempt { session(IPV4_PEER) }
         attempt(backend = WirelessHotspotBackend.EXISTING_WIFI) { firstTcpTimeout() }
@@ -190,10 +202,11 @@ class WirelessAddressFamilyTest {
         backend: WirelessHotspotBackend = WirelessHotspotBackend.MANUAL_HOTSPOT,
         interfaceName: String = "wlan0",
         addresses: List<InetAddress> = listOf(ipv4, ipv6),
+        offerAll: Boolean = false,
         block: Attempt.() -> Unit,
     ): String {
         val published = HotspotAddressPolicy.select(addresses, nextFamily())!!
-        val attempt = Attempt(backend, interfaceName, addresses, published)
+        val attempt = Attempt(backend, interfaceName, addresses, published, offerAll)
         try { attempt.block() } finally { attempt.close() }
         return HotspotAddressPolicy.familyOf(published)
     }
@@ -206,10 +219,12 @@ class WirelessAddressFamilyTest {
         interfaceName: String,
         addresses: List<InetAddress>,
         published: InetAddress,
+        offerAll: Boolean = false,
     ) {
         private val media = object : AirPlayMediaHandler {}
         val controller = CarPlayController(app,
             CarPlayRuntimeConfig(mfiTarget = MfiTarget.LOCAL, transport = CarPlayTransport.WIRELESS,
+                offerAllWirelessAddresses = offerAll,
                 identification = Iap2IdentificationConfig(name = "test", modelIdentifier = "test", manufacturer = "test",
                     serialNumber = "test", firmwareVersion = "1", hardwareVersion = "1", carPlayUsbInterfaceNumber = 3)),
             airPlayConfig, AirPlayIdentity.generate(), PairingStore(),

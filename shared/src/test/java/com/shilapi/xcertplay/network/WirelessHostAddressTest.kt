@@ -87,14 +87,14 @@ class WirelessHostAddressTest {
             ipv4, ip("127.0.0.1"), ip("169.254.1.2"), ip("fe80::1234"), ip("2001:db8::1"), ip("::1")), offerAll = true))
     }
 
-    @Test fun theReportLineNamesTheOfferedFamiliesInOrderAndWhetherTheDriverOptedIn() {
+    @Test fun theReportLineNamesTheOfferedFamiliesInOrderAndWhetherTheAttemptOfferedAll() {
         val ipv4 = ip("192.168.43.1")
         val linkLocal = scoped("fe80::1234", 7)
         assertEquals("addressCount=1 family=IPv4 families=IPv4 offerAll=false",
             startSessionAddressSummary(listOf(ipv4), offerAll = false))
         assertEquals("addressCount=2 family=IPv6 families=IPv6,IPv4 offerAll=true",
             startSessionAddressSummary(listOf(linkLocal, ipv4), offerAll = true))
-        // Wi-Fi Direct listens on one address at first, so an opted-in attempt still offers one.
+        // The helper still reports the list it was given; the controller only escalates when both listeners exist.
         assertEquals("addressCount=1 family=IPv4 families=IPv4 offerAll=true",
             startSessionAddressSummary(startSessionHostAddresses(ipv4, listOf(ipv4), offerAll = true), offerAll = true))
     }

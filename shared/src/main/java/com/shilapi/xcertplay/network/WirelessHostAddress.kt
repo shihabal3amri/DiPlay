@@ -30,10 +30,11 @@ internal fun existingWifiHostAddresses(addresses: List<InetAddress>, interfaceIn
 
 /**
  * The addresses wireless StartSession offers the iPhone. Without [offerAll] that is [published]
- * alone, one family per attempt. With it, [published] still comes first, so the family choice and
- * its flip decide the first entry; the other [served] addresses, which are the ones with a
- * listener, follow when an iPhone can reach them. The scope id never goes on the wire, so a
- * scoped and an unscoped copy of one address are one entry.
+ * alone, one family per attempt. [offerAll] is true for the one escalated attempt after single
+ * IPv4 and single IPv6 have both failed. On that attempt [published] still comes first, so the
+ * family choice and its flip decide the first entry; the other [served] addresses, which are the
+ * ones with a listener, follow when an iPhone can reach them. The scope id never goes on the wire,
+ * so a scoped and an unscoped copy of one address are one entry.
  */
 internal fun startSessionHostAddresses(
     published: InetAddress,
@@ -49,8 +50,8 @@ internal fun startSessionHostAddresses(
 
 /**
  * What the "wireless endpoint" line of a report says about [offered]: families in order, never an
- * address. [offerAll] is part of it because one family alone does not show whether the driver opted
- * in: Wi-Fi Direct starts with a single listener address, so there is nothing more to offer.
+ * address. [offerAll] says this attempt actually escalated to all served addresses; it no longer
+ * means the option alone, because the escalation waits for both single-family failures.
  */
 internal fun startSessionAddressSummary(offered: List<InetAddress>, offerAll: Boolean): String {
     val families = offered.map { if (it is Inet6Address) HotspotAddressPolicy.FAMILY_IPV6 else HotspotAddressPolicy.FAMILY_IPV4 }
