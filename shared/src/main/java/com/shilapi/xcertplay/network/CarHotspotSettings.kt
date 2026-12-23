@@ -9,8 +9,23 @@ object CarHotspotSettings {
 
     fun enabled(context: Context): Boolean = prefs(context).getBoolean("auto_enable", false)
 
-    fun setEnabled(context: Context, enabled: Boolean) =
+    fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("auto_enable", enabled).apply()
+        if (!enabled) WifiClientAutoOff.restoreIfWeTurnedItOff(context)
+    }
+
+    /**
+     * Experimental: after the automatic car hotspot is ready, turn the car's Wi-Fi client (station)
+     * off so its single radio stops periodic network searches during CarPlay. Off by default and
+     * only applies while the automatic hotspot is enabled.
+     */
+    fun autoDisableWifiClient(context: Context): Boolean =
+        prefs(context).getBoolean("auto_disable_wifi_client", false)
+
+    fun setAutoDisableWifiClient(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("auto_disable_wifi_client", enabled).apply()
+        if (!enabled) WifiClientAutoOff.restoreIfWeTurnedItOff(context)
+    }
 
     fun configWrite(context: Context): Boolean = prefs(context).getBoolean("config_write", false)
 

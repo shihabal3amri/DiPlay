@@ -3406,6 +3406,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 if (!enabled) startupHotspotCancelled = true
                 else if (!CarHotspotTethering.permitted(this)) openWriteSettingsAccess()
             }
+            toggle(card, getString(R.string.settings_auto_hotspot_wifi_client_title),
+                getString(R.string.settings_auto_hotspot_wifi_client_description),
+                CarHotspotSettings.autoDisableWifiClient(this)) { enabled ->
+                CarHotspotSettings.setAutoDisableWifiClient(this, enabled)
+                if (enabled) markReconnectNeeded()
+            }
             val permitted = CarHotspotTethering.permitted(this)
             card.addView(label(getString(if (permitted) R.string.settings_write_settings_granted
                 else R.string.settings_write_settings_missing), 14, if (permitted) READY else MUTED).apply {
@@ -3575,6 +3581,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     CarHotspotSettings.setEnabled(this, it)
                     if (!it) startupHotspotCancelled = true
                 }
+                toggle(card, getString(R.string.settings_auto_hotspot_wifi_client_title),
+                    getString(R.string.settings_auto_hotspot_wifi_client_description),
+                    CarHotspotSettings.autoDisableWifiClient(this)) { enabled ->
+                    CarHotspotSettings.setAutoDisableWifiClient(this, enabled)
+                    if (enabled) markReconnectNeeded()
+                }
             }
             adbStatus = label(getString(when (access) {
                 LocalAdb.Access.READY -> R.string.adb_access_ready
@@ -3675,6 +3687,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 isCancelled = { startupHotspotCancelled || !startupHotspotEligible() },
                 log = { Log.i("DiPlay-Hotspot", it) },
             )
+            if (result == CarHotspotTethering.Result.READY) {
+                com.shilapi.xcertplay.network.WifiClientAutoOff.disableAfterHotspot(app) {
+                    Log.i("DiPlay-Hotspot", it)
+                }
+            }
             runOnUiThread {
                 if (isFinishing || isDestroyed || result == CarHotspotTethering.Result.CANCELLED) return@runOnUiThread
                 hotspotStartupResult = result
@@ -7320,6 +7337,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             "writeSettings=${CarHotspotTethering.permitted(appContext)} " +
             "bydHeadUnit=${runCatching { CarHotspotSetup.isBydHeadUnit(appContext) }.getOrNull()} " +
             "hotspotOn=${runCatching { com.shilapi.xcertplay.network.CarHotspotStatus.isEnabled(appContext) }.getOrNull()}")
+        appendLine(com.shilapi.xcertplay.network.WifiClientAutoOff.report(appContext))
         appendLine(WheelKeyService.report(appContext))
         WheelKeyLog.report(WheelKeyService.connected()).forEach { appendLine(it) }
         appendLine()

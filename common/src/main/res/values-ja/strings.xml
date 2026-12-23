@@ -1151,4 +1151,7 @@
     <string name="settings_cluster_song_worker_hint">更新のたびに書き込みプロセスを起動する代わりに、ADB で 1 つのプロセスを動かし続け、音楽ソース ID を車両自身のソフトウェアから取得します。音楽カードが更新されない場合に試し、すでに動作している場合はオフのままにしてください。変更はすぐに反映されます。</string>
     <string name="settings_ambient_short_beats">短いビートを保持</string>
     <string name="settings_ambient_short_beats_description">ライトの 2 回の更新の間に入った短いビートもライトに反映されます。ライトの点滅が増えることがあります。保存後に反映されます。</string>
+
+    <string name="settings_auto_hotspot_wifi_client_title">車載機の Wi-Fi クライアントもオフにする（実験的機能）</string>
+    <string name="settings_auto_hotspot_wifi_client_description">自動車載ホットスポット専用：ホットスポット起動後に車載機の Wi-Fi クライアントがオンかどうかを記録してからオフにし、CarPlay 中のネットワーク検索を止めます。Wi-Fi を DiPlay がオフにした場合に限り、接続を停止したとき、またはこのオプションや自動ホットスポットをオフにしたときに復元します。オンは次回の接続から反映されます。</string>
 </resources>

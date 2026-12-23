@@ -1109,4 +1109,7 @@
     <string name="settings_cluster_song_worker_hint">透過 ADB 保持一個寫入程序常駐，不再每次更新都啟動新程序，並從車機自身的軟體讀取音樂來源 ID。音樂卡片不更新時可以試試；已經正常顯示就保持關閉。立即生效。</string>
     <string name="settings_ambient_short_beats">保留短拍</string>
     <string name="settings_ambient_short_beats_description">落在兩次燈光寫入之間的短拍也會顯示到燈上，燈光可能閃動得更頻繁。儲存後生效。</string>
+
+    <string name="settings_auto_hotspot_wifi_client_title">同時關閉車機 Wi-Fi（實驗性）</string>
+    <string name="settings_auto_hotspot_wifi_client_description">僅搭配自動開啟熱點使用：熱點啟動後記錄車機 Wi-Fi 用戶端是否開啟，再將其關閉，讓車機在 CarPlay 期間停止搜尋網路。只有在 Wi-Fi 是 DiPlay 關閉的情況下，才會在停止連線、或關閉本選項或自動熱點時恢復。開啟本選項會在下一次連線時生效。</string>
 </resources>

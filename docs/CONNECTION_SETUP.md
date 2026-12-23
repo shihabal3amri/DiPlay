@@ -129,6 +129,12 @@ tethering request. Many head units lose network ADB at a restart: the hotspot
 then has to be turned on by hand, and a switch that is still on stays visible so
 that it can be turned off. Android 7.x has no switch.
 
+An experimental companion switch, Also turn off the car Wi-Fi client, is in the
+same card. With both switches on, after the hotspot is ready DiPlay records
+whether the Wi-Fi client is on and turns it off; it restores Wi-Fi only if it
+made that change, when the connection is stopped or either switch is turned off.
+A client that was already off stays off. Reconnect retries do not re-enable it.
+
 For startup after boot, also enable Open after the car starts. When both options
 are selected, the switch being enabled also requests missing SYSTEM_ALERT_WINDOW
 for boot launch. This does not enable a floating map or turn on the boot option

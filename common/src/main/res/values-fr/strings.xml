@@ -1146,4 +1146,7 @@
     <string name="settings_cluster_song_worker_hint">Garde un seul processus d’écriture actif via ADB au lieu d’en lancer un à chaque mise à jour, et prend l’identifiant de la source musicale dans le logiciel de la voiture. Essayez-le si la fiche musique ne se met pas à jour ; laissez-le désactivé si elle fonctionne déjà. S’applique immédiatement.</string>
     <string name="settings_ambient_short_beats">Garder les battements courts</string>
     <string name="settings_ambient_short_beats_description">Un battement qui tombe entre deux mises à jour des lampes leur parvient quand même. Les lampes peuvent pulser plus souvent. Les changements s’appliquent après l’enregistrement.</string>
+
+    <string name="settings_auto_hotspot_wifi_client_title">Couper aussi le client Wi-Fi de la voiture (expérimental)</string>
+    <string name="settings_auto_hotspot_wifi_client_description">Uniquement pour le point d’accès automatique de la voiture : une fois le point d’accès prêt, note si le client Wi-Fi de la voiture est actif puis le coupe pour arrêter les recherches réseau pendant CarPlay. DiPlay ne rétablit le Wi-Fi que s’il l’a coupé lui-même : à l’arrêt de la connexion, ou si cette option ou le point d’accès automatique est désactivé. L’activation s’applique à la prochaine connexion.</string>
 </resources>

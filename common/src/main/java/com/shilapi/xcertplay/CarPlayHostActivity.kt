@@ -7012,6 +7012,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             closeRetiringController(oldController)
             val clean = oldController?.awaitClosed(CONTROLLER_CLOSE_TIMEOUT_MILLIS) ?: true
             oldSink?.let(::closeRetiringSink)
+            // A real stop (disconnect or leaving DiPlay), not a reconnect retry: put the car's Wi-Fi
+            // client back only if the automatic hotspot option turned it off.
+            com.shilapi.xcertplay.network.WifiClientAutoOff.restoreIfWeTurnedItOff(applicationContext)
             airPlayCommandExecutor.shutdown()
             if (terminateProcess) {
                 applicationContext.stopService(Intent(applicationContext, CarPlayVpnService::class.java))
