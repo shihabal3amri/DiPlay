@@ -1,10 +1,13 @@
 package com.shilapi.xcertplay.media
 
+import android.annotation.SuppressLint
 import com.shilapi.xcertplay.hud.BydAmbientLampHold
 import com.shilapi.xcertplay.hud.BydAmbientLightPolicy
 import java.util.concurrent.CompletableFuture
 
 /** Serialized lamp lifecycle used by the real controller and fake-client tests. No audio or timer thread here. */
+// CompletableFuture is supplied by core library desugaring on API 23.
+@SuppressLint("NewApi")
 internal class AmbientLampSession(
     private val factory: () -> Client,
     private val dispatch: (() -> Unit) -> Unit,

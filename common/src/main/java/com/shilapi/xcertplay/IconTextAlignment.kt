@@ -13,7 +13,7 @@ internal fun alignedTextCentreY(
     bounds: Rect,
     drawingBaseline: Int = view.baseline,
 ): Float {
-    if (usesChineseGlyphAlignment(view.resources.configuration.locales[0].language, text)) {
+    if (usesChineseGlyphAlignment(view.resources.configuration.primaryLocale().language, text)) {
         val value = text.toString()
         view.paint.getTextBounds(value, 0, value.length, bounds)
         return drawingBaseline + (bounds.top + bounds.bottom) / 2f

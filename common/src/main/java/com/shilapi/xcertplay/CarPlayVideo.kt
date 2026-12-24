@@ -33,6 +33,8 @@ import java.security.SecureRandom
  * as the iPhone starts the item (or sends requestUI "videoplayback:") and only while the shared
  * video gate allows it.
  */
+// CompletableFuture is supplied by core library desugaring on API 23.
+@android.annotation.SuppressLint("NewApi")
 internal object CarPlayVideo : CarPlayVideoListener {
     private const val TAG = "DiPlay-Video"
     const val SKIP_MILLIS = 10_000
