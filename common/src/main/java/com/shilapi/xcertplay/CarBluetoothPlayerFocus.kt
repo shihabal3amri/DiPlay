@@ -109,7 +109,14 @@ internal class CarBluetoothPlayerFocus(
                         override fun session(): MediaSession.Token? = browser.sessionToken
                     }
                 },
-                prepare = { session -> MediaController(app, session).transportControls.prepare() },
+                prepare = { session ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        MediaController(app, session).transportControls.prepare()
+                    } else {
+                        // MediaController.TransportControls.prepare() arrived in Android 7.
+                        throw UnsupportedOperationException("prepare needs Android 7")
+                    }
+                },
                 after = { delayMillis, action -> main.postDelayed(action, delayMillis) },
             )
         }

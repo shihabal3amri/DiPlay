@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.hud
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Binder
 import android.os.IBinder
@@ -25,6 +26,8 @@ import java.util.concurrent.Executors
  * never asks for. A rhythm is stopped the way it was started: on the Tang the head unit keeps each session under
  * its token.
  */
+// CompletableFuture is supplied by core library desugaring on API 23.
+@SuppressLint("NewApi")
 object BydCarMusicRhythm {
     private const val TAG = "DiPlay-CarRhythm"
     // A failed start is tried again, a little later each time, while the music still plays.

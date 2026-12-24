@@ -4,6 +4,7 @@ package com.shilapi.xcertplay
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import android.content.res.Resources
 import android.util.DisplayMetrics
 import android.view.ContextThemeWrapper
@@ -50,8 +51,12 @@ object InterfaceSize {
             screenWidthDp = (base.screenWidthDp / scale).roundToInt()
             screenHeightDp = (base.screenHeightDp / scale).roundToInt()
             smallestScreenWidthDp = (base.smallestScreenWidthDp / scale).roundToInt()
-            setLocales(base.locales)
-            setLayoutDirection(base.locales[0])
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) setLocales(base.locales)
+            else {
+                @Suppress("DEPRECATION")
+                setLocale(base.locale)
+            }
+            setLayoutDirection(base.primaryLocale())
         }
     }
 
@@ -62,8 +67,12 @@ object InterfaceSize {
      */
     internal fun contextOverride(scaled: Configuration): Configuration = Configuration().apply {
         densityDpi = scaled.densityDpi
-        setLocales(scaled.locales)
-        setLayoutDirection(scaled.locales[0])
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) setLocales(scaled.locales)
+        else {
+            @Suppress("DEPRECATION")
+            setLocale(scaled.locale)
+        }
+        setLayoutDirection(scaled.primaryLocale())
     }
 
     /** Applies the density override for [base] to [activity]; call from attachBaseContext. */

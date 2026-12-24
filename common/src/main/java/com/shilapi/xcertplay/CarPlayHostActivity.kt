@@ -3818,7 +3818,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         sidePanelShown, sessionDisplay?.viewAreas?.sidePanel() != null,
         advancedAudioChannelMappingSupported, appNight,
         resources.configuration.densityDpi, resources.configuration.fontScale,
-        resources.configuration.locales.toLanguageTags(), resources.configuration.layoutDirection,
+        resources.configuration.languageTags(), resources.configuration.layoutDirection,
     )
 
     /** Brings a reused menu's status lines, icon and messages up to date, as a new menu would show them. */
@@ -7119,6 +7119,10 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun captureLastPicture() {
         val surfaceView = fallbackVideoView ?: return
         val bounds = fallbackVideoBounds ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            appendLog("Last picture kept=false (PixelCopy needs Android 7)")
+            return
+        }
         if (!surfaceView.holder.surface.isValid) return
         val picture = Bitmap.createBitmap((bounds.width / 2).coerceAtLeast(1), (bounds.height / 2).coerceAtLeast(1),
             Bitmap.Config.ARGB_8888)

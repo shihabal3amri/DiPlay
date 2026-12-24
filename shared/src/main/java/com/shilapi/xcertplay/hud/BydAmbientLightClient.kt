@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.hud
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import com.shilapi.xcertplay.adb.AdbKeys
@@ -12,6 +13,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /** Async API for UI/music callers. All ADB startup, reads, writes and restore waits run on its executor. */
+// CompletableFuture is supplied by core library desugaring on API 23.
+@SuppressLint("NewApi")
 internal class BydAmbientLightClient(context: Context) : AutoCloseable {
     data class State(val frontColor: Int, val backColor: Int, val frontBrightness: Int, val backBrightness: Int, val area: Int)
     enum class Phase { IDLE, STARTING, ACTIVE, RESTORING, FAILED, CLOSED }

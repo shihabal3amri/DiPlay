@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.media
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import com.shilapi.xcertplay.hud.BydAmbientLightClient
@@ -11,6 +12,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /** The sole scheduler owns lamp I/O; audio writes only append small envelope metadata. */
+// CompletableFuture is supplied by core library desugaring on API 23.
+@SuppressLint("NewApi")
 object AmbientMusicController {
     private val executor = Executors.newSingleThreadScheduledExecutor { task ->
         Thread(task, "carplay-ambient-music").apply { isDaemon = true }

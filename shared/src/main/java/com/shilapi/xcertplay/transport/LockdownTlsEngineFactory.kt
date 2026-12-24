@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay.transport
 
 import android.annotation.SuppressLint
+import android.os.Build
 import com.shilapi.xcertplay.compat.Base64Compat
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets
@@ -48,7 +49,11 @@ object LockdownTlsEngineFactory {
             }
             return context.createSSLEngine(PEER_HOST, PEER_PORT).apply {
                 useClientMode = true
-                sslParameters = sslParameters.apply { endpointIdentificationAlgorithm = null }
+                sslParameters = sslParameters.apply {
+                    // SSLParameters endpoint identification arrived in API 24; an unstarted
+                    // SSLEngine does no hostname verification on older releases either.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) endpointIdentificationAlgorithm = null
+                }
             }
         } finally {
             password.fill('\u0000')
