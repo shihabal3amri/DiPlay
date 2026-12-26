@@ -358,6 +358,7 @@ object CarMusicLinkDrop {
         owner: Any,
         enabled: Boolean,
         carBluetoothAudio: Boolean,
+        wireless: Boolean = false,
         address: String?,
         stillActive: () -> Boolean,
         log: (String) -> Unit,
@@ -371,9 +372,13 @@ object CarMusicLinkDrop {
                 ?: if (unavailable) "car Bluetooth music drop unavailable on this head unit; CarPlay music may pause" else null
             if (skip != null) {
                 if (enabled) log(skip)
-                // This session leaves the link alone: end any earlier drop, also one of a replaced controller,
+                // End any earlier drop, also one of a replaced controller,
                 // and hand back a link a killed session left dropped.
                 if (this.owner != null) end(log) else scheduleRestore(log)
+                // Only wireless iAP2 identifies the actual peer. A saved wired choice can be stale.
+                if (wireless && carBluetoothAudio && address != null && !restorePending) {
+                    connectForAudio(address, stillActive, log)
+                }
                 return@post
             }
             main.removeCallbacks(restoreLater)
@@ -395,6 +400,27 @@ object CarMusicLinkDrop {
             this.log = log
             register(appContext)
             withProxy { if (this.owner === owner) dropWith(it) }
+        }
+    }
+
+    /** One request at handoff. Never take over a busy sink or undo a later manual disconnect. */
+    private fun connectForAudio(phone: String, stillActive: () -> Boolean, log: (String) -> Unit) {
+        withProxy { open ->
+            try {
+                if (open == null || owner != null || restorePending || !stillActive()) return@withProxy
+                val link = ProxyLink(open)
+                if (link.bonded(phone) != true) return@withProxy
+                val busy = runCatching {
+                    open.getDevicesMatchingConnectionStates(intArrayOf(
+                        BluetoothProfile.STATE_CONNECTED, BluetoothProfile.STATE_CONNECTING,
+                        BluetoothProfile.STATE_DISCONNECTING,
+                    )).isNotEmpty()
+                }.getOrNull()
+                if (busy != false || !stillActive()) return@withProxy
+                log("Car Bluetooth audio: A2DP-sink connect requested=${link.connect(phone)}")
+            } finally {
+                closeProxyIfIdle()
+            }
         }
     }
 
