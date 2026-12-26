@@ -474,6 +474,7 @@ class CarPlayController(
             CarMusicLinkDrop.start(appContext, this@CarPlayController,
                 enabled = btPrefs.getBoolean("car_music_link_drop", false),
                 carBluetoothAudio = airPlayConfig.disableAudioOutput, address = sessionIphone,
+                wireless = config.transport == CarPlayTransport.WIRELESS,
                 stillActive = { !closed && activeSession === session && !session.isClosed }) { debugLog(it) }
             if (replacement) restoreDashboardContent(session)
             debugLog(

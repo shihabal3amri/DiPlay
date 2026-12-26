@@ -93,6 +93,42 @@ class CarMusicLinkDropTest {
         idle()
     }
 
+    private fun audio(wireless: Boolean = true, active: () -> Boolean = { true }) {
+        CarMusicLinkDrop.start(app, controller, enabled = false, carBluetoothAudio = true,
+            wireless = wireless, address = address, stillActive = active) { lines += it }
+        idle()
+    }
+
+    @Test fun wirelessAudioRequestsOnlyThePairedPeerOnce() {
+        audio()
+        assertEquals(listOf(phone), sink.up)
+        sink.up.clear()
+        idle(31_000)
+        assertEquals(listOf("connect"), sink.calls)
+        assertFalse(lines.any { it.contains(address) })
+    }
+
+    @Test fun audioLeavesAnotherPhonesMusicAlone() {
+        sink.up += adapter.getRemoteDevice("00:11:22:33:44:55")
+        audio()
+        assertTrue(sink.calls.isEmpty())
+    }
+
+    @Test fun audioSkipsWiredAndUnpairedPeers() {
+        audio(wireless = false)
+        assertTrue(sink.calls.isEmpty())
+        shadowOf(adapter).setBondedDevices(emptySet())
+        audio()
+        assertTrue(sink.calls.isEmpty())
+    }
+
+    @Test fun audioRechecksSessionWhenProxyArrives() {
+        var checks = 0
+        audio { ++checks == 1 }
+        assertTrue(checks >= 2)
+        assertTrue(sink.calls.isEmpty())
+    }
+
     private fun stop(owner: Any = controller) {
         CarMusicLinkDrop.stop(app, owner) { lines += it }
         idle()
