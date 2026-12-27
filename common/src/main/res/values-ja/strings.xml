@@ -1151,4 +1151,6 @@
     <string name="settings_cluster_song_worker_hint">更新のたびに書き込みプロセスを起動する代わりに、ADB で 1 つのプロセスを動かし続け、音楽ソース ID を車両自身のソフトウェアから取得します。音楽カードが更新されない場合に試し、すでに動作している場合はオフのままにしてください。変更はすぐに反映されます。</string>
     <string name="settings_ambient_short_beats">短いビートを保持</string>
     <string name="settings_ambient_short_beats_description">ライトの 2 回の更新の間に入った短いビートもライトに反映されます。ライトの点滅が増えることがあります。保存後に反映されます。</string>
+    <string name="settings_h264_software_decoder">H.264 ソフトウェアデコーダー（実験的機能）</string>
+    <string name="settings_h264_software_decoder_description">車載機のハードウェアデコーダーの代わりに、Android 標準のソフトウェア H.264 デコーダーを使います。音声は出るのに CarPlay の画面が緑・ピンク・グレー一色になる場合に試してください。CPU 負荷が増えるため、解像度を下げるか 30 fps をおすすめします。次回の接続から適用されます。</string>
 </resources>

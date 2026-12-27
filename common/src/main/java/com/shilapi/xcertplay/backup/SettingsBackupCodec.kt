@@ -22,6 +22,7 @@ object SettingsBackupCodec {
      */
     private val AIRPLAY_KEYS = setOf(
         "display_scale_tenths", "ui_scale_percent", "hevc_enabled", "hevc_software_decoder",
+        "h264_software_decoder",
         // The resolution percentage; display_scale_tenths is its older key, still read when this one is missing.
         "display_scale_percent",
         "advanced_audio_channel_mapping", "audio_focus_enabled", "audio_focus_auto_yield",
@@ -62,7 +63,7 @@ object SettingsBackupCodec {
     // carplay_night_ keys below are declared too; the rest of that family and the cluster_ family build
     // keys at runtime (cluster_safe_area_<WxH>, cluster_music_*), so they still rely on inference.
     private val AIRPLAY_BOOLEAN_KEYS = setOf(
-        "hevc_enabled", "hevc_software_decoder",
+        "hevc_enabled", "hevc_software_decoder", "h264_software_decoder",
         "advanced_audio_channel_mapping", "audio_focus_enabled", "audio_focus_auto_yield",
         "navigation_prompt_audio_focus", "disable_media_key_audio_focus",
         "wireless_enabled", "wifi_direct_scan_pause", "main_buffered_audio",

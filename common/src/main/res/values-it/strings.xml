@@ -1139,4 +1139,6 @@
     <string name="settings_cluster_song_worker_hint">Mantiene attivo un solo processo di scrittura via ADB invece di avviarne uno a ogni aggiornamento, e prende l’ID della sorgente musicale dal software dell’auto. Provalo se la scheda musicale non si aggiorna; lascialo disattivato se funziona già. Si applica subito.</string>
     <string name="settings_ambient_short_beats">Mantieni i battiti brevi</string>
     <string name="settings_ambient_short_beats_description">Un battito che cade tra due aggiornamenti delle luci arriva comunque alle luci. Le luci possono pulsare più spesso. Le modifiche si applicano dopo il salvataggio.</string>
+    <string name="settings_h264_software_decoder">Decoder H.264 software (sperimentale)</string>
+    <string name="settings_h264_software_decoder_description">Usa il decoder H.264 software integrato di Android al posto del decoder hardware dell’unità. Prova questa opzione se CarPlay si avvia con uno schermo verde, rosa o grigio mentre l’audio funziona. Usa più CPU; si consiglia una risoluzione inferiore o 30 fps. Si applica alla prossima connessione.</string>
 </resources>

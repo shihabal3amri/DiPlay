@@ -1109,4 +1109,6 @@
     <string name="settings_cluster_song_worker_hint">透過 ADB 保持一個寫入程序常駐，不再每次更新都啟動新程序，並從車機自身的軟體讀取音樂來源 ID。音樂卡片不更新時可以試試；已經正常顯示就保持關閉。立即生效。</string>
     <string name="settings_ambient_short_beats">保留短拍</string>
     <string name="settings_ambient_short_beats_description">落在兩次燈光寫入之間的短拍也會顯示到燈上，燈光可能閃動得更頻繁。儲存後生效。</string>
+    <string name="settings_h264_software_decoder">H.264 軟體解碼（實驗性）</string>
+    <string name="settings_h264_software_decoder_description">使用 Android 內建的 H.264 軟體解碼器替代車機硬體解碼器。如果 CarPlay 有聲音但啟動時顯示純綠、粉紅或灰色畫面，請嘗試開啟此選項。會增加 CPU 負載，建議降低解析度或使用 30 fps。下次連線時生效。</string>
 </resources>

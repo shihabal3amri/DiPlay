@@ -1137,4 +1137,6 @@
     <string name="settings_cluster_song_worker_hint">Her güncellemede yeni bir yazıcı başlatmak yerine ADB üzerinden tek bir yazıcıyı çalışır tutar ve müzik kaynağı kimliğini aracın kendi yazılımından alır. Müzik kartı güncellenmiyorsa deneyin; zaten çalışıyorsa kapalı bırakın. Hemen uygulanır.</string>
     <string name="settings_ambient_short_beats">Kısa vuruşları koru</string>
     <string name="settings_ambient_short_beats_description">İki lamba güncellemesi arasına düşen bir vuruş da lambalara ulaşır. Lambalar daha sık yanıp sönebilir. Değişiklikler kaydedildikten sonra geçerli olur.</string>
+    <string name="settings_h264_software_decoder">Yazılımsal H.264 çözücü (deneysel)</string>
+    <string name="settings_h264_software_decoder_description">Ana ünitenin donanımsal çözücüsü yerine Android’in yerleşik yazılımsal H.264 çözücüsünü kullanır. Ses çalışırken CarPlay yeşil, pembe veya gri ekranla açılıyorsa bunu deneyin. Daha fazla işlemci kullanır; daha düşük çözünürlük veya 30 fps önerilir. Bir sonraki bağlantıda uygulanır.</string>
 </resources>

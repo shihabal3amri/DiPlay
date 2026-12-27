@@ -1152,4 +1152,6 @@
     <string name="settings_cluster_song_worker_hint">Keeps one writer running over ADB instead of starting one for each update, and takes the music source ID from the car’s own software. Try it if the music card does not update; leave it off if it already works. Applies at once.</string>
     <string name="settings_ambient_short_beats">Keep short beats</string>
     <string name="settings_ambient_short_beats_description">A beat that falls between two lamp updates still reaches the lamps. The lamps may pulse more often. Changes apply after saving.</string>
+    <string name="settings_h264_software_decoder">Software H.264 decoder (experimental)</string>
+    <string name="settings_h264_software_decoder_description">Use Android’s built-in software H.264 decoder instead of the head unit’s hardware decoder. Try this if CarPlay starts with a solid green, pink, or grey screen while audio still works. Uses more CPU; lower resolution or 30 fps is recommended. Applies at the next connection.</string>
 </resources>
