@@ -279,13 +279,12 @@ object BydBluetoothSuspend {
 
     /** App-level radio control (BLUETOOTH_ADMIN, no ADB): true when the request was issued. */
     private fun requestRadioViaAdapter(context: Context, enabled: Boolean): Boolean = runCatching {
-        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-            ?: BluetoothAdapter.getDefaultAdapter() ?: return@runCatching false
+        val adapter = com.shilapi.xcertplay.platform.AndroidBluetooth.adapter(context) ?: return@runCatching false
         if (enabled) adapter.enable() else adapter.disable()
     }.getOrDefault(false)
 
     private fun radioState(context: Context): Int? = runCatching {
-        (context.getSystemService(BluetoothManager::class.java)?.adapter ?: BluetoothAdapter.getDefaultAdapter())?.state
+        com.shilapi.xcertplay.platform.AndroidBluetooth.adapter(context)?.state
     }.getOrNull()
 
     private fun radioEnabled(context: Context): Boolean? = when (radioState(context)) {

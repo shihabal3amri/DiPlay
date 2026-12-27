@@ -1239,16 +1239,11 @@ internal fun teardownStreamTypes(body: Any?): List<Int>? {
     return entries.filterNot { (type, streamId) -> type == 130 && streamId != null && streamId != 1L }.map { it.first }
 }
 
-internal fun safeClose(closeable: Closeable?) {
-    try {
-        closeable?.close()
-    } catch (_: Exception) {
-        // Best-effort close.
-    }
-}
+internal fun safeClose(closeable: Closeable?) =
+    com.shilapi.xcertplay.io.BinaryEncoding.safeClose(closeable)
 
 private fun ByteArray.toHex(): String =
-    joinToString(separator = "") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    com.shilapi.xcertplay.io.BinaryEncoding.toHex(this)
 
 private fun asMap(value: Any?): Map<String, Any?>? {
     val map = value as? Map<*, *> ?: return null

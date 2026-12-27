@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,11 +57,11 @@ internal fun SidePanelEditor(
         verticalArrangement = Arrangement.spacedBy(PANEL_GAP_DP.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(string(R.string.panel_edit_hint), color = palette.secondary, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 2)
-            Text("+", color = palette.accent, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier
+            PanelText(string(R.string.panel_edit_hint), color = palette.secondary, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 2)
+            PanelText("+", color = palette.accent, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier
                 .clip(CircleShape).padding(horizontal = 10.dp, vertical = 4.dp)
                 .combinedClickable(onClick = { setDrawerOpen(true) }))
-            Text(string(R.string.panel_done), color = palette.accent, fontSize = 14.sp, modifier = Modifier
+            PanelText(string(R.string.panel_done), color = palette.accent, fontSize = 14.sp, modifier = Modifier
                 .clip(RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)
                 .background(palette.tile).combinedClickable(onClick = { setDrawerOpen(false); model.stopEditing() }))
         }
@@ -110,13 +109,13 @@ private fun EditTileControls(kind: TileKind, size: TileSize, palette: TilePalett
                     modifier = Modifier.size(13.dp),
                 )
                 Spacer(Modifier.width(5.dp))
-                Text(string(kind.titleRes), color = palette.secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PanelText(string(kind.titleRes), color = palette.secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text("×", color = palette.warn, fontSize = 16.sp, modifier = Modifier
+            PanelText("×", color = palette.warn, fontSize = 16.sp, modifier = Modifier
                 .clip(CircleShape).padding(4.dp).combinedClickable(onClick = { model.remove(kind.id) }))
         }
         Spacer(Modifier.height(6.dp))
-        Text(sizeLabel(size), color = palette.accent, fontSize = 12.sp, modifier = Modifier
+        PanelText(sizeLabel(size), color = palette.accent, fontSize = 12.sp, modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
             .border(BorderStroke(1.dp, palette.tileBorder), RoundedCornerShape(999.dp))
             .padding(horizontal = 10.dp, vertical = 3.dp)
@@ -129,8 +128,8 @@ internal fun AddDrawer(model: SidePanelModel, palette: TilePalette, onDismiss: (
     val placedIds = model.widgets.map { it.kind }.toSet()
     Column(Modifier.fillMaxSize().background(palette.tileEdit).padding(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(string(R.string.panel_add_tiles), color = palette.primary, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text("×", color = palette.secondary, fontSize = 22.sp, modifier = Modifier
+            PanelText(string(R.string.panel_add_tiles), color = palette.primary, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            PanelText("×", color = palette.secondary, fontSize = 22.sp, modifier = Modifier
                 .clip(CircleShape).padding(6.dp).combinedClickable(onClick = onDismiss))
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -145,7 +144,7 @@ internal fun AddDrawer(model: SidePanelModel, palette: TilePalette, onDismiss: (
                         modifier = Modifier.size(13.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(groupName(group), color = palette.secondary, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    PanelText(groupName(group), color = palette.secondary, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     kinds.chunked(4).forEach { row ->
@@ -156,7 +155,7 @@ internal fun AddDrawer(model: SidePanelModel, palette: TilePalette, onDismiss: (
                                     .glassTile(palette, selected = added)
                                     .combinedClickable(onClick = { if (added) model.remove(kind.id) else model.add(kind.id) })
                                     .padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                    Text(string(kind.titleRes), color = if (added) palette.secondary else palette.primary, fontSize = 13.sp)
+                                    PanelText(string(kind.titleRes), color = if (added) palette.secondary else palette.primary, fontSize = 13.sp)
                                 }
                             }
                             repeat((4 - row.size).coerceAtLeast(0)) { Spacer(Modifier) }

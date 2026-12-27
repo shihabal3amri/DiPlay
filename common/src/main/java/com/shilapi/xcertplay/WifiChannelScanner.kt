@@ -96,7 +96,7 @@ class WifiChannelScanner(context: Context) {
             // ranking the cached list would show "No networks found" instead.
             finish(Outcome.ScanFailed)
         }
-        receiver = object : BroadcastReceiver() {
+        val scanReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 // Android also sends this broadcast when the scan fails, with
                 // EXTRA_RESULTS_UPDATED=false. The extra is API 23 and minSdk is
@@ -109,14 +109,12 @@ class WifiChannelScanner(context: Context) {
                 }
             }
         }
+        receiver = scanReceiver
         val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                appContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                @Suppress("DEPRECATION")
-                appContext.registerReceiver(receiver, filter)
-            }
+            com.shilapi.xcertplay.platform.BroadcastReceivers.register(
+                appContext, scanReceiver, filter, exported = false,
+            )
         } catch (e: SecurityException) {
             finish(Outcome.ScanFailed)
             return

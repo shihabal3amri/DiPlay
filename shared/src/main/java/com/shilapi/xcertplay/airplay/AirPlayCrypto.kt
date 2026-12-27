@@ -24,9 +24,11 @@ import javax.crypto.spec.SecretKeySpec
 /** Cryptographic primitives for the CarPlay pairing and control channel. */
 object AirPlayCrypto {
     private const val MAC_BITS = 128
+    internal const val MAC_BYTES = MAC_BITS / 8
     private const val NONCE_SIZE = 12
     private const val LABEL_SIZE = 8
     private const val MAX_RETAINED_BUFFER = 1024 * 1024
+    private val EMPTY_BYTES = ByteArray(0)
     private val random = SecureRandom()
     // Android's Conscrypt name first, then a desktop JDK's (unit tests).
     private val PLATFORM_CHACHA_NAMES = listOf("ChaCha20/Poly1305/NoPadding", "ChaCha20-Poly1305")
@@ -42,6 +44,21 @@ object AirPlayCrypto {
         var input: ByteBuffer = ByteBuffer.allocateDirect(0)
         var output: ByteBuffer = ByteBuffer.allocateDirect(0)
         var implementation: String = cipher.provider.name
+        private var cachedKeyBytes: ByteArray? = null
+        private var cachedKeySpec: SecretKeySpec? = null
+
+        fun keySpec(key: ByteArray): SecretKeySpec {
+            val currentBytes = cachedKeyBytes
+            val currentSpec = cachedKeySpec
+            if (currentBytes != null && currentSpec != null && currentBytes.contentEquals(key)) {
+                return currentSpec
+            }
+            val copied = key.copyOf()
+            return SecretKeySpec(copied, "ChaCha20").also {
+                cachedKeyBytes = copied
+                cachedKeySpec = it
+            }
+        }
     }
 
     // ThreadLocal.withInitial needs API 26.
@@ -49,6 +66,10 @@ object AirPlayCrypto {
         override fun initialValue(): PlatformChacha? =
             PLATFORM_CHACHA_NAMES.firstNotNullOfOrNull { runCatching { Cipher.getInstance(it) }.getOrNull() }
                 ?.let(::PlatformChacha)
+    }
+
+    private val bouncyCastleState = object : ThreadLocal<ChaCha20Poly1305>() {
+        override fun initialValue(): ChaCha20Poly1305 = ChaCha20Poly1305()
     }
 
     /** Implementation used by this thread's last successful operation, for diagnostics. */
@@ -111,7 +132,7 @@ object AirPlayCrypto {
         key: ByteArray,
         nonce: ByteArray,
         plaintext: ByteArray,
-        aad: ByteArray = ByteArray(0),
+        aad: ByteArray = EMPTY_BYTES,
     ): ByteArray = platformChacha(Cipher.ENCRYPT_MODE, key, nonce, plaintext, aad)
         ?: chachaSealBouncyCastle(key, nonce, plaintext, aad).also {
             platformState.get()?.implementation = "BouncyCastle"
@@ -121,11 +142,60 @@ object AirPlayCrypto {
         key: ByteArray,
         nonce: ByteArray,
         ciphertextAndTag: ByteArray,
-        aad: ByteArray = ByteArray(0),
-    ): ByteArray = platformChacha(Cipher.DECRYPT_MODE, key, nonce, ciphertextAndTag, aad)
-        ?: chachaOpenBouncyCastle(key, nonce, ciphertextAndTag, aad).also {
+        aad: ByteArray = EMPTY_BYTES,
+    ): ByteArray = chachaOpen(key, nonce, ciphertextAndTag, 0, ciphertextAndTag.size, aad, 0, aad.size)
+
+    fun chachaOpen(
+        key: ByteArray,
+        nonce: ByteArray,
+        ciphertextAndTag: ByteArray,
+        offset: Int,
+        length: Int,
+        aad: ByteArray = EMPTY_BYTES,
+        aadOffset: Int = 0,
+        aadLength: Int = aad.size,
+    ): ByteArray {
+        if (length < MAC_BYTES) {
+            val input = if (offset == 0 && length == ciphertextAndTag.size) {
+                ciphertextAndTag
+            } else {
+                ciphertextAndTag.copyOfRange(offset, offset + length)
+            }
+            val aadSlice = sliceIfNeeded(aad, aadOffset, aadLength)
+            return platformChacha(Cipher.DECRYPT_MODE, key, nonce, input, aadSlice)
+                ?: chachaOpenBouncyCastle(key, nonce, input, aadSlice).also {
+                    platformState.get()?.implementation = "BouncyCastle"
+                }
+        }
+        val output = ByteArray(length - MAC_BYTES)
+        val written = chachaOpenInto(
+            key, nonce, ciphertextAndTag, offset, length, aad, aadOffset, aadLength, output, 0,
+        )
+        return if (written == output.size) output else output.copyOf(written)
+    }
+
+    fun chachaOpenInto(
+        key: ByteArray,
+        nonce: ByteArray,
+        ciphertextAndTag: ByteArray,
+        offset: Int,
+        length: Int,
+        aad: ByteArray,
+        aadOffset: Int,
+        aadLength: Int,
+        output: ByteArray,
+        outputOffset: Int,
+    ): Int {
+        val platformWritten = platformChachaOpenInto(
+            key, nonce, ciphertextAndTag, offset, length, aad, aadOffset, aadLength, output, outputOffset,
+        )
+        if (platformWritten >= 0) return platformWritten
+        return chachaOpenBouncyCastleInto(
+            key, nonce, ciphertextAndTag, offset, length, aad, aadOffset, aadLength, output, outputOffset,
+        ).also {
             platformState.get()?.implementation = "BouncyCastle"
         }
+    }
 
     /**
      * Null when the platform has no ChaCha20-Poly1305 or refuses this use of it (a desktop JDK rejects
@@ -138,18 +208,35 @@ object AirPlayCrypto {
         input: ByteArray,
         aad: ByteArray,
         useDirectBuffers: Boolean = Build.VERSION.SDK_INT >= 31,
+    ): ByteArray? = platformChachaSlice(
+        mode, key, nonce, input, 0, input.size, aad, 0, aad.size, useDirectBuffers,
+    )
+
+    private fun platformChachaSlice(
+        mode: Int,
+        key: ByteArray,
+        nonce: ByteArray,
+        input: ByteArray,
+        offset: Int,
+        length: Int,
+        aad: ByteArray,
+        aadOffset: Int,
+        aadLength: Int,
+        useDirectBuffers: Boolean,
     ): ByteArray? {
         val state = platformState.get() ?: return null
         return try {
             val cipher = state.cipher
-            cipher.init(mode, SecretKeySpec(key, "ChaCha20"), IvParameterSpec(nonce))
-            if (aad.isNotEmpty()) cipher.updateAAD(aad)
-            if (!useDirectBuffers) return cipher.doFinal(input).also { state.implementation = cipher.provider.name }
-            val source = sized(state.input, input.size).also {
+            cipher.init(mode, state.keySpec(key), IvParameterSpec(nonce))
+            if (aadLength > 0) cipher.updateAAD(aad, aadOffset, aadLength)
+            if (!useDirectBuffers) {
+                return cipher.doFinal(input, offset, length).also { state.implementation = cipher.provider.name }
+            }
+            val source = sized(state.input, length).also {
                 if (it.capacity() <= MAX_RETAINED_BUFFER) state.input = it
             }
-            source.put(input).flip()
-            val target = sized(state.output, cipher.getOutputSize(input.size).coerceAtLeast(0)).also {
+            source.put(input, offset, length).flip()
+            val target = sized(state.output, cipher.getOutputSize(length).coerceAtLeast(0)).also {
                 if (it.capacity() <= MAX_RETAINED_BUFFER) state.output = it
             }
             val written = cipher.doFinal(source, target)
@@ -159,6 +246,55 @@ object AirPlayCrypto {
             throw failure
         } catch (_: GeneralSecurityException) {
             null
+        }
+    }
+
+    internal fun platformChachaOpenInto(
+        key: ByteArray,
+        nonce: ByteArray,
+        ciphertextAndTag: ByteArray,
+        offset: Int,
+        length: Int,
+        aad: ByteArray,
+        aadOffset: Int,
+        aadLength: Int,
+        output: ByteArray,
+        outputOffset: Int,
+        useDirectBuffers: Boolean = Build.VERSION.SDK_INT >= 31,
+    ): Int {
+        val state = platformState.get() ?: return -1
+        return try {
+            val cipher = state.cipher
+            cipher.init(Cipher.DECRYPT_MODE, state.keySpec(key), IvParameterSpec(nonce))
+            if (aadLength > 0) cipher.updateAAD(aad, aadOffset, aadLength)
+            val written = if (!useDirectBuffers) {
+                val needed = cipher.getOutputSize(length).coerceAtLeast(0)
+                if (output.size - outputOffset >= needed) {
+                    cipher.doFinal(ciphertextAndTag, offset, length, output, outputOffset)
+                } else {
+                    val plain = cipher.doFinal(ciphertextAndTag, offset, length)
+                    plain.copyInto(output, outputOffset)
+                    plain.size
+                }
+            } else {
+                val source = sized(state.input, length).also {
+                    if (it.capacity() <= MAX_RETAINED_BUFFER) state.input = it
+                }
+                source.put(ciphertextAndTag, offset, length).flip()
+                val target = sized(state.output, cipher.getOutputSize(length).coerceAtLeast(0)).also {
+                    if (it.capacity() <= MAX_RETAINED_BUFFER) state.output = it
+                }
+                val count = cipher.doFinal(source, target)
+                target.flip()
+                target.get(output, outputOffset, count)
+                count
+            }
+            state.implementation = cipher.provider.name
+            written
+        } catch (failure: AEADBadTagException) {
+            throw failure
+        } catch (_: GeneralSecurityException) {
+            -1
         }
     }
 
@@ -173,7 +309,7 @@ object AirPlayCrypto {
         key: ByteArray,
         nonce: ByteArray,
         plaintext: ByteArray,
-        aad: ByteArray = ByteArray(0),
+        aad: ByteArray = EMPTY_BYTES,
     ): ByteArray {
         val cipher = ChaCha20Poly1305()
         cipher.init(true, AEADParameters(KeyParameter(key), MAC_BITS, nonce, aad))
@@ -187,9 +323,9 @@ object AirPlayCrypto {
         key: ByteArray,
         nonce: ByteArray,
         ciphertextAndTag: ByteArray,
-        aad: ByteArray = ByteArray(0),
+        aad: ByteArray = EMPTY_BYTES,
     ): ByteArray {
-        val cipher = ChaCha20Poly1305()
+        val cipher = bouncyCastleState.get()!!
         cipher.init(false, AEADParameters(KeyParameter(key), MAC_BITS, nonce, aad))
         val output = ByteArray(cipher.getOutputSize(ciphertextAndTag.size))
         val processed = cipher.processBytes(ciphertextAndTag, 0, ciphertextAndTag.size, output, 0)
@@ -198,16 +334,55 @@ object AirPlayCrypto {
         return if (outputLength == output.size) output else output.copyOf(outputLength)
     }
 
-    /** 12-byte nonce: four zero bytes followed by an eight-byte little-endian counter. */
-    fun nonce64(counter: Long): ByteArray {
-        val nonce = ByteArray(NONCE_SIZE)
+    private fun chachaOpenBouncyCastleInto(
+        key: ByteArray,
+        nonce: ByteArray,
+        ciphertextAndTag: ByteArray,
+        offset: Int,
+        length: Int,
+        aad: ByteArray,
+        aadOffset: Int,
+        aadLength: Int,
+        output: ByteArray,
+        outputOffset: Int,
+    ): Int {
+        val cipher = bouncyCastleState.get()!!
+        val aadSlice = sliceIfNeeded(aad, aadOffset, aadLength)
+        cipher.init(false, AEADParameters(KeyParameter(key), MAC_BITS, nonce, aadSlice))
+        val needed = cipher.getOutputSize(length).coerceAtLeast(0)
+        if (output.size - outputOffset >= needed) {
+            val processed = cipher.processBytes(ciphertextAndTag, offset, length, output, outputOffset)
+            return processed + cipher.doFinal(output, outputOffset + processed)
+        }
+        val temp = ByteArray(needed)
+        val processed = cipher.processBytes(ciphertextAndTag, offset, length, temp, 0)
+        val total = processed + cipher.doFinal(temp, processed)
+        temp.copyInto(output, outputOffset, 0, total)
+        return total
+    }
+
+    private fun sliceIfNeeded(bytes: ByteArray, offset: Int, length: Int): ByteArray =
+        when {
+            length == 0 -> EMPTY_BYTES
+            offset == 0 && length == bytes.size -> bytes
+            else -> bytes.copyOfRange(offset, offset + length)
+        }
+
+    /** Writes a 12-byte nonce (four zero bytes + 8-byte little-endian [counter]) into [target]. */
+    fun writeNonce64(counter: Long, target: ByteArray) {
+        target[0] = 0
+        target[1] = 0
+        target[2] = 0
+        target[3] = 0
         var value = counter
         for (index in 4 until NONCE_SIZE) {
-            nonce[index] = value.toByte()
+            target[index] = value.toByte()
             value = value ushr 8
         }
-        return nonce
     }
+
+    /** 12-byte nonce: four zero bytes followed by an eight-byte little-endian counter. */
+    fun nonce64(counter: Long): ByteArray = ByteArray(NONCE_SIZE).also { writeNonce64(counter, it) }
 
     /** 12-byte nonce from an eight-byte ASCII label placed after four zero bytes. */
     fun nonceLabel(label: String): ByteArray {

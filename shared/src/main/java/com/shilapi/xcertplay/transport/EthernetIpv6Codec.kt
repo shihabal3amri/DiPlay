@@ -144,7 +144,7 @@ object EthernetIpv6Codec {
     }
 
     private fun readU16(source: ByteArray, offset: Int): Int =
-        ((source[offset].toInt() and 0xff) shl 8) or (source[offset + 1].toInt() and 0xff)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU16Be(source, offset)
 
     private const val IPV6_HEADER_BYTES = 40
     private const val IPV6_PAYLOAD_LENGTH_OFFSET = 4

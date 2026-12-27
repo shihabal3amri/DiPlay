@@ -6860,7 +6860,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT); return
         }
-        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: BluetoothAdapter.getDefaultAdapter()
+        val adapter = com.shilapi.xcertplay.platform.AndroidBluetooth.adapter(this)
         if (adapter == null) {
             // Android here has no Bluetooth for apps at all, so there is no switch to send the driver to.
             pendingWireless = false
@@ -6904,7 +6904,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     /** The car's paired devices as it reports them now; empty without Bluetooth or its permission. */
     private fun pairedDevices(): List<Pair<BluetoothDevice, StartupPhonePicker.Candidate>> {
         if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return emptyList()
-        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return emptyList()
+        val adapter = com.shilapi.xcertplay.platform.AndroidBluetooth.adapter(this) ?: return emptyList()
         if (!adapter.isEnabled) return emptyList()
         return runCatching {
             var readable = true

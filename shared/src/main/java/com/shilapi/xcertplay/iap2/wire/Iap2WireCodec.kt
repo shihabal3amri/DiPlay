@@ -96,7 +96,7 @@ object Iap2WireCodec {
     }
 
     fun readU16(bytes: ByteArray, offset: Int = 0): Int =
-        (u8(bytes[offset]) shl 8) or u8(bytes[offset + 1])
+        com.shilapi.xcertplay.io.BinaryEncoding.readU16Be(bytes, offset)
 
     fun readI16(bytes: ByteArray, offset: Int = 0): Int {
         val value = readU16(bytes, offset)
@@ -104,10 +104,7 @@ object Iap2WireCodec {
     }
 
     fun readU32(bytes: ByteArray, offset: Int = 0): Long =
-        (u8(bytes[offset]).toLong() shl 24) or
-            (u8(bytes[offset + 1]).toLong() shl 16) or
-            (u8(bytes[offset + 2]).toLong() shl 8) or
-            u8(bytes[offset + 3]).toLong()
+        com.shilapi.xcertplay.io.BinaryEncoding.readU32BeLong(bytes, offset)
 
     fun readI32(bytes: ByteArray, offset: Int = 0): Int = readU32(bytes, offset).toInt()
 

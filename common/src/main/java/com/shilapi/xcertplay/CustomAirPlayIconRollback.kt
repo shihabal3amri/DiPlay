@@ -90,7 +90,7 @@ internal class CustomAirPlayIconRollback(context: Context) {
     private fun fingerprint(bytes: ByteArray): Fingerprint =
         Fingerprint(bytes.size.toLong(), MessageDigest.getInstance("SHA-256").digest(bytes).toHex())
 
-    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+    private fun ByteArray.toHex(): String = com.shilapi.xcertplay.io.BinaryEncoding.toHex(this)
 
     private companion object {
         const val TAG = "CustomIconRollback"

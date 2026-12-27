@@ -182,10 +182,7 @@ class RemoteMfiAuthenticationClient(
     }
 
     private fun readU32(bytes: ByteArray, offset: Int): Int =
-        ((bytes[offset].toInt() and 0xff) shl 24) or
-            ((bytes[offset + 1].toInt() and 0xff) shl 16) or
-            ((bytes[offset + 2].toInt() and 0xff) shl 8) or
-            (bytes[offset + 3].toInt() and 0xff)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU32Be(bytes, offset)
 
     private fun request(
         method: String,

@@ -323,9 +323,6 @@ class LockdownPlistChannel(
         }
 
         fun readU32(source: ByteArray, offset: Int): Long =
-            ((source[offset].toLong() and 0xff) shl 24) or
-                ((source[offset + 1].toLong() and 0xff) shl 16) or
-                ((source[offset + 2].toLong() and 0xff) shl 8) or
-                (source[offset + 3].toLong() and 0xff)
+            com.shilapi.xcertplay.io.BinaryEncoding.readU32BeLong(source, offset)
     }
 }

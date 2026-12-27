@@ -89,6 +89,8 @@ internal class BufferedAudioStream(
             var failures = 0
             var receivedBytes = 0L
             var windowStart = nanoTime()
+            val nonceScratch = ByteArray(12)
+            var bodyScratch = ByteArray(4096)
             while (!closed.get()) {
                 val length = input.readUnsignedShort()
                 if (length < LENGTH_BYTES + RTP_HEADER + TAG_BYTES + NONCE_BYTES) {
@@ -96,11 +98,18 @@ internal class BufferedAudioStream(
                     close()
                     return
                 }
-                val body = ByteArray(length - LENGTH_BYTES)
-                input.readFully(body)
-                val frame = open(key, body)
+                val bodyLength = length - LENGTH_BYTES
+                val body = if (bodyLength <= bodyScratch.size) {
+                    bodyScratch
+                } else if (bodyLength <= MAX_BODY_SCRATCH_BYTES) {
+                    ByteArray(bodyLength).also { bodyScratch = it }
+                } else {
+                    ByteArray(bodyLength)
+                }
+                input.readFully(body, 0, bodyLength)
+                val frame = open(key, body, bodyLength, nonceScratch)
                 if (frame == null) {
-                    if (failures++ < 3) log("Buffered audio: frame did not open (${body.size} bytes)")
+                    if (failures++ < 3) log("Buffered audio: frame did not open ($bodyLength bytes)")
                     continue
                 }
                 receivedBytes += length
@@ -398,6 +407,7 @@ internal class BufferedAudioStream(
         private const val RTP_HEADER = 12
         private const val NONCE_BYTES = 8
         private const val TAG_BYTES = 16
+        private const val MAX_BODY_SCRATCH_BYTES = 64 * 1024
         private const val U32 = 0xffff_ffffL
         /** Seconds between NTP's 1900 epoch and the 1970 epoch the anchor's networkTimeSecs uses. */
         private const val NTP_UNIX_OFFSET = 2_208_988_800L
@@ -406,18 +416,19 @@ internal class BufferedAudioStream(
          * One buffered frame: RTP header, ChaCha20-Poly1305 ciphertext and tag sealed with [key] (the
          * header's timestamp and SSRC as associated data), then an 8-byte nonce. Null when it does not open.
          */
-        internal fun open(key: ByteArray, body: ByteArray): Frame? {
-            if (body.size < RTP_HEADER + TAG_BYTES + NONCE_BYTES) return null
+        internal fun open(key: ByteArray, body: ByteArray): Frame? =
+            open(key, body, body.size, ByteArray(12))
+
+        internal fun open(key: ByteArray, body: ByteArray, bodyLength: Int, nonceScratch: ByteArray): Frame? {
+            if (bodyLength < AudioRtpCipher.MIN_PACKET_LEN) return null
             // This wire format has exactly a 12-byte RTP v2 header; extensions, padding and CSRCs
             // cannot be interpreted as ciphertext or passed to the AAC renderer.
             if ((body[0].toInt() and 0xff) != 0x80) return null
-            val sealedEnd = body.size - NONCE_BYTES
-            val nonce = ByteArray(12).also { body.copyInto(it, 4, sealedEnd, body.size) }
-            val payload = runCatching {
-                AirPlayCrypto.chachaOpen(key, nonce, body.copyOfRange(RTP_HEADER, sealedEnd), body.copyOfRange(4, RTP_HEADER))
+            val rtp = runCatching {
+                AudioRtpCipher.openToRtp(key, body, bodyLength, nonceScratch)
             }.getOrNull() ?: return null
             val sequence = ((body[2].toInt() and 0xff) shl 8) or (body[3].toInt() and 0xff)
-            return Frame(sequence, u32(body, 4), body.copyOf(RTP_HEADER) + payload)
+            return Frame(sequence, u32(body, 4), rtp)
         }
 
         /**
@@ -451,7 +462,6 @@ internal class BufferedAudioStream(
         }
 
         private fun u32(bytes: ByteArray, offset: Int): Long =
-            ((bytes[offset].toLong() and 0xff) shl 24) or ((bytes[offset + 1].toLong() and 0xff) shl 16) or
-                ((bytes[offset + 2].toLong() and 0xff) shl 8) or (bytes[offset + 3].toLong() and 0xff)
+            com.shilapi.xcertplay.io.BinaryEncoding.readU32BeLong(bytes, offset)
     }
 }

@@ -45,7 +45,7 @@ class ControlCipher(private val readKey: ByteArray, private val writeKey: ByteAr
     }
 
     private fun readU16Le(source: ByteArray, offset: Int): Int =
-        (source[offset].toInt() and 0xff) or ((source[offset + 1].toInt() and 0xff) shl 8)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU16Le(source, offset)
 
     private companion object {
         const val HEADER_SIZE = 2

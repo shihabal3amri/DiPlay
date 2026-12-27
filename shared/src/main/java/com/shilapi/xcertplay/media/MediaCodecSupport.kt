@@ -119,12 +119,11 @@ object MediaCodecSupport {
     }
 
     /** Wraps one raw AAC-LC access unit in an ADTS frame, or returns empty if it cannot fit. */
-    fun adtsFrame(accessUnit: ByteArray, sampleRate: Int, channels: Int): ByteArray {
-        if (accessUnit.size > MAX_ADTS_ACCESS_UNIT_BYTES) return ByteArray(0)
+    fun writeAdtsHeader(header: ByteArray, accessUnitLength: Int, sampleRate: Int, channels: Int): Boolean {
+        if (header.size < 7 || accessUnitLength > MAX_ADTS_ACCESS_UNIT_BYTES) return false
         val frequencyIndex = aacFrequencyIndex(sampleRate)
         val channelConfig = channels.coerceIn(1, 7)
-        val frameLength = accessUnit.size + 7
-        val header = ByteArray(7)
+        val frameLength = accessUnitLength + 7
         header[0] = 0xff.toByte()
         header[1] = 0xf1.toByte()
         header[2] = ((1 shl 6) or (frequencyIndex shl 2) or (channelConfig ushr 2)).toByte()
@@ -133,7 +132,14 @@ object MediaCodecSupport {
         header[4] = ((frameLength ushr 3) and 0xff).toByte()
         header[5] = (((frameLength and 0x7) shl 5) or 0x1f).toByte()
         header[6] = 0xfc.toByte()
-        return header + accessUnit
+        return true
+    }
+
+    fun adtsFrame(accessUnit: ByteArray, sampleRate: Int, channels: Int): ByteArray {
+        val output = ByteArray(7 + accessUnit.size)
+        if (!writeAdtsHeader(output, accessUnit.size, sampleRate, channels)) return ByteArray(0)
+        accessUnit.copyInto(output, 7)
+        return output
     }
 
     /** Extracts one RFC 3640 AAC access unit from an RTP payload. */
@@ -185,13 +191,10 @@ object MediaCodecSupport {
     }
 
     private fun readU16Be(source: ByteArray, offset: Int): Int =
-        ((source[offset].toInt() and 0xff) shl 8) or (source[offset + 1].toInt() and 0xff)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU16Be(source, offset)
 
     private fun readU32Be(source: ByteArray, offset: Int): Int =
-        ((source[offset].toInt() and 0xff) shl 24) or
-            ((source[offset + 1].toInt() and 0xff) shl 16) or
-            ((source[offset + 2].toInt() and 0xff) shl 8) or
-            (source[offset + 3].toInt() and 0xff)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU32Be(source, offset)
 
     private const val HEVC_FIXED_RECORD_SIZE = 23
     private const val HEVC_ARRAY_COUNT_OFFSET = 22
