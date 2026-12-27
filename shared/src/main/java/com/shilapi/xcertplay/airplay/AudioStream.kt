@@ -93,23 +93,26 @@ class AudioStream(
         runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
         val stats = StreamReceiveStats("audio type=$streamType", onDiagnostic)
         val buffer = ByteArray(DATAGRAM_BYTES)
+        val packet = DatagramPacket(buffer, buffer.size)
+        val nonceScratch = ByteArray(12)
         try {
             while (!closed.get()) {
-                val packet = DatagramPacket(buffer, buffer.size)
+                packet.setData(buffer, 0, buffer.size)
                 try {
                     stats.reading()
                     socket.receive(packet)
                 } catch (_: Exception) {
                     if (closed.get()) return else continue
                 }
+                val packetLength = packet.length
                 stats.received(
-                    size = packet.length,
-                    sequence = if (packet.length >= RTP_HEADER_LEN) {
+                    size = packetLength,
+                    sequence = if (packetLength >= RTP_HEADER_LEN) {
                         ((buffer[2].toInt() and 0xff) shl 8) or (buffer[3].toInt() and 0xff)
                     } else null,
-                    timestamp = if (packet.length >= RTP_HEADER_LEN) readU32Be(buffer, 4) else null,
+                    timestamp = if (packetLength >= RTP_HEADER_LEN) readU32Be(buffer, 4) else null,
                 )
-                val wire = packet.data.copyOf(packet.length)
+                val wire = buffer.copyOf(packetLength)
                 val packetNumber = receivedPackets.incrementAndGet()
                 if (wire.size < RTP_HEADER_LEN + TAIL_LEN) {
                     if (packetNumber == 1) {
@@ -128,16 +131,12 @@ class AudioStream(
                     continue
                 }
 
-                val aad = wire.copyOfRange(4, RTP_HEADER_LEN)
-                val sealedEnd = wire.size - NONCE_LEN
-                val sealed = wire.copyOfRange(RTP_HEADER_LEN, sealedEnd)
-                val shortNonce = wire.copyOfRange(sealedEnd, wire.size)
-                val nonce = ByteArray(12).also { shortNonce.copyInto(it, 4) }
+                val sealedLen = wire.size - RTP_HEADER_LEN - NONCE_LEN
                 val sample = readU32Be(wire, 4)
 
                 val openStart = System.nanoTime()
-                val payload = try {
-                    AirPlayCrypto.chachaOpen(key, nonce, sealed, aad)
+                val rtp = try {
+                    AudioRtpCipher.openToRtp(key, wire, wire.size, nonceScratch)
                 } catch (error: Exception) {
                     val failureNumber = authenticationFailures.incrementAndGet()
                     if (failureNumber == 1) {
@@ -152,8 +151,8 @@ class AudioStream(
                     stats.processed()
                     continue
                 }
-                stats.decrypted(System.nanoTime() - openStart, sealed.size)
-                val rtp = wire.copyOf(RTP_HEADER_LEN) + payload
+                stats.decrypted(System.nanoTime() - openStart, sealedLen)
+                val payloadLen = rtp.size - RTP_HEADER_LEN
                 val decryptedNumber = decryptedPackets.incrementAndGet()
                 if (decryptedNumber == 1) {
                     // Each thread has its own cipher, so only here is it known which one the times above measure (#1177).
@@ -163,8 +162,8 @@ class AudioStream(
                     android.util.Log.i(
                         TAG,
                         "audio stream type=$streamType packet=$decryptedNumber sample=$sample " +
-                            "wireBytes=${wire.size} payloadBytes=${payload.size} " +
-                            "payloadHead=${payload.copyOf(minOf(payload.size, 16)).toHexString()}",
+                            "wireBytes=${wire.size} payloadBytes=$payloadLen " +
+                            "payloadHead=${com.shilapi.xcertplay.io.BinaryEncoding.toHex(rtp, RTP_HEADER_LEN, minOf(payloadLen, 16))}",
                     )
                 } else if (decryptedNumber % PACKET_LOG_INTERVAL == 0) {
                     android.util.Log.i(
@@ -186,9 +185,11 @@ class AudioStream(
 
     private fun runControl(socket: DatagramSocket) {
         val buffer = ByteArray(DATAGRAM_BYTES)
+        val packet = DatagramPacket(buffer, buffer.size)
         while (!closed.get()) {
+            packet.setData(buffer, 0, buffer.size)
             try {
-                socket.receive(DatagramPacket(buffer, buffer.size))
+                socket.receive(packet)
             } catch (_: Exception) {
                 if (closed.get()) return
             }

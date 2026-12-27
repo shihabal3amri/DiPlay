@@ -89,10 +89,12 @@ class ScreenStream(
         val stats = StreamReceiveStats("video", onDiagnostic)
         try {
             val input = sock.getInputStream()
+            val header = ByteArray(HEADER_LEN)
+            val nonceScratch = ByteArray(12)
+            var bodyScratch = ByteArray(INITIAL_BODY_SCRATCH_BYTES)
             while (!closed.get()) {
                 stats.reading()
-                val header = ByteArray(HEADER_LEN)
-                val headerBytes = readFully(input, header)
+                val headerBytes = readFully(input, header, HEADER_LEN)
                 if (headerBytes < HEADER_LEN) {
                     if (headerBytes > 0) reason = StreamEndDiagnostics.screenPeerEofInside("header", headerBytes, HEADER_LEN)
                     break
@@ -103,15 +105,21 @@ class ScreenStream(
                     reason = StreamEndDiagnostics.screenBodySizeOutOfRange(bodySize, MAX_BODY)
                     break
                 }
-                val body = ByteArray(bodySize)
-                val bodyBytes = readFully(input, body)
+                val body = if (bodySize <= bodyScratch.size) {
+                    bodyScratch
+                } else if (bodySize <= MAX_BODY_SCRATCH_BYTES) {
+                    ByteArray(bodySize).also { bodyScratch = it }
+                } else {
+                    ByteArray(bodySize)
+                }
+                val bodyBytes = readFully(input, body, bodySize)
                 if (bodyBytes < bodySize) {
                     reason = StreamEndDiagnostics.screenPeerEofInside("body", bodyBytes, bodySize)
                     break
                 }
                 val arrivalNanos = System.nanoTime()
                 stats.received(HEADER_LEN + bodySize)
-                onMessage(header, body, stats, arrivalNanos)
+                onMessage(header, body, bodySize, nonceScratch, stats, arrivalNanos)
                 stats.processed()
             }
         } catch (error: FrameDecryptException) {
@@ -139,23 +147,30 @@ class ScreenStream(
         }
     }
 
-    private fun onMessage(header: ByteArray, body: ByteArray, stats: StreamReceiveStats, arrivalNanos: Long) {
+    private fun onMessage(
+        header: ByteArray,
+        body: ByteArray,
+        bodySize: Int,
+        nonceScratch: ByteArray,
+        stats: StreamReceiveStats,
+        arrivalNanos: Long,
+    ) {
         when (header[OPCODE_OFFSET].toInt() and 0xff) {
             OP_VIDEO_FRAME -> {
-                if (body.size < ScreenCodec.TAG_SIZE) return
+                if (bodySize < ScreenCodec.TAG_SIZE) return
                 val start = System.nanoTime()
                 val counter = frameCounter.get()
                 val payload = try {
-                    ScreenCodec.decryptFrame(key, counter, header, body)
+                    ScreenCodec.decryptFrame(key, counter, header, body, bodySize, nonceScratch)
                 } catch (error: Exception) {
-                    throw FrameDecryptException(counter, body.size, error)
+                    throw FrameDecryptException(counter, bodySize, error)
                 }
-                stats.decrypted(System.nanoTime() - start, body.size)
+                stats.decrypted(System.nanoTime() - start, bodySize)
                 frameCounter.incrementAndGet()
                 if (firstFrameLogged.compareAndSet(false, true)) {
                     Log.i(
                         TAG,
-                        "video first decrypted frame sealed=${body.size} plain=${payload.size} " +
+                        "video first decrypted frame sealed=$bodySize plain=${payload.size} " +
                         "head=${payload.hexPrefix(16)} chacha=${AirPlayCrypto.chachaImplementation}",
                     )
                     // The line above stays in logcat; the report says which cipher its decrypt times measure (#1177).
@@ -164,19 +179,19 @@ class ScreenStream(
                 listener.onFrame(ScreenCodec.lengthPrefixedToAnnexB(payload), ScreenCodec.senderNanos(header), arrivalNanos)
             }
             OP_VIDEO_CONFIG -> {
-                val (codec, codecData) = ScreenCodec.detectConfig(body)
-                Log.i(TAG, "video codec config codec=$codec body=${body.size} data=${codecData.size}")
+                val (codec, codecData) = ScreenCodec.detectConfig(body.copyOf(bodySize))
+                Log.i(TAG, "video codec config codec=$codec body=$bodySize data=${codecData.size}")
                 listener.onCodec(codec)
                 listener.onConfig(codecData)
             }
         }
     }
 
-    /** Fills [output]; returns how many bytes arrived, fewer than its size when the peer closed the stream. */
-    private fun readFully(input: InputStream, output: ByteArray): Int {
+    /** Fills [length] bytes of [output]; returns how many arrived, fewer than [length] when the peer closed the stream. */
+    private fun readFully(input: InputStream, output: ByteArray, length: Int = output.size): Int {
         var offset = 0
-        while (offset < output.size) {
-            val read = input.read(output, offset, output.size - offset)
+        while (offset < length) {
+            val read = input.read(output, offset, length - offset)
             if (read < 0) break
             offset += read
         }
@@ -192,6 +207,8 @@ class ScreenStream(
         const val OPCODE_OFFSET = 4
         const val OP_VIDEO_FRAME = 0
         const val OP_VIDEO_CONFIG = 1
+        const val INITIAL_BODY_SCRATCH_BYTES = 64 * 1024
+        const val MAX_BODY_SCRATCH_BYTES = 512 * 1024
         const val MAX_BODY = 8 * 1024 * 1024
     }
 }
@@ -216,7 +233,19 @@ object ScreenCodec {
     private const val SENDER_TIME_OFFSET = 8
 
     fun decryptFrame(key: ByteArray, counter: Long, header: ByteArray, body: ByteArray): ByteArray =
-        AirPlayCrypto.chachaOpen(key, AirPlayCrypto.nonce64(counter), body, header)
+        decryptFrame(key, counter, header, body, body.size, ByteArray(12))
+
+    fun decryptFrame(
+        key: ByteArray,
+        counter: Long,
+        header: ByteArray,
+        body: ByteArray,
+        bodyLength: Int,
+        nonceScratch: ByteArray,
+    ): ByteArray {
+        AirPlayCrypto.writeNonce64(counter, nonceScratch)
+        return AirPlayCrypto.chachaOpen(key, nonceScratch, body, 0, bodyLength, header, 0, header.size)
+    }
 
     /**
      * Replaces each four-byte NAL length with an Annex B start code in place.

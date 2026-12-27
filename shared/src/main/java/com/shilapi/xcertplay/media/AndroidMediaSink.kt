@@ -2072,6 +2072,7 @@ private class AudioRenderer(
     @Volatile private var callAttenuationDb = 0
     private var appliedCallAttenuationDb: Int? = null
     private var pcm = ByteArray(64 * 1024)
+    private val adtsHeader = ByteArray(7)
     private var playbackStarted = false
     private var prebufferBytes = 0
     private var startThresholdBytes = 0
@@ -2621,50 +2622,50 @@ private class AudioRenderer(
             droppedPacketsLogged = false
         }
         val rtp = packet.rtp
+        val payloadSize = rtp.size - 12
+        if (payloadSize <= 0) return
         val timestampUs = sampleTimestampUs(packet.sample)
         if (packet.lostBefore > 0 && format.codec != AudioCodecKind.LPCM) lostMusicFill?.lossBefore(timestampUs, packet.lostBefore)
         when (format.codec) {
-            AudioCodecKind.LPCM -> writePcm(byteSwapS16(rtp.copyOfRange(12, rtp.size)))
+            AudioCodecKind.LPCM -> {
+                if (payloadSize > pcm.size) pcm = ByteArray(payloadSize)
+                rtp.copyInto(pcm, 0, 12, rtp.size)
+                writePcm(byteSwapS16(pcm, payloadSize), 0, payloadSize)
+            }
             AudioCodecKind.AAC_LC -> {
-                val accessUnit = rtp.copyOfRange(12, rtp.size)
-                if (accessUnit.isNotEmpty()) {
-                    val frame =
-                        MediaCodecSupport.adtsFrame(accessUnit, format.sampleRate, format.channels)
-                    if (frame.isEmpty()) {
-                        oversizeAacPackets++
-                        if (!firstOversizeAacLogged) {
-                            firstOversizeAacLogged = true
-                            Log.i(
-                                TAG,
-                                "audio AAC skipping oversize access unit bytes=${accessUnit.size}",
-                            )
-                        }
-                        return
-                    }
-                    if (!firstAacPayloadLogged) {
-                        firstAacPayloadLogged = true
+                if (!MediaCodecSupport.writeAdtsHeader(adtsHeader, payloadSize, format.sampleRate, format.channels)) {
+                    oversizeAacPackets++
+                    if (!firstOversizeAacLogged) {
+                        firstOversizeAacLogged = true
                         Log.i(
                             TAG,
-                            "audio AAC access unit bytes=${accessUnit.size}",
+                            "audio AAC skipping oversize access unit bytes=$payloadSize",
                         )
                     }
-                    feedCodec(frame, timestampUs)
+                    return
                 }
+                if (!firstAacPayloadLogged) {
+                    firstAacPayloadLogged = true
+                    Log.i(
+                        TAG,
+                        "audio AAC access unit bytes=$payloadSize",
+                    )
+                }
+                feedCodec(rtp, 12, payloadSize, timestampUs, adtsHeader, 7)
             }
             AudioCodecKind.OPUS -> {
-                val accessUnit = rtp.copyOfRange(12, rtp.size)
-                if (accessUnit.size < MIN_OPUS_PACKET_BYTES) {
+                if (payloadSize < MIN_OPUS_PACKET_BYTES) {
                     shortOpusPackets++
                     if (!firstOpusShortPacketLogged) {
                         firstOpusShortPacketLogged = true
                         Log.i(
                             TAG,
-                            "audio Opus skipping short packet bytes=${accessUnit.size}",
+                            "audio Opus skipping short packet bytes=$payloadSize",
                         )
                     }
                     return
                 }
-                feedCodec(accessUnit, timestampUs)
+                feedCodec(rtp, 12, payloadSize, timestampUs)
             }
         }
     }
@@ -2672,7 +2673,14 @@ private class AudioRenderer(
     private fun sampleTimestampUs(sample: Int): Long =
         (sample.toLong() and 0xffff_ffffL) * 1_000_000L / format.sampleRate
 
-    private fun feedCodec(payload: ByteArray, presentationTimeUs: Long) {
+    private fun feedCodec(
+        payload: ByteArray,
+        offset: Int,
+        length: Int,
+        presentationTimeUs: Long,
+        prefix: ByteArray? = null,
+        prefixLength: Int = 0,
+    ) {
         val codec = codec ?: run { decoderUnavailablePackets++; return }
         diagnosticStage = "decoder-input"
         // While a blocking track write holds this thread, decoded output fills up and the decoder
@@ -2700,15 +2708,17 @@ private class AudioRenderer(
         }
         val input = codec.getInputBuffer(index) ?: return
         input.clear()
-        if (payload.size <= input.remaining()) {
-            input.put(payload)
-            codec.queueInputBuffer(index, 0, payload.size, presentationTimeUs, 0)
+        val totalSize = prefixLength + length
+        if (totalSize <= input.remaining()) {
+            if (prefix != null && prefixLength > 0) input.put(prefix, 0, prefixLength)
+            input.put(payload, offset, length)
+            codec.queueInputBuffer(index, 0, totalSize, presentationTimeUs, 0)
             inputQueued++
             if (!firstInputQueuedLogged) {
                 firstInputQueuedLogged = true
                 Log.i(
                     TAG,
-                    "audio decoder first input codec=${format.codec} bytes=${payload.size}",
+                    "audio decoder first input codec=${format.codec} bytes=$totalSize",
                 )
             }
         } else {
@@ -3216,8 +3226,8 @@ private class AudioRenderer(
         }
     }
 
-    private fun byteSwapS16(source: ByteArray): ByteArray {
-        for (index in 0 until source.size - 1 step 2) {
+    private fun byteSwapS16(source: ByteArray, length: Int = source.size): ByteArray {
+        for (index in 0 until length - 1 step 2) {
             val tmp = source[index]
             source[index] = source[index + 1]
             source[index + 1] = tmp
