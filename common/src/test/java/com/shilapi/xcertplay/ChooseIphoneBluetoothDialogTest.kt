@@ -2,10 +2,17 @@ package com.shilapi.xcertplay
 
 import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.IntentFilter
 import android.os.Looper
+import android.os.ParcelUuid
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import java.time.Duration
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
@@ -214,5 +221,89 @@ class ChooseIphoneBluetoothDialogTest {
         val shown = texts(choosePhone(screen))
         assertTrue(shown.toString(), screen.getString(R.string.pair_your_iphone) in shown)
         assertFalse(shown.toString(), screen.getString(R.string.turn_on_bluetooth) in shown)
+    }
+
+    @Test fun pairedDevicesFallsBackToDefaultAdapterWhenBluetoothManagerReturnsNull() {
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        val device = adapter.getRemoteDevice("AA:00:00:00:00:42").also {
+            shadowOf(it).setName("Test iPhone")
+            shadowOf(it).setUuids(arrayOf(ParcelUuid.fromString(StartupPhonePicker.IAP2_IPHONE_UUID)))
+        }
+        shadowOf(adapter).setEnabled(true)
+        shadowOf(adapter).setBondedDevices(setOf(device))
+        val screen = open()
+        val manager = screen.getSystemService(BluetoothManager::class.java)
+        val original = ReflectionHelpers.getField<BluetoothAdapter?>(manager, "mAdapter")
+        try {
+            ReflectionHelpers.setField(manager, "mAdapter", null)
+            val paired = ReflectionHelpers.callInstanceMethod<List<Pair<BluetoothDevice, StartupPhonePicker.Candidate>>>(
+                screen, "pairedDevices",
+            )
+            assertEquals(listOf("AA:00:00:00:00:42"), paired.map { it.first.address })
+        } finally {
+            ReflectionHelpers.setField(manager, "mAdapter", original)
+        }
+    }
+
+    @Test fun turnOnBluetoothButtonLaunchesAndroidEnableRequestOrFallsBackToSettings() {
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        shadowOf(adapter).setEnabled(false)
+        val screen = open()
+        val first = choosePhone(screen)
+        assertEquals(
+            screen.getString(R.string.bluetooth_turn_on_now),
+            first.getButton(AlertDialog.BUTTON_NEUTRAL).text.toString(),
+        )
+
+        // With no handler for ACTION_REQUEST_ENABLE, fall back to Bluetooth settings and mark visited.
+        first.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val fallbackIntent = shadowOf(screen).nextStartedActivity
+        assertEquals(Settings.ACTION_BLUETOOTH_SETTINGS, fallbackIntent?.action)
+        assertTrue(ReflectionHelpers.getField<Boolean>(screen, "bluetoothSettingsVisited"))
+
+        // With a resolvable ACTION_REQUEST_ENABLE activity, launch it directly.
+        val enableComponent = ComponentName(screen.packageName, "com.example.FakeEnableBluetoothActivity")
+        shadowOf(screen.packageManager).addActivityIfNotPresent(enableComponent)
+        shadowOf(screen.packageManager).addIntentFilterForActivity(
+            enableComponent,
+            IntentFilter(BluetoothAdapter.ACTION_REQUEST_ENABLE),
+        )
+        val second = choosePhone(screen)
+        second.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val requestIntent = shadowOf(screen).nextStartedActivity
+        assertEquals(BluetoothAdapter.ACTION_REQUEST_ENABLE, requestIntent?.action)
+    }
+
+    @Test fun turningOnBluetoothWaitsBeforeShowingTurnOnDialog() {
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        shadowOf(adapter).setEnabled(false)
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_TURNING_ON)
+        val screen = open()
+        ShadowAlertDialog.reset()
+
+        ReflectionHelpers.callInstanceMethod<Unit>(screen, "choosePhone")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(null, ShadowAlertDialog.getLatestAlertDialog())
+
+        shadowOf(adapter).setEnabled(true)
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        val readyTexts = texts(ShadowAlertDialog.getLatestAlertDialog())
+        assertTrue(readyTexts.toString(), screen.getString(R.string.pair_your_iphone) in readyTexts)
+        assertFalse(readyTexts.toString(), screen.getString(R.string.turn_on_bluetooth) in readyTexts)
+
+        // If it never finishes enabling within 3 seconds, fall back to the Turn on Bluetooth dialog.
+        ShadowAlertDialog.reset()
+        shadowOf(adapter).setEnabled(false)
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_TURNING_ON)
+        ReflectionHelpers.callInstanceMethod<Unit>(screen, "choosePhone")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(null, ShadowAlertDialog.getLatestAlertDialog())
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
+        val timedOutTexts = texts(ShadowAlertDialog.getLatestAlertDialog())
+        assertTrue(timedOutTexts.toString(), screen.getString(R.string.turn_on_bluetooth) in timedOutTexts)
     }
 }

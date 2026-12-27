@@ -436,6 +436,7 @@
     <string name="token_optional">Token (facoltativo)</string>
     <string name="transport_error_reconnecting">Errore di trasporto; riconnessione in corso</string>
     <string name="turn_on_bluetooth">Attiva il Bluetooth</string>
+    <string name="bluetooth_turn_on_now">Attiva ora</string>
     <string name="turn_on_bluetooth_in_the_head_unit_s_settings_to_connect">Attiva il Bluetooth nelle impostazioni della head unit per connetterti.</string>
     <string name="turn_on_wi_fi_in_the_head_unit_s_settings_to_connect">Attiva il Wi-Fi nelle impostazioni della head unit per connetterti.</string>
     <string name="turn_the_car_s_wi_fi_switch_on_allow_location_nearby_devic">Attiva l’interruttore Wi-Fi dell’auto. Consenti Posizione / Dispositivi nelle vicinanze se richiesto e attiva la Posizione quando Android lo chiede. Se la riproduzione scatta, prova l’hotspot integrato dell’auto a 5 GHz.</string>

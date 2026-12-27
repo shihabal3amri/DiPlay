@@ -236,6 +236,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     // otherwise start CarPlay a second time or replace the wireless start with USB.
     private var restoredAutomaticQuestion = false
     private var bluetoothSettingsVisited = false
+    private var bluetoothTurnOnWaitRunnable: Runnable? = null
     private var initialLaunch = true
     private var notificationTransport = true
     private var exportInProgress = false
@@ -369,6 +370,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
     private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) choosePhone() else permissionHelp(getString(R.string.nearby_devices), getString(R.string.allow_nearby_devices_so_diplay_can_connect_to_your_paired))
+    }
+    private val bluetoothEnableRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (isFinishing || isDestroyed) return@registerForActivityResult
+        val adapter = bluetoothAdapter()
+        when {
+            adapter?.isEnabled == true -> choosePhone()
+            result.resultCode == RESULT_OK && adapter?.state == BluetoothAdapter.STATE_TURNING_ON -> {
+                bluetoothSettingsVisited = true
+                choosePhone()
+            }
+            result.resultCode == RESULT_OK -> bluetoothSettingsVisited = true
+        }
     }
     private val bluetoothAutoConnectPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -688,6 +701,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         appearanceObserverRemoval?.invoke()
         appearanceObserverRemoval = null
         handler.removeCallbacks(appearancePoll)
+        bluetoothTurnOnWaitRunnable?.let { handler.removeCallbacks(it) }
+        bluetoothTurnOnWaitRunnable = null
         hotspotJoinControls?.close()
         cancelUsbPermissionSetup()
         cancelKeyLearning()
@@ -3914,6 +3929,27 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         toast(getString(R.string.open_this_setting_from_your_car_s_settings_app))
     }
 
+    private fun bluetoothAdapter(): BluetoothAdapter? =
+        runCatching { getSystemService(BluetoothManager::class.java)?.adapter }.getOrNull()
+            ?: runCatching {
+                @Suppress("DEPRECATION")
+                BluetoothAdapter.getDefaultAdapter()
+            }.getOrNull()
+
+    private fun requestEnableBluetooth() {
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            return
+        }
+        val intent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+        if (packageManager.resolveActivity(intent, 0) != null) {
+            val launched = runCatching { bluetoothEnableRequest.launch(intent) }.isSuccess
+            if (launched) return
+        }
+        bluetoothSettingsVisited = true
+        openBluetoothSettings()
+    }
+
     private fun openCarWifiSettings() {
         val tether = "com.android.settings.WIFI_TETHER_SETTINGS"
         val target = packageManager.resolveActivity(Intent(tether), 0)?.activityInfo?.packageName
@@ -6856,11 +6892,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         dialog.setOnDismissListener { if (homeDialog === dialog) homeDialog = null }
         return dialog
     }
-    private fun choosePhone() {
+    private fun choosePhone() = choosePhone(allowTurningOnWait = true)
+
+    private fun choosePhone(allowTurningOnWait: Boolean) {
         if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT); return
         }
-        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: BluetoothAdapter.getDefaultAdapter()
+        val adapter = bluetoothAdapter()
         if (adapter == null) {
             // Android here has no Bluetooth for apps at all, so there is no switch to send the driver to.
             pendingWireless = false
@@ -6869,6 +6907,29 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 .setPositiveButton(getString(R.string.got_it), null).showHomeDialog(); return
         }
         if (!adapter.isEnabled) {
+            if (allowTurningOnWait && adapter.state == BluetoothAdapter.STATE_TURNING_ON) {
+                bluetoothTurnOnWaitRunnable?.let { handler.removeCallbacks(it) }
+                var remaining = 20
+                val poll = object : Runnable {
+                    override fun run() {
+                        if (isFinishing || isDestroyed) {
+                            bluetoothTurnOnWaitRunnable = null
+                            return
+                        }
+                        val current = bluetoothAdapter()
+                        if (current == null || current.isEnabled || current.state != BluetoothAdapter.STATE_TURNING_ON || remaining <= 0) {
+                            bluetoothTurnOnWaitRunnable = null
+                            choosePhone(allowTurningOnWait = false)
+                        } else {
+                            remaining--
+                            handler.postDelayed(this, 150L)
+                        }
+                    }
+                }
+                bluetoothTurnOnWaitRunnable = poll
+                handler.postDelayed(poll, 150L)
+                return
+            }
             // Back from Bluetooth settings and still off: on some head units the switch will not stay on.
             val message = getString(R.string.enable_the_car_s_bluetooth_and_pair_your_iphone_first) +
                 if (bluetoothSettingsVisited) "\n\n" + getString(R.string.bluetooth_will_not_stay_on_hint) else ""
@@ -6877,6 +6938,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 .setPositiveButton(getString(R.string.open_bluetooth)) { _, _ ->
                     bluetoothSettingsVisited = true
                     openBluetoothSettings()
+                }
+                .setNeutralButton(getString(R.string.bluetooth_turn_on_now)) { _, _ ->
+                    requestEnableBluetooth()
                 }
                 .setNegativeButton(getString(R.string.later), null).showHomeDialog(); return
         }
@@ -6904,7 +6968,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     /** The car's paired devices as it reports them now; empty without Bluetooth or its permission. */
     private fun pairedDevices(): List<Pair<BluetoothDevice, StartupPhonePicker.Candidate>> {
         if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return emptyList()
-        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return emptyList()
+        val adapter = bluetoothAdapter() ?: return emptyList()
         if (!adapter.isEnabled) return emptyList()
         return runCatching {
             var readable = true

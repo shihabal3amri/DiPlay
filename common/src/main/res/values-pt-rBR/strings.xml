@@ -443,6 +443,7 @@
     <string name="token_optional">Token (opcional)</string>
     <string name="transport_error_reconnecting">Erro de transporte; reconectando</string>
     <string name="turn_on_bluetooth">Ligar o Bluetooth</string>
+    <string name="bluetooth_turn_on_now">Ativar agora</string>
     <string name="turn_on_bluetooth_in_the_head_unit_s_settings_to_connect">Ligue o Bluetooth nas configurações da central para conectar.</string>
     <string name="turn_on_wi_fi_in_the_head_unit_s_settings_to_connect">Ligue o Wi-Fi nas configurações da central para conectar.</string>
     <string name="turn_the_car_s_wi_fi_switch_on_allow_location_nearby_devic">Ligue o interruptor de Wi-Fi do carro. Permita Localização / Dispositivos próximos se for pedido e ative a Localização quando o Android pedir. Se a reprodução travar, tente o hotspot interno do carro em 5 GHz.</string>
