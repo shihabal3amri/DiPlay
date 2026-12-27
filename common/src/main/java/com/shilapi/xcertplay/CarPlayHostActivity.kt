@@ -92,6 +92,7 @@ import com.shilapi.xcertplay.airplay.CarPlayUiScale
 import com.shilapi.xcertplay.airplay.AirPlayDisplayConfig
 import com.shilapi.xcertplay.airplay.AirPlayIdentity
 import com.shilapi.xcertplay.airplay.AirPlayIcon
+import com.shilapi.xcertplay.airplay.AirPlayKnobState
 import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
 import com.shilapi.xcertplay.airplay.AirPlaySafeArea
 import com.shilapi.xcertplay.airplay.AirPlaySession
@@ -1017,15 +1018,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    if (picturePanel != null) {
-                        closePicturePanel()
-                    } else if (menuOpen) {
-                        if (safeAreaEditorActive) closeSafeAreaEditor() else leaveSettingsMenu()
-                    } else {
-                        showDiPlayHome()
-                    }
-                }
+                override fun handleOnBackPressed() = handleHostBack()
             },
         )
 
@@ -6807,6 +6800,17 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
         } else {
             owner.close()
+        }
+    }
+
+    internal fun handleHostBack() {
+        when {
+            picturePanel != null -> closePicturePanel()
+            menuOpen -> if (safeAreaEditorActive) closeSafeAreaEditor() else leaveSettingsMenu()
+            // MainUI and Android navigation both deliver a completed Back gesture here.
+            // Keep the projected screen even when the phone cannot accept the report.
+            activeAirPlaySession != null -> controller?.sendKnob(AirPlayKnobState(back = true), momentary = true)
+            else -> showDiPlayHome()
         }
     }
 
