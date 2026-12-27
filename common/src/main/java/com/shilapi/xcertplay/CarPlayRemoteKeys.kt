@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay
 
+import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import com.shilapi.xcertplay.airplay.AirPlayKnobState
@@ -52,13 +53,20 @@ internal object CarPlayRemoteKeys {
         else -> false
     }
 
-    /**
-     * With the external-controller setting on a touchscreen head unit, only keys from a real input
-     * device drive the knob. The system navigation bar's Back is a virtual key and keeps leaving
-     * CarPlay as before.
-     */
-    fun fromExternalController(event: KeyEvent, enabled: Boolean): Boolean =
-        enabled && event.deviceId != KeyCharacterMap.VIRTUAL_KEYBOARD && event.device?.isVirtual != true
+    fun fromExternalController(event: KeyEvent, enabled: Boolean): Boolean {
+        if (!enabled) return false
+        if (event.deviceId != KeyCharacterMap.VIRTUAL_KEYBOARD) return event.device?.isVirtual != true
+
+        // Some head units (including 825X_Pro) deliver the console through MainUI's
+        // keyboard D-pad. Leave navigation-bar Back and media keys on their normal routes.
+        if (!event.isFromSource(InputDevice.SOURCE_KEYBOARD)) return false
+        return when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_CENTER -> true
+            else -> false
+        }
+    }
 
     fun dispatch(event: KeyEvent, controller: CarPlayController?): Boolean =
         dispatchToKnob(event) { state, momentary -> controller?.sendKnob(state, momentary) == true }

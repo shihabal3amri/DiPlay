@@ -1875,7 +1875,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
         } else WheelZoomKeys.Action.PASS
         if (remappedMedia != WheelZoomKeys.Action.PASS) return true
-        if (!menuOpen &&
+        if (!menuOpen && picturePanel == null &&
             (AndroidTvInputMode.shouldUseKnobAsPrimaryInput(this) ||
                 CarPlayRemoteKeys.fromExternalController(event, AirPlayPersistence.loadExternalController(this))) &&
             CarPlayRemoteKeys.dispatch(event, controller)) {
