@@ -47,6 +47,22 @@ object DisplaySettingsSection {
         onChanged = onChanged,
     )
 
+    fun createSoftwareH264Row(
+        context: Context,
+        checked: Boolean,
+        theme: SettingsTheme = SettingsTheme.OVERLAY,
+        onChanged: (Boolean) -> Unit,
+    ): SettingsWidgets.SwitchRowResult = SettingsWidgets.createSwitchRow(
+        context = context,
+        label = context.getString(R.string.settings_h264_software_decoder),
+        description = context.getString(R.string.settings_h264_software_decoder_description),
+        checked = checked,
+        theme = theme,
+        contentDescription = context.getString(R.string.settings_h264_software_decoder),
+        labelSizeSp = if (theme.isOverlay) 20f else 18f,
+        onChanged = onChanged,
+    )
+
     fun createRightHandDriveRow(
         context: Context,
         checked: Boolean,

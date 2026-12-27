@@ -2263,9 +2263,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 markReconnectNeeded()
                 render()
             }
+            toggle(card, getString(R.string.settings_h264_software_decoder),
+                getString(R.string.settings_h264_software_decoder_description),
+                AirPlayPersistence.loadH264SoftwareDecoderEnabled(this)) {
+                AirPlayPersistence.saveH264SoftwareDecoderEnabled(this, it)
+                markReconnectNeeded()
+                render()
+            }
             val hevc = AirPlayPersistence.loadHevcEnabled(this)
             val selectedMime = if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
-            val mtkDecoder = if (hevc && AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this)) null
+            val softwareSelected = if (hevc) AirPlayPersistence.loadHevcSoftwareDecoderEnabled(this)
+                else AirPlayPersistence.loadH264SoftwareDecoderEnabled(this)
+            val mtkDecoder = if (softwareSelected) null
                 else selectedMtkDecoderName(selectedMime)
             if (mtkDecoder != null) {
                 toggle(card, getString(R.string.settings_mtk_decoder_tuning),

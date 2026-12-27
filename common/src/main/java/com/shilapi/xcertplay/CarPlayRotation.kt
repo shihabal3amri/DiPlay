@@ -41,6 +41,7 @@ object CarPlayRotation {
         picture: Picture,
         hevc: Boolean,
         preferSoftwareHevcDecoder: Boolean = false,
+        preferSoftwareH264Decoder: Boolean = false,
         configures: (decoder: String, mime: String, side: Int) -> Boolean = ::configures,
     ): Int? {
         val limit = picture.maxSide?.let { minOf(it, longSide) } ?: longSide
@@ -50,10 +51,16 @@ object CarPlayRotation {
                 !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
             }
         }.getOrDefault(emptyList())
-        // Match AndroidMediaSink's explicit software-HEVC preference or default decoder. A later
+        // Match AndroidMediaSink's explicit software decoder preference or default decoder. A later
         // software codec must not approve a canvas the default hardware decoder cannot configure.
-        val software = if (hevc && preferSoftwareHevcDecoder && Build.VERSION.SDK_INT >= 29)
-            decoders.firstOrNull { it.isSoftwareOnly } else null
+        val preferSoftware = (hevc && preferSoftwareHevcDecoder) || (!hevc && preferSoftwareH264Decoder)
+        val software = if (preferSoftware) {
+            decoders.firstOrNull {
+                if (Build.VERSION.SDK_INT >= 29) it.isSoftwareOnly
+                else it.name.startsWith("OMX.google.", ignoreCase = true) ||
+                    it.name.startsWith("c2.android.", ignoreCase = true)
+            }
+        } else null
         val decoder = software ?: decoders.firstOrNull()
         val hardware = decoder?.let {
             if (Build.VERSION.SDK_INT >= 29) it.isHardwareAccelerated

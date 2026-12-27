@@ -206,6 +206,7 @@ class AndroidMediaSink(
     private val videoWidth: Int = 1280,
     private val videoHeight: Int = 720,
     private val preferSoftwareHevcDecoder: Boolean = false,
+    private val preferSoftwareH264Decoder: Boolean = false,
     private val advancedAudioChannelMapping: Boolean = false,
     private val audioFocusEnabled: Boolean = false,
     private val audioFocusAutoYield: Boolean = true,
@@ -874,6 +875,7 @@ class AndroidMediaSink(
         videoWidth,
         videoHeight,
         preferSoftwareHevcDecoder,
+        preferSoftwareH264Decoder,
         requestKeyFrame = { requestVideoRecovery(type) },
         report = { videoDiagnosticHandlers[type]?.invoke(it) },
         statsLabel = statsLabel,
@@ -1026,12 +1028,28 @@ internal data class DecoderAttempt(
  * first on its own, so a decoder that refuses it keeps the tuned format it gets without one. A
  * [lowLatencyDecoder] gets its tuned attempts before the default decoder's.
  */
+internal data class SoftwareDecoderCandidate(val name: String, val softwareOnly: Boolean, val alias: Boolean = false)
+
+/** Standard Android software decoders, used on API 24–28 where MediaCodecInfo.isSoftwareOnly does not exist. */
+internal fun isSoftwareDecoderName(name: String): Boolean =
+    name.startsWith("OMX.google.", ignoreCase = true) || name.startsWith("c2.android.", ignoreCase = true)
+
+internal fun pickSoftwareDecoderName(candidates: List<SoftwareDecoderCandidate>): String? =
+    candidates.firstOrNull { it.softwareOnly && !it.alias }?.name
+        ?: candidates.firstOrNull { it.softwareOnly }?.name
+
 internal fun videoDecoderAttempts(
     operatingRate: Int,
     softwareDecoder: String?,
     lowLatencyDecoder: String? = null,
     maximumMtkMode: MtkDecoderMode = MtkDecoderMode.NONE,
+    preferSoftware: Boolean = false,
 ): List<DecoderAttempt> = buildList {
+    if (preferSoftware && softwareDecoder != null) {
+        add(DecoderAttempt(softwareDecoder, tuned = false))
+        add(DecoderAttempt(codecName = null, tuned = false))
+        return@buildList
+    }
     if (operatingRate > 0) lowLatencyDecoder?.let { add(DecoderAttempt(it, tuned = true, operatingRate)) }
     lowLatencyDecoder?.let { add(DecoderAttempt(it, tuned = true)) }
     val mtkModes = maximumMtkMode.attempts()
@@ -1091,6 +1109,7 @@ private class VideoDecoder(
     private val width: Int,
     private val height: Int,
     private val preferSoftwareHevcDecoder: Boolean,
+    private val preferSoftwareH264Decoder: Boolean,
     private val requestKeyFrame: () -> Unit,
     private val report: (String) -> Unit,
     statsLabel: String? = null,
@@ -1439,11 +1458,14 @@ private class VideoDecoder(
                 MtkDecoderTuning.legacyAcodecDecoderName(mime) != null) maximumMtkMode else MtkDecoderMode.NONE
             var configured: ConfiguredVideoDecoder? = null
             var used: DecoderAttempt? = null
+            val preferSoftware = (mime == MediaFormat.MIMETYPE_VIDEO_AVC && preferSoftwareH264Decoder) ||
+                (mime == MediaFormat.MIMETYPE_VIDEO_HEVC && preferSoftwareHevcDecoder)
             for (attempt in videoDecoderAttempts(
                 requestedRate,
                 softwareDecoderName(mime),
-                requestedLowLatency,
-                requestedMtkMode,
+                if (preferSoftware) null else requestedLowLatency,
+                if (preferSoftware) MtkDecoderMode.NONE else requestedMtkMode,
+                preferSoftware = preferSoftware,
             )) {
                 configured = tryConfigure(mime, csd, surface, attempt, atOnce, lease)
                 if (configured != null) { used = attempt; break }
@@ -1469,7 +1491,7 @@ private class VideoDecoder(
             }
             configuredRate = used?.operatingRate ?: 0
             configuredMtkMode = configured?.mtkMode ?: MtkDecoderMode.NONE
-            configuredMtkCodec2LowLatency = configured != null && requestedMtkCodec2 != null &&
+            configuredMtkCodec2LowLatency = configured != null && !preferSoftware && requestedMtkCodec2 != null &&
                 configured.codecName.equals(requestedMtkCodec2, ignoreCase = true)
             if (configured != null && MtkDecoderTuning.supportsLegacyAcodecKeys(configured.codecName) &&
                 configuredMtkMode.ordinal < requestedMtkMode.ordinal) {
@@ -1490,8 +1512,9 @@ private class VideoDecoder(
                 }
                 // A report then shows that the guard was on; the line is unchanged with it off.
                 val guard = if (lifecycleGuardEnabled) " lifecycleGuard=true" else ""
+                val softwareAvc = if (mime == MediaFormat.MIMETYPE_VIDEO_AVC && preferSoftwareH264Decoder) " softwareAvc=true" else ""
                 report("decoder=${configured.codecName} mime=$mime size=${width}x$height" +
-                    "$rate$lowLatency$output$atOnceReport$mtk$guard")
+                    "$rate$lowLatency$output$atOnceReport$mtk$guard$softwareAvc")
                 Log.i(
                     TAG,
                     "video decoder configured name=${configured.codecName} mime=$mime size=${width}x$height$mtk",
@@ -1641,28 +1664,31 @@ private class VideoDecoder(
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             runCatching { PICTURE_ORDER_PARAMETER in codec.supportedVendorParameters }.getOrDefault(false)
 
-    private fun softwareDecoderName(mime: String): String? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        return MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull {
-            !it.isEncoder && it.isSoftwareOnly && mime in it.supportedTypes
-        }?.name
-    }
+    private fun softwareDecoderName(mime: String): String? = runCatching {
+        pickSoftwareDecoderName(
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .filter { !it.isEncoder && it.supportedTypes.any { type -> type.equals(mime, ignoreCase = true) } }
+                .map { info ->
+                    val softwareOnly = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.isSoftwareOnly
+                    else isSoftwareDecoderName(info.name)
+                    val alias = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && info.isAlias
+                    SoftwareDecoderCandidate(info.name, softwareOnly, alias)
+                },
+        )
+    }.getOrNull()
 
     // [beforeFactory] runs before each factory call, so the guard checks between the fallbacks too.
     private fun createDecoder(mime: String, beforeFactory: () -> Unit = {}): MediaCodec {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            mime == MediaFormat.MIMETYPE_VIDEO_HEVC &&
-            preferSoftwareHevcDecoder
-        ) {
-            val software = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull {
-                !it.isEncoder && it.isSoftwareOnly && mime in it.supportedTypes
-            }
+        val preferSoftware = (mime == MediaFormat.MIMETYPE_VIDEO_HEVC && preferSoftwareHevcDecoder) ||
+            (mime == MediaFormat.MIMETYPE_VIDEO_AVC && preferSoftwareH264Decoder)
+        if (preferSoftware) {
+            val software = softwareDecoderName(mime)
             if (software != null) {
                 beforeFactory()
                 try {
-                    return MediaCodec.createByCodecName(software.name)
+                    return MediaCodec.createByCodecName(software)
                 } catch (error: Exception) {
-                    Log.w(TAG, "software HEVC decoder unavailable name=${software.name}", error)
+                    Log.w(TAG, "software decoder unavailable mime=$mime name=$software", error)
                 }
             }
         }
