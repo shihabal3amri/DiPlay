@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonSkippableComposable
@@ -204,7 +203,7 @@ private fun SidePanelGrid(
  */
 @Composable
 private fun BoxScope.DragAffordances(palette: TilePalette, size: TileSize) {
-    Text(
+    PanelText(
         "×",
         color = palette.warn,
         fontSize = 15.sp,
@@ -213,7 +212,7 @@ private fun BoxScope.DragAffordances(palette: TilePalette, size: TileSize) {
             .padding(top = 5.dp, end = 7.dp)
             .clip(CircleShape),
     )
-    Text(
+    PanelText(
         sizeLabel(size),
         color = palette.accent,
         fontSize = 11.sp,
@@ -245,12 +244,12 @@ private fun HeroValueTile(kind: TileKind, palette: TilePalette) {
             )
         }
         Column(Modifier.fillMaxSize().padding(start = if (strip) 14.dp else 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)) {
-            Text(string(kind.titleRes), color = palette.secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            PanelText(string(kind.titleRes), color = palette.secondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             val primary = readout.primaryRes
             val primaryText = if (primary != null) string(primary) else readout.primary
             val unitColor = if (readout.accent == TileAccent.NONE) palette.secondary else accent
-            Text(
+            PanelText(
                 valueWithUnit(primaryText, readout.unit, unitColor),
                 color = accent,
                 fontSize = 36.sp,
@@ -258,7 +257,7 @@ private fun HeroValueTile(kind: TileKind, palette: TilePalette) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            readout.secondary?.let { Text(it, color = palette.secondary, fontSize = 13.sp, maxLines = 1) }
+            readout.secondary?.let { PanelText(it, color = palette.secondary, fontSize = 13.sp, maxLines = 1) }
             readout.fraction?.let { fraction ->
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(palette.secondary.copy(alpha = 0.25f))) {
@@ -316,9 +315,9 @@ private fun ValueTile(kind: TileKind, item: SidePanelLayout.Placed, palette: Til
                 Modifier.fillMaxSize().padding(start = if (strip) 8.dp else 10.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                PanelText(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(6.dp))
-                Text(
+                PanelText(
                     valueWithUnit(primaryText, readout.unit, unitColor),
                     color = accent,
                     fontSize = 17.sp,
@@ -331,9 +330,9 @@ private fun ValueTile(kind: TileKind, item: SidePanelLayout.Placed, palette: Til
             }
         } else {
             Column(Modifier.fillMaxSize().padding(start = if (strip) 8.dp else 10.dp, top = 8.dp, end = 10.dp, bottom = 8.dp)) {
-                Text(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PanelText(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
-                Text(
+                PanelText(
                     valueWithUnit(primaryText, readout.unit, unitColor),
                     color = accent,
                     fontSize = 24.sp,
@@ -341,7 +340,7 @@ private fun ValueTile(kind: TileKind, item: SidePanelLayout.Placed, palette: Til
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                readout.secondary?.let { Text(it, color = palette.secondary, fontSize = 12.sp, maxLines = 1) }
+                readout.secondary?.let { PanelText(it, color = palette.secondary, fontSize = 12.sp, maxLines = 1) }
                 readout.fraction?.let { fraction ->
                     Spacer(Modifier.height(4.dp))
                     Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(palette.secondary.copy(alpha = 0.25f))) {
@@ -379,13 +378,13 @@ private fun MultiTile(kind: TileKind, item: SidePanelLayout.Placed, palette: Til
     val rows = if (item.rowSpan > 1) listOf(cells.take(2), cells.drop(2)).filter { it.isNotEmpty() } else listOf(cells)
     val big = item.rowSpan > 1
     Column(Modifier.fillMaxSize().padding(if (big) 10.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(if (big) 5.dp else 1.dp)) {
-        Text(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PanelText(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 row.forEach { cell ->
                     val value = cell.valueRes
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
+                        PanelText(
                             if (value != null) string(value) else cell.value,
                             color = when {
                                 cell.stale -> palette.secondary
@@ -399,7 +398,7 @@ private fun MultiTile(kind: TileKind, item: SidePanelLayout.Placed, palette: Til
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (cell.label.isNotEmpty()) Text(cell.label, color = palette.secondary, fontSize = 10.sp, maxLines = 1)
+                        if (cell.label.isNotEmpty()) PanelText(cell.label, color = palette.secondary, fontSize = 10.sp, maxLines = 1)
                     }
                 }
             }
@@ -416,9 +415,9 @@ private fun MultiTile(kind: TileKind, item: SidePanelLayout.Placed, palette: Til
 private fun SystemTile(kind: TileKind, item: SidePanelLayout.Placed, palette: TilePalette) {
     val reading = SystemStatus.latest()
     Column(Modifier.fillMaxSize().padding(if (item.rowSpan > 1) 10.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PanelText(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (reading == null) {
-            Text("—", color = palette.primary, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            PanelText("—", color = palette.primary, fontSize = 22.sp, fontWeight = FontWeight.Medium)
         } else {
             loadRow("CPU", "${reading.cpuPercent.roundToInt()}%", reading.cpuPercent / 100.0, palette, item.size == TileSize.LARGE)
             val memFraction = if (reading.memTotalGb > 0.0) reading.memUsedGb / reading.memTotalGb else 0.0
@@ -428,7 +427,7 @@ private fun SystemTile(kind: TileKind, item: SidePanelLayout.Placed, palette: Ti
                 reading.tempC?.let { add(it to "°C") }
             }
             if (detail.isNotEmpty()) {
-                Text(
+                PanelText(
                     detail.joinToString(" · ") { (value, unit) -> if (unit == "GHz") "%.2f GHz".format(value) else "%.0f°C".format(value) },
                     color = palette.secondary, fontSize = 12.sp, maxLines = 1,
                 )
@@ -442,8 +441,8 @@ private fun loadRow(label: String, value: String, fraction: Double, palette: Til
     val hot = fraction >= 0.85
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = palette.secondary, fontSize = 11.sp, modifier = Modifier.weight(1f))
-            Text(value, color = if (hot) palette.warn else palette.primary, fontSize = if (big) 17.sp else 14.sp, fontWeight = FontWeight.Medium)
+            PanelText(label, color = palette.secondary, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            PanelText(value, color = if (hot) palette.warn else palette.primary, fontSize = if (big) 17.sp else 14.sp, fontWeight = FontWeight.Medium)
         }
         Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(palette.secondary.copy(alpha = 0.25f))) {
             Box(Modifier.fillMaxWidth(fraction.coerceIn(0.0, 1.0).toFloat()).fillMaxHeight()
@@ -458,10 +457,10 @@ private fun TyresTile(kind: TileKind, item: SidePanelLayout.Placed, palette: Til
     val tyres = BydTyreStatus.latest()
     val big = item.size == TileSize.LARGE || item.size == TileSize.TALL
     Column(Modifier.fillMaxSize().padding(if (big) 10.dp else 6.dp)) {
-        Text(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PanelText(string(kind.titleRes), color = palette.secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(if (big) 6.dp else 3.dp))
         if (tyres == null) {
-            Text("—", color = palette.primary, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            PanelText("—", color = palette.primary, fontSize = 22.sp, fontWeight = FontWeight.Medium)
         } else {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 tyrePair(tyres, 0, 1, palette, big)
@@ -483,8 +482,8 @@ private fun tyrePair(tyres: BydTyreReading, left: Int, right: Int, palette: Tile
 private fun tyreCell(tyres: BydTyreReading, index: Int, palette: TilePalette, big: Boolean) {
     val pressure = tyres.pressureKpa.getOrNull(index)?.let { "$it" } ?: "—"
     Column {
-        Text(pressure, color = palette.primary, fontSize = if (big) 18.sp else 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        tyres.temperatureC.getOrNull(index)?.let { if (big) Text("$it°C", color = palette.secondary, fontSize = 11.sp, maxLines = 1) }
+        PanelText(pressure, color = palette.primary, fontSize = if (big) 18.sp else 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        tyres.temperatureC.getOrNull(index)?.let { if (big) PanelText("$it°C", color = palette.secondary, fontSize = 11.sp, maxLines = 1) }
     }
 }
 
