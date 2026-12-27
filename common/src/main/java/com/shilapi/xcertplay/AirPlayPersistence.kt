@@ -1905,7 +1905,7 @@ object AirPlayPersistence {
     private fun lockdownRecordId(devicePublicKeyPem: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(devicePublicKeyPem).toHex()
 
-    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    private fun ByteArray.toHex(): String = com.shilapi.xcertplay.io.BinaryEncoding.toHex(this)
 
     private fun String.decodeHex(): ByteArray {
         require(length % 2 == 0) { "hex string must have even length" }

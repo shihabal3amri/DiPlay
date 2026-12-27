@@ -205,13 +205,10 @@ class IapTunnel(
     }
 
     private fun readU16Le(source: ByteArray, offset: Int): Int =
-        (source[offset].toInt() and 0xff) or ((source[offset + 1].toInt() and 0xff) shl 8)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU16Le(source, offset)
 
     private fun readU32Be(source: ByteArray, offset: Int): Int =
-        ((source[offset].toInt() and 0xff) shl 24) or
-            ((source[offset + 1].toInt() and 0xff) shl 16) or
-            ((source[offset + 2].toInt() and 0xff) shl 8) or
-            (source[offset + 3].toInt() and 0xff)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU32Be(source, offset)
 
     private companion object {
         const val FRAME_HEADER_LEN = 2

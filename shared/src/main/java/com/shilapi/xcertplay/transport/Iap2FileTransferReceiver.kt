@@ -119,7 +119,7 @@ class Iap2FileTransferReceiver(
     }
 
     private fun readU16(bytes: ByteArray, offset: Int): Int =
-        ((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU16Be(bytes, offset)
 
     companion object {
         private const val HEADER_BYTES = 2

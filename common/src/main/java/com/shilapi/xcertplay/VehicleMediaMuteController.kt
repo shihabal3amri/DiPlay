@@ -105,8 +105,9 @@ internal class VehicleMediaMuteController(
                 addAction("android.media.STREAM_MUTE_CHANGED_ACTION")
             }
             registered = runCatching {
-                if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-                else { @Suppress("DEPRECATION") context.registerReceiver(receiver, filter) }
+                com.shilapi.xcertplay.platform.BroadcastReceivers.register(
+                    context, receiver, filter, exported = true,
+                )
                 true
             }.getOrDefault(false)
         } else {

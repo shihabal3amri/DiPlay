@@ -979,11 +979,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             return
         }
         val bluetoothState = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(bluetoothOnReceiver, bluetoothState, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(bluetoothOnReceiver, bluetoothState)
-        }
+        com.shilapi.xcertplay.platform.BroadcastReceivers.register(
+            this, bluetoothOnReceiver, bluetoothState, exported = false,
+        )
         NavigationWidgetUpdater.attach(applicationContext)
         CarPlayCallKeys.install(applicationContext)
         CenterMapOverlay.requestShow = ::showCenterMap
@@ -5489,7 +5487,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     /** Car Bluetooth audio: shows whether the iPhone keeps A2DP/HFP with the car now and once CarPlay runs (#1222). */
     private fun logCarBluetoothAudio() {
         appendLog("Car Bluetooth audio: on; CarPlay audio not offered")
-        val adapter = runCatching { getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: android.bluetooth.BluetoothAdapter.getDefaultAdapter() }.getOrNull()
+        val adapter = com.shilapi.xcertplay.platform.AndroidBluetooth.adapter(this)
             ?: return appendLog("Car Bluetooth audio: no Bluetooth adapter")
         val probe = CarBluetoothAudioProbe(
             connectionState = adapter::getProfileConnectionState,

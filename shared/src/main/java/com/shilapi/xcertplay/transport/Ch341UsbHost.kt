@@ -322,7 +322,8 @@ class Ch341UsbSession internal constructor(
         Log.w(TAG, "bulk $operation failed; halt clear on endpoint ${endpoint.address} returned $result")
     }
 
-    private fun ByteArray.toHexPreview(): String = joinToString(" ") { "%02x".format(it) }
+    private fun ByteArray.toHexPreview(): String =
+        com.shilapi.xcertplay.io.BinaryEncoding.toHex(this, separator = " ")
 
     private companion object {
         const val NANOS_PER_MILLI = 1_000_000L

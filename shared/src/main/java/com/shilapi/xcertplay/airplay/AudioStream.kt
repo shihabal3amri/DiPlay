@@ -203,13 +203,10 @@ class AudioStream(
     }
 
     private fun readU32Be(source: ByteArray, offset: Int): Int =
-        ((source[offset].toInt() and 0xff) shl 24) or
-            ((source[offset + 1].toInt() and 0xff) shl 16) or
-            ((source[offset + 2].toInt() and 0xff) shl 8) or
-            (source[offset + 3].toInt() and 0xff)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU32Be(source, offset)
 
     private fun ByteArray.toHexString(): String =
-        joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        com.shilapi.xcertplay.io.BinaryEncoding.toHex(this)
 
     private companion object {
         const val TAG = "xcertplay-usb"

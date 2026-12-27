@@ -56,11 +56,8 @@ enum class DiLinkGeneration(val key: String) {
         fun detect(): Detection = detect(Build.PRODUCT, Build.FINGERPRINT, Build.DISPLAY,
             Build.VERSION.SDK_INT, readControllerVersion())
 
-        private fun readControllerVersion(): String? = runCatching {
-            val cls = Class.forName("android.os.SystemProperties")
-            val method = cls.getMethod("get", String::class.java, String::class.java)
-            method.invoke(null, CONTROLLER_VERSION_PROPERTY, "")?.toString()
-        }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+        private fun readControllerVersion(): String? =
+            com.shilapi.xcertplay.platform.AndroidSystemProperties.getOrNull(CONTROLLER_VERSION_PROPERTY)
 
         private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

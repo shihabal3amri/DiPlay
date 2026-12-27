@@ -707,7 +707,8 @@ class Iap2LinkEngine(
 
         private fun nextSequence(sequence: Int): Int = (sequence + 1) and 0xff
 
-        private fun readU16(bytes: ByteArray, offset: Int): Int = (u8(bytes[offset]) shl 8) or u8(bytes[offset + 1])
+        private fun readU16(bytes: ByteArray, offset: Int): Int =
+            com.shilapi.xcertplay.io.BinaryEncoding.readU16Be(bytes, offset)
 
         private fun u8(byte: Byte): Int = byte.toInt() and 0xff
 

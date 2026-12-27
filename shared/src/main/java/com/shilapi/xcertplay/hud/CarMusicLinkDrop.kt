@@ -564,11 +564,9 @@ object CarMusicLinkDrop {
         }
         // Exported: the Bluetooth service sends this system broadcast.
         val registered = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                appContext.registerReceiver(stateReceiver, IntentFilter(ACTION_STATE), Context.RECEIVER_EXPORTED)
-            } else {
-                appContext.registerReceiver(stateReceiver, IntentFilter(ACTION_STATE))
-            }
+            com.shilapi.xcertplay.platform.BroadcastReceivers.register(
+                appContext, stateReceiver, IntentFilter(ACTION_STATE), exported = true,
+            )
         }.isSuccess
         if (registered) receiver = stateReceiver
         else log("car Bluetooth music: can't watch the link; it is dropped once per session start only")

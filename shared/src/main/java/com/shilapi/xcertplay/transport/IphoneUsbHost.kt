@@ -389,10 +389,8 @@ class IphoneUsbHost(
         }
         if (guarded) {
             UsbPermissionBroadcast.register(appContext, receiver, filter)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            appContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
-            appContext.registerReceiver(receiver, filter)
+            com.shilapi.xcertplay.platform.BroadcastReceivers.register(appContext, receiver, filter, exported = false)
         }
         val registered = AtomicBoolean(true)
         return Closeable {

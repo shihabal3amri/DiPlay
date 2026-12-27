@@ -451,7 +451,6 @@ internal class BufferedAudioStream(
         }
 
         private fun u32(bytes: ByteArray, offset: Int): Long =
-            ((bytes[offset].toLong() and 0xff) shl 24) or ((bytes[offset + 1].toLong() and 0xff) shl 16) or
-                ((bytes[offset + 2].toLong() and 0xff) shl 8) or (bytes[offset + 3].toLong() and 0xff)
+            com.shilapi.xcertplay.io.BinaryEncoding.readU32BeLong(bytes, offset)
     }
 }

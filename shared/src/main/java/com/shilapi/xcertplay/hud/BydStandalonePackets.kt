@@ -71,7 +71,8 @@ object BydStandalonePackets {
         }
         return packet.toHex()
     }
-    private fun ByteArray.toHex(): String = joinToString(",") { "%02X".format(it.toInt() and 255) }
+    private fun ByteArray.toHex(): String =
+        com.shilapi.xcertplay.io.BinaryEncoding.toHex(this, uppercase = true, separator = ",")
 
     private fun record(feature: Int, value: Int): ByteArray = byteArrayOf(
         (feature ushr 24).toByte(), (feature ushr 16).toByte(),

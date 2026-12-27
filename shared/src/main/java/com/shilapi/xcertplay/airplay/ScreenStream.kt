@@ -197,7 +197,7 @@ class ScreenStream(
 }
 
 private fun ByteArray.hexPrefix(length: Int): String =
-    take(length).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    com.shilapi.xcertplay.io.BinaryEncoding.toHex(this, 0, length)
 
 /** Extracts the avcC/hvcC codec-data record from a VideoConfig payload. */
 object ScreenCodec {
@@ -271,7 +271,7 @@ object ScreenCodec {
     }
 
     private fun readU16Be(source: ByteArray, offset: Int): Int =
-        ((source[offset].toInt() and 0xff) shl 8) or (source[offset + 1].toInt() and 0xff)
+        com.shilapi.xcertplay.io.BinaryEncoding.readU16Be(source, offset)
 
     const val TAG_SIZE = 16
 }
@@ -284,13 +284,7 @@ private fun ByteArray.startsWithStartCode(): Boolean =
         this[3] == 1.toByte()
 
 private fun readU32Be(source: ByteArray, offset: Int): Int =
-    ((source[offset].toInt() and 0xff) shl 24) or
-        ((source[offset + 1].toInt() and 0xff) shl 16) or
-        ((source[offset + 2].toInt() and 0xff) shl 8) or
-        (source[offset + 3].toInt() and 0xff)
+    com.shilapi.xcertplay.io.BinaryEncoding.readU32Be(source, offset)
 
 private fun readU32Le(source: ByteArray, offset: Int): Int =
-    (source[offset].toInt() and 0xff) or
-        ((source[offset + 1].toInt() and 0xff) shl 8) or
-        ((source[offset + 2].toInt() and 0xff) shl 16) or
-        ((source[offset + 3].toInt() and 0xff) shl 24)
+    com.shilapi.xcertplay.io.BinaryEncoding.readU32Le(source, offset)

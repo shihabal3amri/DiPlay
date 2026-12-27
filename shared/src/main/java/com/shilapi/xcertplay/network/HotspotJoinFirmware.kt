@@ -15,13 +15,12 @@ internal object HotspotJoinFirmware {
     }
 
     fun current(): String? {
-        val get = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
         val properties = linkedMapOf(
             "api" to Build.VERSION.SDK_INT.toString(), "framework" to Build.FINGERPRINT,
             "incremental" to Build.VERSION.INCREMENTAL,
         )
         for (key in listOf("ro.vendor.build.fingerprint", "ro.vendor.build.version.incremental", "ro.bootimage.build.fingerprint"))
-            properties[key] = get.invoke(null, key) as String
+            properties[key] = com.shilapi.xcertplay.platform.AndroidSystemProperties.get(key)
         val modules = linkedMapOf<String, String>()
         for (path in listOf("/apex/com.android.wifi/javalib/framework-wifi.jar", "/system/framework/framework-wifi.jar")) {
             val file = File(path)
@@ -35,5 +34,5 @@ internal object HotspotJoinFirmware {
         }
         return identity(properties, modules)
     }
-    private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it.toInt() and 255) }
+    private fun hex(bytes: ByteArray) = com.shilapi.xcertplay.io.BinaryEncoding.toHex(bytes)
 }
