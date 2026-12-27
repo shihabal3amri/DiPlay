@@ -443,6 +443,7 @@
     <string name="token_optional">Token (tùy chọn)</string>
     <string name="transport_error_reconnecting">Lỗi truyền tải; đang kết nối lại</string>
     <string name="turn_on_bluetooth">Bật Bluetooth</string>
+    <string name="bluetooth_turn_on_now">Bật ngay</string>
     <string name="turn_on_bluetooth_in_the_head_unit_s_settings_to_connect">Bật Bluetooth trong cài đặt của hệ thống giải trí để kết nối.</string>
     <string name="turn_on_wi_fi_in_the_head_unit_s_settings_to_connect">Bật Wi-Fi trong cài đặt của hệ thống giải trí để kết nối.</string>
     <string name="turn_the_car_s_wi_fi_switch_on_allow_location_nearby_devic">Bật công tắc Wi-Fi của xe. Cho phép Vị trí / Thiết bị lân cận nếu được yêu cầu và bật Vị trí khi Android hỏi. Nếu phát bị giật, hãy thử điểm phát sóng tích hợp của xe ở 5 GHz.</string>

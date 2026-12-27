@@ -431,6 +431,7 @@
     <string name="token_optional">Belirteç (isteğe bağlı)</string>
     <string name="transport_error_reconnecting">Aktarım hatası; yeniden bağlanılıyor</string>
     <string name="turn_on_bluetooth">Bluetooth\'u aç</string>
+    <string name="bluetooth_turn_on_now">Şimdi aç</string>
     <string name="turn_on_bluetooth_in_the_head_unit_s_settings_to_connect">Bağlanmak için ana ünitenin ayarlarından Bluetooth\'u açın.</string>
     <string name="turn_on_wi_fi_in_the_head_unit_s_settings_to_connect">Bağlanmak için ana ünitenin ayarlarından Wi-Fi\'ı açın.</string>
     <string name="turn_the_car_s_wi_fi_switch_on_allow_location_nearby_devic">Aracın Wi-Fi anahtarını açın. İstenirse Konum / Yakındaki cihazlara izin verin ve Android sorduğunda Konum\'u etkinleştirin. Oynatma takılırsa 5 GHz\'de yerleşik araç erişim noktasını deneyin.</string>

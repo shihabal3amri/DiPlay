@@ -441,6 +441,7 @@
     <string name="token_optional">토큰(선택 사항)</string>
     <string name="transport_error_reconnecting">전송 오류; 다시 연결 중</string>
     <string name="turn_on_bluetooth">Bluetooth 켜기</string>
+    <string name="bluetooth_turn_on_now">지금 켜기</string>
     <string name="turn_on_bluetooth_in_the_head_unit_s_settings_to_connect">연결하려면 헤드 유닛 설정에서 Bluetooth를 켜세요.</string>
     <string name="turn_on_wi_fi_in_the_head_unit_s_settings_to_connect">연결하려면 헤드 유닛 설정에서 Wi-Fi를 켜세요.</string>
     <string name="turn_the_car_s_wi_fi_switch_on_allow_location_nearby_devic">차량의 Wi-Fi 스위치를 켜세요. 요청되면 위치/주변 기기 권한을 허용하고 Android가 요청하면 위치를 켜세요. 재생이 끊기면 차량 내장 핫스팟을 5 GHz로 사용해 보세요.</string>
