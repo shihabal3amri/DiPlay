@@ -30,6 +30,15 @@ internal object PlatformTetheringStart {
         },
     )
 
+    private val stopCandidates = listOf(
+        Candidate(arrayOf(Int::class.javaPrimitiveType!!, String::class.java)) {
+            _, packageName -> arrayOf(TETHERING_WIFI, packageName)
+        },
+        Candidate(arrayOf(Int::class.javaPrimitiveType!!)) {
+            _, _ -> arrayOf(TETHERING_WIFI)
+        },
+    )
+
     /**
      * The switch that relies on this call is offered on Android 8.0 to 10 only.
      *
@@ -44,7 +53,20 @@ internal object PlatformTetheringStart {
      */
     fun supported(sdk: Int = Build.VERSION.SDK_INT): Boolean = sdk in Build.VERSION_CODES.O..Build.VERSION_CODES.Q
 
-    fun start(context: Context, receiver: ResultReceiver, log: (String) -> Unit) {
+    fun start(context: Context, receiver: ResultReceiver, log: (String) -> Unit) =
+        call(context, "startTethering", "start", candidates, receiver, log)
+
+    fun stop(context: Context, log: (String) -> Unit) =
+        call(context, "stopTethering", "stop", stopCandidates, null, log)
+
+    private fun call(
+        context: Context,
+        methodName: String,
+        action: String,
+        callCandidates: List<Candidate>,
+        receiver: ResultReceiver?,
+        log: (String) -> Unit,
+    ) {
         val failures = mutableListOf<String>()
         fun attempt(): Boolean {
             val service = connectivityService(context, failures) ?: return false
@@ -53,16 +75,16 @@ internal object PlatformTetheringStart {
                     .onFailure { failures += "IConnectivityManager: ${describe(it)}" }.getOrNull(),
                 service.javaClass,
             )
-            return invoke(service, owners, candidates, receiver, context.packageName, failures, log)
+            return invoke(service, owners, methodName, action, callCandidates, receiver, context.packageName, failures, log)
         }
         if (attempt()) return
         // Android 9 and 10 may hide these non-SDK members from apps that target a newer SDK.
         if (Build.VERSION.SDK_INT in 28..29 && HiddenApiExemptions.add(HIDDEN_API_EXEMPTIONS)) {
-            log("car hotspot start: retrying with the hidden API exemption")
+            log("car hotspot $action: retrying with the hidden API exemption")
             if (attempt()) return
         }
-        log("car hotspot start unavailable: ${failures.joinToString("; ")}")
-        throw NoSuchMethodException("startTethering unavailable: ${failures.joinToString("; ")}")
+        log("car hotspot $action unavailable: ${failures.joinToString("; ")}")
+        throw NoSuchMethodException("$methodName unavailable: ${failures.joinToString("; ")}")
     }
 
     /**
@@ -77,11 +99,27 @@ internal object PlatformTetheringStart {
         packageName: String,
         failures: MutableList<String>,
         log: (String) -> Unit,
+    ): Boolean = invoke(service, owners, "startTethering", "start", candidates, receiver, packageName, failures, log)
+
+    /**
+     * Calls the first reachable tethering method. Returns false when none could be called; a call that
+     * reached the system and threw ([InvocationTargetException]) is reported and rethrown.
+     */
+    internal fun invoke(
+        service: Any,
+        owners: List<Class<*>>,
+        methodName: String,
+        action: String,
+        candidates: List<Candidate>,
+        receiver: Any?,
+        packageName: String,
+        failures: MutableList<String>,
+        log: (String) -> Unit,
     ): Boolean {
         for (owner in owners) for (candidate in candidates) {
-            val label = "${owner.name}.startTethering/${candidate.types.size}"
+            val label = "${owner.name}.$methodName/${candidate.types.size}"
             val method: Method = try {
-                owner.getMethod("startTethering", *candidate.types)
+                owner.getMethod(methodName, *candidate.types)
             } catch (error: ReflectiveOperationException) {
                 failures += "$label: ${describe(error)}"
                 continue
@@ -94,10 +132,10 @@ internal object PlatformTetheringStart {
                 try {
                     if (forceAccess) method.isAccessible = true
                     method.invoke(service, *arguments)
-                    log("car hotspot start: called $label${if (forceAccess) " (accessible)" else ""}")
+                    log("car hotspot $action: called $label${if (forceAccess) " (accessible)" else ""}")
                     return true
                 } catch (error: InvocationTargetException) {
-                    log("car hotspot start: $label rejected by the system: ${describe(error.targetException)}")
+                    log("car hotspot $action: $label rejected by the system: ${describe(error.targetException)}")
                     throw error
                 } catch (error: IllegalAccessException) {
                     failures += "$label${if (forceAccess) " (accessible)" else ""}: ${describe(error)}"

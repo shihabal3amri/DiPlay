@@ -2972,6 +2972,7 @@ class CarPlayController(
     private fun startWirelessHotspot(generation: Int): WirelessHotspotInfo {
         val readyDeadline = System.nanoTime() + WirelessStartupPolicy.HOTSPOT_READY_MILLIS * 1_000_000
         val hotspotMode = config.wirelessHotspotMode
+        var canRecoverStuckHotspot = false
         if (com.shilapi.xcertplay.network.CarHotspotSettings.shouldEnable(
                 appContext, config.transport == CarPlayTransport.WIRELESS, hotspotMode,
             )
@@ -2985,6 +2986,7 @@ class CarPlayController(
             )
             val manualFallback = result == com.shilapi.xcertplay.network.CarHotspotTethering.Result.UNSUPPORTED &&
                 com.shilapi.xcertplay.network.CarHotspotStatus.isEnabled(appContext) == null
+            canRecoverStuckHotspot = result == com.shilapi.xcertplay.network.CarHotspotTethering.Result.READY
             if (result != com.shilapi.xcertplay.network.CarHotspotTethering.Result.READY && !manualFallback) {
                 throw WirelessStartupException(
                     if (result == com.shilapi.xcertplay.network.CarHotspotTethering.Result.TIMED_OUT ||
@@ -3046,6 +3048,15 @@ class CarPlayController(
                 onDiagnostic = { debugLog("generation=$generation $it") },
                 isCancelled = { isStaleWirelessRun(generation) },
                 preferredInterface = config.manualHotspotInterface,
+                onStuckHotspot = if (canRecoverStuckHotspot) { remainingMillis ->
+                    com.shilapi.xcertplay.network.CarHotspotTethering.restart(
+                        appContext,
+                        isCancelled = { isStaleWirelessRun(generation) ||
+                            !com.shilapi.xcertplay.network.CarHotspotSettings.enabled(appContext) },
+                        timeoutMillis = remainingMillis,
+                        log = { debugLog("generation=$generation atNs=${System.nanoTime()} $it") },
+                    ) == com.shilapi.xcertplay.network.CarHotspotTethering.Result.READY
+                } else null,
             )
         }
         synchronized(wirelessResourceLock) {

@@ -34,6 +34,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowContextImpl
 
@@ -50,6 +51,7 @@ class CarHotspotFallbackTest {
         CarHotspotAdbGrantTest.WritePermission.allowed = true
         ApState.enabled = null
         ManualAttachment.starts = 0
+        ManualAttachment.lastOnStuckHotspot = null
     }
 
     @Test fun unreadableApStateAllowsManualAttachmentWithOrWithoutAutoStartup() {
@@ -57,6 +59,8 @@ class CarHotspotFallbackTest {
         for (optIn in listOf(false, true)) {
             CarHotspotSettings.setEnabled(app, optIn)
             controller().use { assertEquals(WirelessHotspotBackend.MANUAL_HOTSPOT, start(it).backend) }
+            assertNull("manual fallback must not attach stuck-hotspot recovery (optIn=$optIn)",
+                ManualAttachment.lastOnStuckHotspot)
         }
         assertEquals(2, ManualAttachment.starts)
     }
@@ -66,6 +70,17 @@ class CarHotspotFallbackTest {
         CarHotspotAdbGrantTest.WritePermission.allowed = false
         controller().use { assertEquals(WirelessHotspotBackend.MANUAL_HOTSPOT, start(it).backend) }
         assertEquals(1, ManualAttachment.starts)
+    }
+
+    @Test fun stuckHotspotRecoveryIsWiredOnlyWhenAutoEnableReturnedReady() {
+        ApState.enabled = true
+        CarHotspotSettings.setEnabled(app, true)
+        controller().use { assertEquals(WirelessHotspotBackend.MANUAL_HOTSPOT, start(it).backend) }
+        assertNotNull(ManualAttachment.lastOnStuckHotspot)
+
+        CarHotspotSettings.setEnabled(app, false)
+        controller().use { assertEquals(WirelessHotspotBackend.MANUAL_HOTSPOT, start(it).backend) }
+        assertNull(ManualAttachment.lastOnStuckHotspot)
     }
 
     @Test fun knownOffHotspotWithUnsupportedControlDoesNotFallBack() {
@@ -169,13 +184,22 @@ class CarHotspotFallbackTest {
 
     @Implements(ManualHotspotManager::class, isInAndroidSdk = false)
     class ManualAttachment {
+        @RealObject private lateinit var realManager: ManualHotspotManager
+
         @Implementation fun start(timeoutMillis: Long): WirelessHotspotInfo {
             starts++
+            lastOnStuckHotspot = ManualHotspotManager::class.java
+                .getDeclaredField("onStuckHotspot")
+                .apply { isAccessible = true }
+                .get(realManager)
             return WirelessHotspotInfo("Car hotspot", "12345678", Iap2WirelessSecurity.WPA_WPA2, 0,
                 null, null, "wlan1", InetAddress.getByName("192.0.2.1"), "auto", WirelessHotspotBackend.MANUAL_HOTSPOT)
         }
 
-        companion object { var starts = 0 }
+        companion object {
+            var starts = 0
+            var lastOnStuckHotspot: Any? = null
+        }
     }
 
     @Implements(ExistingWifiManager::class, isInAndroidSdk = false)

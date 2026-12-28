@@ -43,6 +43,7 @@ class ManualHotspotManager(
     private val onDiagnostic: (String) -> Unit = {},
     private val isCancelled: () -> Boolean = { false },
     private val preferredInterface: String? = null,
+    private val onStuckHotspot: ((remainingMillis: Long) -> Boolean)? = null,
 ) : WirelessHotspotManager {
     private val appContext = context.applicationContext
     private val interfaces = ManualHotspotInterfaces(appContext, onDiagnostic, preferredInterface)
@@ -115,6 +116,17 @@ class ManualHotspotManager(
             log = {},
             configuredInterface = preferredInterface,
             wifiServicePresent = wifiManager != null,
+            onStuckHotspot = onStuckHotspot?.let { recover ->
+                { remainingMillis ->
+                    if (closed || isCancelled()) {
+                        false
+                    } else {
+                        onDiagnostic("car hotspot: hotspot interface not ready after " +
+                            "${WirelessStartupPolicy.STUCK_HOTSPOT_RECOVERY_MILLIS}ms; restarting tethering")
+                        recover(remainingMillis)
+                    }
+                }
+            },
         ).await(timeoutMillis)
         confirmed = selected
         onDiagnostic("hotspot interface confirmed iface=${selected.name} index=${selected.index} atNs=${System.nanoTime()}")

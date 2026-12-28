@@ -238,4 +238,141 @@ class ManualHotspotReadinessTest {
         val error = notReady(null, withoutWifiService(iface("eth0")))
         assertNull(error.knownCause)
     }
+
+    @Test fun stuckHotspotWithNoTetheredInterfaceOrIpRestartsOnceAndRecovers() {
+        now = 0
+        var restarts = 0
+        var recovered = false
+        val observedRemaining = mutableListOf<Long>()
+        val selected = ManualHotspotReadiness(
+            sample = {
+                if (!recovered) {
+                    snapshot(iface(addresses = emptyList()), ap = emptySet()).copy(apEnabled = true, platformAp = emptySet())
+                } else {
+                    snapshot(iface(), ap = setOf("wlan0")).copy(apEnabled = true, platformAp = setOf("wlan0"))
+                }
+            },
+            cancelled = { false },
+            pause = { now += it },
+            nowMillis = { now },
+            onStuckHotspot = { remaining ->
+                restarts++
+                observedRemaining += remaining
+                recovered = true
+                now += 1_500L
+                true
+            },
+        ).await(15_000)
+        assertEquals("wlan0", selected.name)
+        assertEquals(1, restarts)
+        assertEquals(listOf(10_000L), observedRemaining)
+    }
+
+    @Test fun hotspotThatDropsOffWhileWaitingAlsoRecoversOnce() {
+        now = 0
+        var restarts = 0
+        var recovered = false
+        val selected = ManualHotspotReadiness(
+            sample = {
+                if (!recovered) snapshot(iface(), ap = setOf("wlan0")).copy(apEnabled = false, platformAp = setOf("wlan0"))
+                else snapshot(iface(), ap = setOf("wlan0")).copy(apEnabled = true, platformAp = setOf("wlan0"))
+            },
+            cancelled = { false },
+            pause = { now += it },
+            nowMillis = { now },
+            onStuckHotspot = { restarts++; recovered = true; true },
+        ).await(15_000)
+        assertEquals("wlan0", selected.name)
+        assertEquals(1, restarts)
+    }
+
+    @Test fun healthyHotspotReadyBeforeFiveSecondsNeverRestarts() {
+        now = 0
+        var restarts = 0
+        val selected = ManualHotspotReadiness(
+            sample = {
+                if (now < 4_250L) snapshot(iface(addresses = emptyList()), ap = emptySet()).copy(apEnabled = true)
+                else snapshot(iface(), ap = setOf("wlan0")).copy(apEnabled = true, platformAp = setOf("wlan0"))
+            },
+            cancelled = { false },
+            pause = { now += it },
+            nowMillis = { now },
+            onStuckHotspot = { restarts++; true },
+        ).await(15_000)
+        assertEquals("wlan0", selected.name)
+        assertEquals(0, restarts)
+        assertEquals(4_750L, now)
+    }
+
+    @Test fun stuckHotspotRecoveryRunsAtMostOnceAndExtendsDeadlineOnlyOnSuccess() {
+        now = 0
+        var restarts = 0
+        val failed = assertThrows(WirelessStartupException::class.java) {
+            ManualHotspotReadiness(
+                sample = { snapshot(iface(addresses = emptyList()), ap = emptySet()).copy(apEnabled = true) },
+                cancelled = { false },
+                pause = { now += it },
+                nowMillis = { now },
+                onStuckHotspot = { restarts++; now += 1_000L; false },
+            ).await(10_000)
+        }
+        assertEquals(WirelessStartupFailure.HOTSPOT_NOT_READY, failed.reason)
+        assertEquals(1, restarts)
+        assertEquals(10_000L, now)
+
+        now = 0
+        restarts = 0
+        val succeededStillBroken = assertThrows(WirelessStartupException::class.java) {
+            ManualHotspotReadiness(
+                sample = { snapshot(iface(addresses = emptyList()), ap = emptySet()).copy(apEnabled = true) },
+                cancelled = { false },
+                pause = { now += it },
+                nowMillis = { now },
+                onStuckHotspot = { restarts++; now += 3_000L; true },
+            ).await(10_000)
+        }
+        assertEquals(WirelessStartupFailure.HOTSPOT_NOT_READY, succeededStillBroken.reason)
+        assertEquals(1, restarts)
+        assertEquals(13_000L, now)
+    }
+
+    @Test fun stuckHotspotRecoverySkipsLowBudgetUnknownStateMissingWifiAndNonWirelessOverride() {
+        val stuck = snapshot(iface(addresses = emptyList()), ap = emptySet()).copy(apEnabled = true)
+        fun runGuard(timeout: Long = 15_000, sample: HotspotNetworkSnapshot = stuck, wifiPresent: Boolean = true,
+            override: String? = null): Int {
+            now = 0
+            var restarts = 0
+            assertThrows(WirelessStartupException::class.java) {
+                ManualHotspotReadiness(
+                    sample = { sample },
+                    cancelled = { false },
+                    pause = { now += it },
+                    nowMillis = { now },
+                    configuredInterface = override,
+                    wifiServicePresent = wifiPresent,
+                    onStuckHotspot = { restarts++; true },
+                ).await(timeout)
+            }
+            return restarts
+        }
+        assertEquals(0, runGuard(timeout = 8_000))
+        assertEquals(0, runGuard(sample = stuck.copy(apEnabled = null)))
+        assertEquals(0, runGuard(wifiPresent = false))
+        assertEquals(0, runGuard(override = "eth0.3"))
+        assertEquals(0, runGuard(override = "eth0.11"))
+    }
+
+    @Test fun cancellationDuringStuckHotspotRecoveryThrowsInterruptedIo() {
+        now = 0
+        var cancelled = false
+        assertThrows(InterruptedIOException::class.java) {
+            ManualHotspotReadiness(
+                sample = { snapshot(iface(addresses = emptyList()), ap = emptySet()).copy(apEnabled = true) },
+                cancelled = { cancelled },
+                pause = { now += it },
+                nowMillis = { now },
+                onStuckHotspot = { cancelled = true; true },
+            ).await(15_000)
+        }
+    }
 }
