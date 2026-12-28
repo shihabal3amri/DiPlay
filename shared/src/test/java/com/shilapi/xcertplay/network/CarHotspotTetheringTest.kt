@@ -226,6 +226,158 @@ class CarHotspotTetheringTest {
         assertEquals(1, calls.get())
     }
 
+    @Test fun restartWaitsForDisabledNotJustNotEnabledThenStartsAgain() {
+        val enabled = AtomicBoolean(true)
+        val disabled = AtomicBoolean(false)
+        val events = mutableListOf<String>()
+        val result = CarHotspotTethering.restart(
+            timeoutMillis = 1_500,
+            isCancelled = { false },
+            canWrite = { true },
+            isEnabled = { enabled.get() },
+            isDisabled = { disabled.get() },
+            stop = {
+                events += "stop"
+                // Simulates WIFI_AP_STATE_DISABLING: isEnabled is false, isDisabled is still false.
+                enabled.set(false)
+                thread {
+                    Thread.sleep(60)
+                    events += "disabled"
+                    disabled.set(true)
+                }
+            },
+            start = {
+                assertTrue("start must wait until isDisabled is true", disabled.get())
+                events += "start"
+                disabled.set(false)
+                enabled.set(true)
+            },
+            stopTimeoutMillis = 1_000,
+            settleMillis = 20,
+        )
+        assertEquals(Result.READY, result)
+        assertEquals(listOf("stop", "disabled", "start"), events)
+    }
+
+    @Test fun restartSkipsStopWhenAlreadyDisabled() {
+        var stopped = 0
+        var started = 0
+        val on = AtomicBoolean(false)
+        val result = CarHotspotTethering.restart(
+            timeoutMillis = 1_000,
+            isCancelled = { false },
+            canWrite = { true },
+            isEnabled = { on.get() },
+            isDisabled = { !on.get() },
+            stop = { stopped++ },
+            start = { started++; on.set(true) },
+            settleMillis = 0,
+        )
+        assertEquals(Result.READY, result)
+        assertEquals(0, stopped)
+        assertEquals(1, started)
+    }
+
+    @Test fun restartRequiresWritePermissionWithoutStopping() {
+        var stopped = 0
+        val result = CarHotspotTethering.restart(
+            timeoutMillis = 1_000,
+            isCancelled = { false },
+            canWrite = { false },
+            isEnabled = { true },
+            isDisabled = { false },
+            stop = { stopped++ },
+            start = { fail("Unexpected start") },
+            settleMillis = 0,
+        )
+        assertEquals(Result.PERMISSION_REQUIRED, result)
+        assertEquals(0, stopped)
+    }
+
+    @Test fun restartTimesOutWithoutStartingIfApNeverReachesDisabled() {
+        var started = 0
+        val result = CarHotspotTethering.restart(
+            timeoutMillis = 200,
+            isCancelled = { false },
+            canWrite = { true },
+            isEnabled = { false },
+            isDisabled = { false },
+            stop = {},
+            start = { started++ },
+            stopTimeoutMillis = 60,
+            settleMillis = 0,
+        )
+        assertEquals(Result.TIMED_OUT, result)
+        assertEquals(0, started)
+    }
+
+    @Test fun restartFallsBackToAdbWhenReflectionStopAndStartFail() {
+        var on = true
+        var stopFallbacks = 0
+        var startFallbacks = 0
+        val result = CarHotspotTethering.restart(
+            timeoutMillis = 1_000,
+            isCancelled = { false },
+            canWrite = { true },
+            isEnabled = { on },
+            isDisabled = { !on },
+            stopFallback = { stopFallbacks++; on = false; true },
+            startFallback = { startFallbacks++; on = true; true },
+            stop = { throw SecurityException("no stop") },
+            start = { throw NoSuchMethodException("no start") },
+            settleMillis = 0,
+        )
+        assertEquals(Result.READY, result)
+        assertEquals(1, stopFallbacks)
+        assertEquals(1, startFallbacks)
+    }
+
+    @Test fun restartReturnsUnsupportedWhenStateIsUnreadableAndNoFallbackRecovers() {
+        val result = CarHotspotTethering.restart(
+            timeoutMillis = 1_000,
+            isCancelled = { false },
+            canWrite = { true },
+            isEnabled = { null },
+            isDisabled = { null },
+            stopFallback = { false },
+            stop = { fail("Must not call reflection stop with unreadable state") },
+            start = { fail("Must not call reflection start") },
+            settleMillis = 0,
+        )
+        assertEquals(Result.UNSUPPORTED, result)
+    }
+
+    @Test fun restartRespectsCancellationDuringStopWaitAndSettle() {
+        var cancelled = false
+        var started = 0
+        assertEquals(Result.CANCELLED, CarHotspotTethering.restart(
+            timeoutMillis = 1_000,
+            isCancelled = { cancelled },
+            canWrite = { true },
+            isEnabled = { true },
+            isDisabled = { cancelled = true; false },
+            stop = {},
+            start = { started++ },
+            settleMillis = 0,
+        ))
+        assertEquals(0, started)
+
+        cancelled = false
+        assertEquals(Result.CANCELLED, CarHotspotTethering.restart(
+            timeoutMillis = 1_000,
+            isCancelled = { cancelled },
+            canWrite = { true },
+            isEnabled = { true },
+            isDisabled = { false },
+            stopFallback = { true },
+            stop = { throw NoSuchMethodException() },
+            start = { started++ },
+            settleMillis = 200,
+            log = { if ("starting again" in it) cancelled = true },
+        ))
+        assertEquals(0, started)
+    }
+
     private fun enable(
         canWrite: Boolean = true,
         state: () -> Boolean? = { false },

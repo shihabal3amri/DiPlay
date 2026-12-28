@@ -41,4 +41,27 @@ class CarHotspotStatusTest {
         assertNull(CarHotspotStatus.read({ null }, { null }, { sticky(null) }))
         assertNull(CarHotspotStatus.read({ null }, { null }, { throw SecurityException() }))
     }
+
+    @Test fun stateDisabledDistinguishesStoppedFromTransitioningStates() {
+        assertEquals(true, CarHotspotStatus.stateDisabled(11))
+        assertEquals(true, CarHotspotStatus.stateDisabled(14))
+        assertEquals(false, CarHotspotStatus.stateDisabled(10))
+        assertEquals(false, CarHotspotStatus.stateDisabled(12))
+        assertEquals(false, CarHotspotStatus.stateDisabled(13))
+        assertNull(CarHotspotStatus.stateDisabled(null))
+        assertNull(CarHotspotStatus.stateDisabled(99))
+    }
+
+    @Test fun readDisabledFallsBackToEnabledFlagAndTetheredStickyBroadcast() {
+        assertEquals(true, CarHotspotStatus.readDisabled({ 11 }, { true }, { sticky(13, 1) }))
+        assertEquals(false, CarHotspotStatus.readDisabled({ 10 }, { false }, { sticky(11, 1) }))
+        assertEquals(true, CarHotspotStatus.readDisabled({ throw SecurityException() }, { false }, { sticky(13, 1) }))
+        assertEquals(false, CarHotspotStatus.readDisabled({ null }, { true }, { sticky(11, 1) }))
+        assertEquals(true, CarHotspotStatus.readDisabled({ null }, { null }, { sticky(11, 1) }))
+        assertEquals(true, CarHotspotStatus.readDisabled({ null }, { null }, { sticky(14, 1) }))
+        assertEquals(false, CarHotspotStatus.readDisabled({ null }, { null }, { sticky(10, 1) }))
+        assertNull(CarHotspotStatus.readDisabled({ null }, { null }, { sticky(11, 2) }))
+        assertNull(CarHotspotStatus.readDisabled({ null }, { null }, { sticky(11, -1) }))
+        assertNull(CarHotspotStatus.readDisabled({ null }, { null }, { null }))
+    }
 }

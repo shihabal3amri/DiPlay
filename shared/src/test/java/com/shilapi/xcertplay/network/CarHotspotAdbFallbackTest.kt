@@ -178,4 +178,69 @@ class CarHotspotAdbFallbackTest {
         assertFalse(CarHotspotStartMain.accepted("result 12"))
         assertTrue(CarHotspotStartMain.accepted("requested"))
     }
+
+    @Test fun advertisedStopCommandsMatchOnlySupportedForms() {
+        assertNull(CarHotspotAdbFallback.advertisedStopCommand("connectivity", "Connectivity service commands:\n  help\n  stop wifi"))
+        assertEquals("cmd connectivity stop-tethering wifi",
+            CarHotspotAdbFallback.advertisedStopCommand("connectivity", "  stop-tethering wifi"))
+        assertEquals("cmd tethering stop-tethering wifi",
+            CarHotspotAdbFallback.advertisedStopCommand("tethering", "  stop-tethering <wifi|usb|bluetooth>"))
+        assertEquals("cmd tethering stop wifi",
+            CarHotspotAdbFallback.advertisedStopCommand("tethering", "  stop wifi [options]"))
+        assertNull(CarHotspotAdbFallback.advertisedStopCommand("tethering", "Unknown command: help"))
+    }
+
+    @Test fun apDisabledDistinguishesStoppedFromStartedAndTransitioning() {
+        assertEquals(true, CarHotspotAdbFallback.apDisabled("mWifiApState: 11"))
+        assertEquals(true, CarHotspotAdbFallback.apDisabled("mWifiApState: 14"))
+        assertEquals(false, CarHotspotAdbFallback.apDisabled("mWifiApState: 13"))
+        assertEquals(false, CarHotspotAdbFallback.apDisabled("mWifiApState: 10"))
+        assertEquals(false, CarHotspotAdbFallback.apDisabled("mWifiApState: 12"))
+        assertNull(CarHotspotAdbFallback.apDisabled("mWifiApState: 11\nmSoftApState: 13"))
+        val started = "--Dump of SoftApManager--\ncurrent StateMachine mode: StartedState\nmIfaceIsUp: true\nmMode: 1"
+        assertEquals(false, CarHotspotAdbFallback.apDisabled(started))
+        assertEquals(true, CarHotspotAdbFallback.apDisabled(started.replace("StartedState", "IdleState").replace("true", "false")))
+        assertNull(CarHotspotAdbFallback.apDisabled(started.replace("StartedState", "StoppingState")))
+        assertNull(CarHotspotAdbFallback.apDisabled("old log: $started"))
+    }
+
+    @Test fun adbStopRefusesUnreadableStateSkipsAlreadyDisabledAndWaitsForDisabled() {
+        val logs = mutableListOf<String>()
+        val commands = mutableListOf<String>()
+        assertFalse(CarHotspotAdbFallback.stop(deadline(), { false }, { null }, { null }, { cmd, _ ->
+            commands += cmd; null
+        }, { logs += it }))
+        assertEquals(listOf("dumpsys wifi"), commands)
+        assertEquals(listOf("car hotspot: ADB cannot read the AP state; not stopping it"), logs)
+
+        commands.clear()
+        assertTrue(CarHotspotAdbFallback.stop(deadline(), { false }, { false }, { true }, { cmd, _ ->
+            commands += cmd; fail("Already disabled"); null
+        }, {}))
+        assertTrue(commands.isEmpty())
+
+        var disabled = false
+        commands.clear(); logs.clear()
+        assertTrue(CarHotspotAdbFallback.stop(deadline(), { false }, { !disabled }, { disabled }, { cmd, _ ->
+            commands += cmd
+            if (cmd.endsWith("help")) "  stop-tethering wifi" else { disabled = true; "DIPLAY_HOTSPOT_EXIT:0" }
+        }, { logs += it }))
+        assertEquals("cmd connectivity help", commands.first())
+        assertTrue(commands.last().startsWith("cmd connectivity stop-tethering wifi"))
+        assertEquals("car hotspot: AP disabled state confirmed after local ADB stop request", logs.last())
+
+        disabled = false
+        val helper = CarHotspotStartMain.stopCommand("/data/app/diplay/base.apk")
+        commands.clear(); logs.clear()
+        assertTrue(CarHotspotAdbFallback.stop(deadline(), { false }, { !disabled }, { disabled }, { cmd, _ ->
+            commands += cmd
+            when {
+                cmd.endsWith("help") -> "Connectivity service commands:\n  help"
+                cmd == helper -> { disabled = true; "${CarHotspotStartMain.HEADER}|result 0" }
+                else -> null
+            }
+        }, { logs += it }, helper))
+        assertEquals(helper, commands.last())
+        assertEquals("car hotspot: AP disabled state confirmed after local ADB stop request", logs.last())
+    }
 }

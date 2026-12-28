@@ -103,4 +103,53 @@ class PlatformTetheringStartTest {
         // A bare "L" would exempt every class in the process, including CarPlay's own code paths.
         assertTrue(exemptions.all { it.startsWith("Landroid/") && it.length > "Landroid/".length })
     }
+
+    @Test
+    fun stopTetheringReachesInterfaceAndAccessibleProxyAndReportsErrors() {
+        val stopCandidate = PlatformTetheringStart.Candidate(
+            arrayOf(Int::class.javaPrimitiveType!!, String::class.java),
+        ) { _, packageName -> arrayOf(0, packageName) }
+
+        val proxy = fakeProxy()
+        val log = mutableListOf<String>()
+        assertTrue(PlatformTetheringStart.invoke(
+            proxy, listOf(FakeConnectivity::class.java, proxy.javaClass),
+            "stopTethering", "stop", listOf(stopCandidate), null, "com.example", mutableListOf(), log::add,
+        ))
+        assertEquals(listOf(listOf("stop", 0, "com.example")), fakeCalls(proxy))
+        assertTrue(log.single().contains("car hotspot stop: called"))
+        assertTrue(log.single().contains("FakeConnectivity.stopTethering/2"))
+
+        val proxyOnly = fakeProxy()
+        val proxyFailures = mutableListOf<String>()
+        val proxyLog = mutableListOf<String>()
+        assertTrue(PlatformTetheringStart.invoke(
+            proxyOnly, listOf(proxyOnly.javaClass),
+            "stopTethering", "stop", listOf(stopCandidate), null, "com.example", proxyFailures, proxyLog::add,
+        ))
+        assertEquals(listOf(listOf("stop", 0, "com.example")), fakeCalls(proxyOnly))
+        assertTrue(proxyFailures.single().contains("IllegalAccessException"))
+        assertTrue(proxyLog.single().endsWith("(accessible)"))
+
+        val missingFailures = mutableListOf<String>()
+        val wrong = PlatformTetheringStart.Candidate(arrayOf(Int::class.javaPrimitiveType!!)) { _, _ -> arrayOf(0) }
+        assertFalse(PlatformTetheringStart.invoke(
+            fakeProxy(), listOf(FakeConnectivity::class.java),
+            "stopTethering", "stop", listOf(wrong), null, "com.example", missingFailures, {},
+        ))
+        assertTrue(missingFailures.single().contains("NoSuchMethodException"))
+
+        val rejectedLog = mutableListOf<String>()
+        try {
+            PlatformTetheringStart.invoke(
+                fakeProxy(SecurityException("no stop")), listOf(FakeConnectivity::class.java),
+                "stopTethering", "stop", listOf(stopCandidate), null, "com.example", mutableListOf(), rejectedLog::add,
+            )
+            fail("System rejection must propagate")
+        } catch (error: InvocationTargetException) {
+            assertTrue(error.targetException is SecurityException)
+        }
+        assertTrue(rejectedLog.single().contains("car hotspot stop:"))
+        assertTrue(rejectedLog.single().contains("rejected by the system: SecurityException: no stop"))
+    }
 }

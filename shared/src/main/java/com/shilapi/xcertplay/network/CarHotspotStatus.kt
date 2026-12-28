@@ -30,7 +30,23 @@ object CarHotspotStatus {
         )
     }
 
+    /**
+     * True only when the Wi-Fi AP is fully stopped (DISABLED or FAILED), false when enabled or
+     * transitioning (DISABLING/ENABLING), or null when the firmware hides it.
+     */
+    fun isDisabled(context: Context): Boolean? {
+        val app = context.applicationContext
+        val wifi = app.getSystemService(WifiManager::class.java)
+        return readDisabled(
+            state = { wifi?.let { WifiManager::class.java.getMethod("getWifiApState").invoke(it) as? Int } },
+            enabled = { wifi?.let { WifiManager::class.java.getMethod("isWifiApEnabled").invoke(it) as? Boolean } },
+            sticky = { app.registerReceiver(null, IntentFilter(ACTION_WIFI_AP_STATE_CHANGED)) },
+        )
+    }
+
     internal fun stateEnabled(state: Int?): Boolean? = state?.takeIf { it in 10..14 }?.let { it == 13 }
+
+    internal fun stateDisabled(state: Int?): Boolean? = state?.takeIf { it in 10..14 }?.let { it == 11 || it == 14 }
 
     internal fun read(state: () -> Int?, enabled: () -> Boolean?, sticky: () -> Intent?): Boolean? {
         stateEnabled(runCatching(state).getOrNull())?.let { return it }
@@ -39,5 +55,14 @@ object CarHotspotStatus {
         // Local-only AP state says nothing about the car's tethered hotspot, including on multi-AP firmware.
         if (intent.hasExtra(EXTRA_WIFI_AP_MODE) && intent.getIntExtra(EXTRA_WIFI_AP_MODE, -1) != 1) return null
         return stateEnabled(intent.getIntExtra(EXTRA_WIFI_AP_STATE, -1))
+    }
+
+    internal fun readDisabled(state: () -> Int?, enabled: () -> Boolean?, sticky: () -> Intent?): Boolean? {
+        stateDisabled(runCatching(state).getOrNull())?.let { return it }
+        runCatching(enabled).getOrNull()?.let { return !it }
+        val intent = runCatching(sticky).getOrNull() ?: return null
+        // Local-only AP state says nothing about the car's tethered hotspot, including on multi-AP firmware.
+        if (intent.hasExtra(EXTRA_WIFI_AP_MODE) && intent.getIntExtra(EXTRA_WIFI_AP_MODE, -1) != 1) return null
+        return stateDisabled(intent.getIntExtra(EXTRA_WIFI_AP_STATE, -1))
     }
 }

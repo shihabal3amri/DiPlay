@@ -84,26 +84,67 @@ internal class ManualHotspotReadiness(
     private val configuredInterface: String? = null,
     /** False when Android has no Wi-Fi service (#294), which changes only what a timeout says. */
     private val wifiServicePresent: Boolean = true,
+    private val stuckRecoveryDelayMillis: Long = WirelessStartupPolicy.STUCK_HOTSPOT_RECOVERY_MILLIS,
+    private val minRecoveryBudgetMillis: Long = WirelessStartupPolicy.STUCK_HOTSPOT_MIN_BUDGET_MILLIS,
+    private val postRecoveryReadyMillis: Long = WirelessStartupPolicy.POST_RECOVERY_READY_MILLIS,
+    private val onStuckHotspot: ((remainingMillis: Long) -> Boolean)? = null,
 ) {
     fun await(timeoutMillis: Long): HotspotSelection {
-        val deadline = nowMillis() + timeoutMillis
+        var deadline = nowMillis() + timeoutMillis
         var previous: HotspotSelection? = null
         var stable = 0
         var last: HotspotNetworkSnapshot? = null
+        var unreadySince: Long? = null
+        var recoveryAttempted = false
         while (true) {
             if (cancelled()) throw InterruptedIOException("Hotspot readiness cancelled")
             if (nowMillis() >= deadline) throw notReady(last)
             last = sample()
             val selected = selectHotspotInterface(last, log)
             if (cancelled()) throw InterruptedIOException("Hotspot readiness cancelled")
-            stable = if (selected != null && previous?.sameAddress(selected) == true) stable + 1 else 1
-            previous = selected
-            if (selected != null && stable >= WirelessStartupPolicy.STABLE_SAMPLES && nowMillis() < deadline) {
-                log("hotspot interface confirmed iface=${selected.name} index=${selected.index} atMs=${nowMillis()}")
-                return selected
+            if (selected != null) {
+                unreadySince = null
+                stable = if (previous?.sameAddress(selected) == true) stable + 1 else 1
+                previous = selected
+                if (stable >= WirelessStartupPolicy.STABLE_SAMPLES && nowMillis() < deadline) {
+                    log("hotspot interface confirmed iface=${selected.name} index=${selected.index} atMs=${nowMillis()}")
+                    return selected
+                }
+            } else {
+                stable = 0
+                previous = null
+                if (!recoveryAttempted && onStuckHotspot != null) {
+                    if (!last.consistent) {
+                        // Ignore inconsistent samples while the default network is changing.
+                    } else if (canRecoverStuckHotspot(last)) {
+                        val now = nowMillis()
+                        val since = unreadySince ?: now.also { unreadySince = it }
+                        val remaining = deadline - now
+                        if (now - since >= stuckRecoveryDelayMillis && remaining >= minRecoveryBudgetMillis) {
+                            recoveryAttempted = true
+                            unreadySince = null
+                            log("hotspot stuck without ready interface for ${now - since}ms; restarting tethering")
+                            val restarted = onStuckHotspot.invoke(remaining)
+                            if (cancelled()) throw InterruptedIOException("Hotspot readiness cancelled")
+                            if (restarted && postRecoveryReadyMillis > 0) {
+                                deadline = maxOf(deadline, nowMillis() + postRecoveryReadyMillis)
+                            }
+                            continue
+                        }
+                    } else {
+                        unreadySince = null
+                    }
+                }
             }
             pause(minOf(WirelessStartupPolicy.INTERFACE_POLL_MILLIS, (deadline - nowMillis()).coerceAtLeast(1)))
         }
+    }
+
+    private fun canRecoverStuckHotspot(snapshot: HotspotNetworkSnapshot): Boolean {
+        if (!wifiServicePresent) return false
+        val explicit = configuredInterface?.trim()?.takeIf { it.isNotEmpty() }
+        if (explicit != null && !wirelessInterfaceName(explicit)) return false
+        return snapshot.apEnabled == true || snapshot.apEnabled == false
     }
 
     private fun notReady(last: HotspotNetworkSnapshot?): WirelessStartupException {

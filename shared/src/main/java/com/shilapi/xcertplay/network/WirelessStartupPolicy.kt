@@ -17,6 +17,9 @@ object WirelessStartupPolicy {
     const val SETUP_SESSION_WAIT_MILLIS = 5_000L
     const val MAX_STARTUP_RETRIES = 5
     const val STABLE_SESSION_MILLIS = 60_000L
+    const val STUCK_HOTSPOT_RECOVERY_MILLIS = 5_000L
+    const val STUCK_HOTSPOT_MIN_BUDGET_MILLIS = 4_000L
+    const val POST_RECOVERY_READY_MILLIS = 5_000L
 }
 
 enum class WirelessStartupFailure {

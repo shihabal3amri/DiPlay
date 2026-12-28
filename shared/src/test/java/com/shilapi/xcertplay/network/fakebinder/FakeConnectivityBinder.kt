@@ -3,6 +3,7 @@ package com.shilapi.xcertplay.network.fakebinder
 /** Shaped like IConnectivityManager: a public interface implemented by a non-public proxy class. */
 interface FakeConnectivity {
     fun startTethering(type: Int, receiver: Any?, showProvisioningUi: Boolean, callerPackage: String)
+    fun stopTethering(type: Int, callerPackage: String)
 }
 
 /** Like IConnectivityManager.Stub.Proxy, this class is not public; the JVM refuses its methods through it. */
@@ -12,6 +13,11 @@ private class FakeProxy(private val reject: Throwable? = null) : FakeConnectivit
     override fun startTethering(type: Int, receiver: Any?, showProvisioningUi: Boolean, callerPackage: String) {
         reject?.let { throw it }
         calls += listOf(type, receiver, showProvisioningUi, callerPackage)
+    }
+
+    override fun stopTethering(type: Int, callerPackage: String) {
+        reject?.let { throw it }
+        calls += listOf("stop", type, callerPackage)
     }
 }
 
