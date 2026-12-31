@@ -72,8 +72,13 @@ class ChooseIphoneBluetoothDialogTest {
         assertTrue(shown.toString(), screen.getString(R.string.bluetooth_cannot_open_connections) in shown)
         assertFalse(shown.toString(), screen.getString(R.string.turn_on_bluetooth) in shown)
         assertFalse(shown.toString(), screen.getString(R.string.enable_the_car_s_bluetooth_and_pair_your_iphone_first) in shown)
-        assertEquals(screen.getString(R.string.got_it), dialog.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
-        assertEquals(View.GONE, dialog.getButton(AlertDialog.BUTTON_NEGATIVE).visibility)
+        // The unavailable-adapter dialog now offers all three recovery actions.
+        assertEquals(screen.getString(R.string.connect_with_usb), dialog.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+        assertEquals(screen.getString(R.string.open_bluetooth), dialog.getButton(AlertDialog.BUTTON_NEUTRAL).text.toString())
+        assertEquals(screen.getString(R.string.save_diagnostic_report), dialog.getButton(AlertDialog.BUTTON_NEGATIVE).text.toString())
+        assertEquals(View.VISIBLE, dialog.getButton(AlertDialog.BUTTON_POSITIVE).visibility)
+        assertEquals(View.VISIBLE, dialog.getButton(AlertDialog.BUTTON_NEUTRAL).visibility)
+        assertEquals(View.VISIBLE, dialog.getButton(AlertDialog.BUTTON_NEGATIVE).visibility)
     }
 
     @Test fun bluetoothThatIsOffIsAskedForAsBefore() {
