@@ -1,0 +1,53 @@
+name: Deploy DiPlay update site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-diplay-update-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    env:
+      UPDATE_API_BASE: ${{ vars.UPDATE_API_BASE }}
+      PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+      ASSET_BASE_URL: ${{ vars.ASSET_BASE_URL }}
+      KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            update-service/package-lock.json
+            update-service/site/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci --prefix update-service
+          npm ci --prefix update-service/site
+
+      - name: Check update-service
+        run: |
+          npm --prefix update-service test
+          npm --prefix update-service run typecheck
+
+      - name: Deploy Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: npm --prefix update-service run deploy
+
+      - name: Submit sitemap URLs to Baidu
+        env:
+          BAIDU_PUSH_TOKEN: ${{ secrets.BAIDU_PUSH_TOKEN }}
+        run: node update-service/scripts/push-baidu.mjs

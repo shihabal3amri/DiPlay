@@ -1,0 +1,60 @@
+name: Back up release history to GitHub Releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the plan without creating releases or uploading assets
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: release
+    env:
+      KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: update-service/package-lock.json
+
+      - name: Back up release history
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          node update-service/scripts/backup-github.mjs \
+            --app diplay --platform android --channels stable,beta,alpha \
+            --repository "$GITHUB_REPOSITORY" "${args[@]}"
+          node update-service/scripts/backup-github.mjs \
+            --app installer --platform android --channels stable --tag-prefix installer-v \
+            --repository "$GITHUB_REPOSITORY" "${args[@]}"
+
+      - name: Install update-service dependencies
+        run: npm ci --prefix update-service
+
+      - name: Prune old KV releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node update-service/scripts/prune-kv.mjs --dry-run
+          else
+            node update-service/scripts/prune-kv.mjs
+          fi
