@@ -390,12 +390,12 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
                 group(30) {
                     u16(0, 42)
                     string(1, "RouteGuidance")
-                    // Without these limits the iPhone may omit road names from 0x5201/0x5202.
+                    // Missing limits can make the iPhone omit road names, maneuver text, or lane guidance.
                     u16(2, 64) // MaxCurrentRoadNameLength
+                    u16(3, 64) // MaxDestinationNameLength
                     u16(4, 64) // MaxAfterManeuverRoadNameLength
-                    u16(6, 8)
-                    // The iPhone only sends 0x5204 lane guidance when the accessory says it can
-                    // store it; without these two it stays silent and no lane data arrives at all.
+                    u16(5, 128) // MaxManeuverDescriptionLength
+                    u16(6, 8) // MaxGuidanceManeuverCapacity
                     u16(7, 64) // MaxLaneGuidanceDescriptionLength
                     u16(8, 8) // MaxLaneGuidanceStorageCapacity
                 }

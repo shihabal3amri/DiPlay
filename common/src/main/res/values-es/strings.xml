@@ -81,10 +81,10 @@
     <string name="status_attaching_ncm">Conectando la red NCM/AirPlay</string>
     <string name="status_failed">Error: %1$s</string>
     <string name="msg_car_hotspot_off">El punto de acceso del coche «%1$s» está apagado. Actívalo en la configuración del coche antes de conectarte.</string>
-    <string name="home_public_preview">VISTA PREVIA PÚBLICA\u0020·\u0020%1$s</string>
+
     <string name="choose_iphone_prefix">Elegir iPhone ·\u0020</string>
     <string name="audio_saved_value">Guardado: %1$d</string>
-    <string name="about_public_preview_prefix">Vista previa\u0020·\u0020%1$s</string>
+
     <string name="msg_car_hotspot_connect">DiPlay se conecta a través del punto de acceso del coche «%1$s». Actívalo en la configuración del coche y luego conéctate.</string>
     <string name="edit_saved_hotspot_prefix">Editar punto de acceso guardado ·\u0020</string>
     <string name="cluster_adb_multi_device">Si ADB lista varios dispositivos, usa adb -s &lt;car-device-ID&gt; shell appops set %1$s GET_USAGE_STATS allow. Encuentra el ID con adb devices.</string>
@@ -791,7 +791,7 @@
     <string name="update_latest_version">Última versión disponible: %1$s</string>
     <string name="update_release_notes">Notas de la versión:</string>
     <string name="update_no_release_notes">No hay notas de la versión disponibles.</string>
-    <string name="update_no_internet">DiPlay no pudo conectarse a GitHub. Comprueba la conexión a Internet e inténtalo de nuevo.</string>
+    <string name="update_no_internet">DiPlay no pudo conectarse a el servicio de actualizaciones. Comprueba la conexión a Internet e inténtalo de nuevo.</string>
     <string name="backup_title">Copia de seguridad de ajustes</string>
     <string name="backup_open">Copiar o restaurar en un teléfono</string>
     <string name="backup_open_description">Muestra un código QR para exportar o importar los ajustes de DiPlay desde el navegador de un teléfono en la misma red. El servicio se detiene al salir de la página.</string>

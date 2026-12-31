@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay.transport
 
+import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
@@ -36,6 +37,10 @@ class NcmUsbBridge internal constructor(
 ) : Closeable {
     private val descriptorMac = descriptorHostMac?.copyOf()
     val hostMac: ByteArray? get() = descriptorMac?.copyOf()
+    val inputPacketSize: Int get() = inEndpoint.maxPacketSize.takeIf { it > 0 } ?: USB_PACKET_SIZE
+    internal val usbFd: Int get() = connection.fileDescriptor
+    internal val inEndpointAddress: Int get() = inEndpoint.address
+    internal val outEndpointAddress: Int get() = outEndpoint.address
     private val stateLock = Any()
     private val readLock = Any()
     private val writeLock = ReentrantLock()
@@ -72,8 +77,19 @@ class NcmUsbBridge internal constructor(
     private val directReadBuffer = ByteBuffer.allocateDirect(READ_CHUNK_BYTES)
     private var readRequest: UsbRequest? = null
     private var readQueued = false
+    private class ReadSlot(val request: UsbRequest) {
+        val buffer: ByteBuffer = ByteBuffer.allocateDirect(READ_CHUNK_BYTES)
+        var queued = false
+        var queuedNs = 0L
+        var session = 0L
+    }
+    private val directReads = ArrayList<ReadSlot>(2)
+    private val directOrder = ArrayDeque<ReadSlot>(2)
+    private var receivePath: Boolean? = null // true = optimized, false = original
     private val readQueuePolicy = UsbReadQueuePolicy.forCurrentPlatform()
     private val readRequests = UsbRequestQueue(connection, "ncm-read-reaper")
+    private var writeDiagnosticBudget = 16
+    private val directWriteMetrics = LongArray(3)
     private val traffic = NcmTrafficCounter()
     private val linkStats = NcmLinkStats(onDiagnostic, nanoTime)
     private val bridgeOpenedAtNanos = nanoTime()
@@ -94,6 +110,155 @@ class NcmUsbBridge internal constructor(
     }
 
     /** Writes one Ethernet frame; false means the phone did not accept it before the timeout. */
+    enum class WriteFailure { NONE, TIMEOUT, DISCONNECTED, STALL, MEMORY, PARTIAL, UNKNOWN }
+    data class WriteResult(val transferred: Int, val expected: Int, val failure: WriteFailure,
+        val buildNs: Long, val writeNs: Long, val copyNs: Long = 0, val ioctlNs: Long = 0) {
+        val completed: Boolean get() = failure == WriteFailure.NONE
+    }
+    fun sendMeasured(frame: ByteArray, timeoutMillis: Int): WriteResult = sendBatchMeasured(listOf(frame), timeoutMillis)
+
+    fun sendBatchMeasured(frames: List<ByteArray>, timeoutMillis: Int): WriteResult = writeLock.withLock {
+        checkOpen()
+        require(timeoutMillis > 0)
+        val started = System.nanoTime()
+        val seq = synchronized(stateLock) { checkOpenLocked(); sequence.also { sequence = (sequence + 1) and 0xffff } }
+        val block = Ntb16Codec.buildBatch(frames, seq)
+        val writing = System.nanoTime()
+        val native = com.shilapi.xcertplay.pioneer.PioneerUsbPolicy.matchesDevice()
+        // Use upstream's short startup wait for both framework and native writes. Keep the old
+        // native caller-timeout alternative in source, disabled until comparative evidence exists.
+        val legacyNativeWait = native && com.shilapi.xcertplay.pioneer.LocalConnectionExperiments.NATIVE_LONG_INITIAL_WRITE
+        val writeTimeout = if (!legacyNativeWait && !bulkOutAccepted)
+            minOf(timeoutMillis, NOT_READY_WRITE_TIMEOUT_MILLIS) else timeoutMillis
+        val detail = if (native && com.shilapi.xcertplay.pioneer.PioneerDiagnostics.enabled)
+            com.shilapi.xcertplay.pioneer.PioneerUsbNative.bulkWriteMeasured(connection.fileDescriptor, outEndpoint.address, block, writeTimeout) else null
+        val transferred = detail?.get(0)?.toInt() ?: if (native)
+            com.shilapi.xcertplay.pioneer.PioneerUsbNative.bulkWrite(connection.fileDescriptor, outEndpoint.address, block, writeTimeout)
+        else connection.bulkTransfer(outEndpoint, block, block.size, writeTimeout)
+        val classification = when {
+            transferred == block.size -> WriteFailure.NONE
+            transferred > 0 -> WriteFailure.PARTIAL
+            transferred == -110 || transferred == 0 -> WriteFailure.TIMEOUT
+            transferred == -19 || transferred == -9 || transferred == -108 -> WriteFailure.DISCONNECTED
+            transferred == -32 -> WriteFailure.STALL
+            transferred == -12 -> WriteFailure.MEMORY
+            else -> WriteFailure.UNKNOWN // Android -1 does not expose errno.
+        }
+        if (transferred <= 0) {
+            if (!bulkOutAccepted) notReadyFrames += frames.size
+            if (!loggedWriteTimeout) {
+                loggedWriteTimeout = true
+                Log.i(IphoneCarPlayConfiguration.TAG, "ncm bulk-out not ready; retaining bridge for retry")
+            }
+        } else {
+            if (!bulkOutAccepted) {
+                bulkOutAccepted = true
+                runCatching { onDiagnostic("NCM bulk-out ready after $notReadyFrames unaccepted frames") }
+            }
+            if (loggedWriteTimeout) {
+                loggedWriteTimeout = false
+                Log.i(IphoneCarPlayConfiguration.TAG, "ncm bulk-out became ready")
+            }
+        }
+        frames.forEach { traffic.sent(it, classification == WriteFailure.NONE) }
+        if (native && writeDiagnosticBudget-- > 0) runCatching { onDiagnostic(
+            "NCM_TX transferred=$transferred expected=${block.size} frames=${frames.size} frameBytes=${frames.sumOf { it.size }} timeoutMs=$writeTimeout failure=$classification") }
+        WriteResult(transferred, block.size, classification, writing - started, System.nanoTime() - writing, detail?.get(1) ?: 0, detail?.get(2) ?: 0)
+    }
+    /** Already assembled in Native; the pool owner retains the buffer through every write/retry. */
+    fun sendDirectNtbMeasured(buffer: ByteBuffer, length: Int, frameCount: Int, timeoutMillis: Int, assignSequence: Boolean = false): WriteResult = writeLock.withLock {
+        checkOpen()
+        require(buffer.isDirect && length in 28..16384 && length <= buffer.capacity() && frameCount in 1..16 && timeoutMillis > 0)
+        check(com.shilapi.xcertplay.pioneer.PioneerUsbPolicy.matchesDevice()) { "Optimized lwIP requires verified Pioneer USB" }
+        if (assignSequence) {
+            // VPN's RX NDP replies and TX packets have separate owners. Assign wire sequence
+            // here, under the shared writer lock, rather than in their competing builders.
+            buffer.put(6, sequence.toByte()); buffer.put(7, (sequence ushr 8).toByte())
+            sequence = (sequence + 1) and 0xffff
+        }
+        val timeout = if (!bulkOutAccepted) minOf(timeoutMillis, NOT_READY_WRITE_TIMEOUT_MILLIS) else timeoutMillis
+        val writing = System.nanoTime()
+        com.shilapi.xcertplay.pioneer.PioneerUsbNative.bulkWriteDirect(
+            connection.fileDescriptor, outEndpoint.address, buffer, length, timeout, directWriteMetrics)
+        val detail = directWriteMetrics
+        val transferred = detail[0].toInt()
+        val failure = when {
+            transferred == length -> WriteFailure.NONE
+            transferred > 0 -> WriteFailure.PARTIAL
+            transferred == -110 || transferred == 0 -> WriteFailure.TIMEOUT
+            transferred == -19 || transferred == -9 || transferred == -108 -> WriteFailure.DISCONNECTED
+            transferred == -32 -> WriteFailure.STALL
+            transferred == -12 -> WriteFailure.MEMORY
+            else -> WriteFailure.UNKNOWN
+        }
+        if (transferred <= 0 && !bulkOutAccepted) notReadyFrames += frameCount
+        if (transferred > 0 && !bulkOutAccepted) {
+            bulkOutAccepted = true
+            runCatching { onDiagnostic("NCM direct bulk-out ready after $notReadyFrames unaccepted frames") }
+        }
+        if (failure == WriteFailure.NONE) traffic.sentNative(frameCount)
+        if (writeDiagnosticBudget-- > 0) runCatching { onDiagnostic(
+            "NCM_TX_DIRECT transferred=$transferred expected=$length frames=$frameCount timeoutMs=$timeout failure=$failure") }
+        WriteResult(transferred, length, failure, 0, System.nanoTime() - writing, detail[1], detail[2])
+    }
+
+    /** Synchronous borrow of the USB DirectByteBuffer; consumer must copy/consume before returning. */
+    fun recvDirectChunk(
+        timeoutMillis: Long,
+        readSlots: Int = 2,
+        consume: (ByteBuffer, Int) -> Int,
+    ): Int? = synchronized(readLock) {
+        require(timeoutMillis > 0)
+        require(readSlots in 2..4) { "readSlots must be between 2 and 4" }
+        checkOpen()
+        selectReceivePath(true)
+        readPipelinedChunk(timeoutMillis, readSlots, consume)
+    }
+
+    /** Only the OUT endpoint; caller serializes with the single USB writer. */
+    fun recoverOutHalt(): Int = writeLock.withLock {
+        checkOpen()
+        com.shilapi.xcertplay.pioneer.PioneerUsbNative.clearHalt(connection.fileDescriptor, outEndpoint.address)
+    }
+    /** IN is quiesced/cancelled before alternate changes; no USB read races with this operation. */
+    fun rebuildDataInterface(): Boolean = synchronized(readLock) { writeLock.withLock rebuild@{
+        checkOpen()
+        val data = claimedInterfaces.firstOrNull { iface ->
+            (0 until iface.endpointCount).any { iface.getEndpoint(it).address == outEndpoint.address }
+        }
+            ?: return@rebuild false
+        if (!cancelReadsForRebuild()) return@rebuild false
+        val zero = com.shilapi.xcertplay.pioneer.PioneerUsbNative.setAlternate(connection.fileDescriptor, data.id, 0)
+        val one = if (zero == 0) com.shilapi.xcertplay.pioneer.PioneerUsbNative.setAlternate(connection.fileDescriptor, data.id, data.alternateSetting) else zero
+        runCatching { onDiagnostic("NCM_INTERFACE_REBUILD iface=${data.id} alt0=$zero alt1=$one") }
+        bufferedSize = 0; optionalShortPacketPad = false; frames.clear(); queuedBytes = 0
+        zero == 0 && one == 0
+    } }
+
+    /** Caller owns readLock; cancelled completions must be reaped before changing USB alt. */
+    private fun cancelReadsForRebuild(): Boolean {
+        synchronized(stateLock) {
+            readRequest?.cancel()
+            directReads.filter { it.queued }.forEach { it.request.cancel() }
+        }
+        while (directOrder.isNotEmpty()) {
+            try {
+                val completed = readRequests.await(500)
+                val expected = directOrder.firstOrNull { it.request === completed } ?: return false
+                directOrder.remove(expected)
+                expected.queued = false
+            } catch (_: Exception) { return false }
+        }
+        if (readQueued) {
+            try {
+                val completed = readRequests.await(500)
+                if (completed == null || completed !== readRequest) return false
+                readQueued = false
+            } catch (_: Exception) { return false }
+        }
+        return true
+    }
+
     fun send(frame: ByteArray, timeoutMillis: Int): Boolean = writeLock.withLock {
         sendLocked(frame, timeoutMillis)
     }
@@ -179,6 +344,7 @@ class NcmUsbBridge internal constructor(
         require(timeoutMillis > 0) { "timeoutMillis must be positive" }
         synchronized(readLock) {
             checkOpen()
+            selectReceivePath(false)
             if (frames.isNotEmpty()) return pollFrame()
 
             val deadline = System.nanoTime() + timeoutMillis * NANOS_PER_MILLISECOND
@@ -203,10 +369,10 @@ class NcmUsbBridge internal constructor(
             val requestToClose = synchronized(stateLock) {
                 if (closed) return
                 closed = true
-                readRequest
+                listOfNotNull(readRequest) + directReads.map { it.request }
             }
             // Wakes a reader blocked in requestWait(); it then observes the closed state.
-            runCatching { requestToClose?.cancel() }
+            requestToClose.forEach { runCatching { it.cancel() } }
             statusThread?.let(::endStatusThread)
             if (!bulkOutAccepted) reportLinkOpening(opened = false)
             for (usbInterface in claimedInterfaces.asReversed()) {
@@ -218,7 +384,7 @@ class NcmUsbBridge internal constructor(
             }
             readRequests.close()
             connection.close()
-            runCatching { requestToClose?.close() }
+            requestToClose.forEach { runCatching { it.close() } }
             val answered = directAdvertisements.get()
             if (answered > 0) runCatching { onDiagnostic("NCM directly answered USB neighbor solicitations=$answered") }
             runCatching { onDiagnostic(resyncTotals(resyncCount, resyncSkippedTotal, bulkInBytes)) }
@@ -266,7 +432,10 @@ class NcmUsbBridge internal constructor(
             val timeoutMillis =
                 if (linkOpenedAtNanos == null) STATUS_START_READ_TIMEOUT_MILLIS else STATUS_POLL_TIMEOUT_MILLIS
             val transferred = try {
-                connection.bulkTransfer(endpoint, buffer, length, timeoutMillis)
+                if (com.shilapi.xcertplay.pioneer.PioneerUsbPolicy.matchesDevice()) {
+                    com.shilapi.xcertplay.pioneer.PioneerUsbNative.readNotification(
+                        connection.fileDescriptor, endpoint.address, buffer, timeoutMillis)
+                } else connection.bulkTransfer(endpoint, buffer, length, timeoutMillis)
             } catch (_: RuntimeException) {
                 return
             }
@@ -431,6 +600,77 @@ class NcmUsbBridge internal constructor(
         return frame
     }
 
+    private fun selectReceivePath(direct: Boolean) {
+        check(receivePath == null || receivePath == direct) { "Cannot switch NCM receive paths within a connection" }
+        receivePath = direct
+    }
+
+    private fun queueDirect(slot: ReadSlot) {
+        // Caller holds stateLock: publication, queue and close are atomic.
+        checkOpenLocked()
+        slot.buffer.clear()
+        val result = readQueuePolicy.queue(slot.buffer, ::checkOpenLocked) { readRequests.queue(slot.request, it) }
+        if (!result.queued) throw failSession("NCM optimized read queue rejected api=${Build.VERSION.SDK_INT} " +
+            "endpoint=${describeUsbEndpoint(inEndpoint)} firstBytes=${result.firstBytes} fallbackBytes=${result.fallbackBytes}")
+        slot.queued = true
+        slot.queuedNs = System.nanoTime()
+        slot.session = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.sessionId
+        directOrder.addLast(slot)
+    }
+
+    private fun readPipelinedChunk(
+        timeoutMillis: Long,
+        readSlots: Int,
+        consume: (ByteBuffer, Int) -> Int,
+    ): Int? {
+        try {
+            synchronized(stateLock) {
+                checkOpenLocked()
+                while (directReads.size < readSlots) {
+                    val request = UsbRequest()
+                    if (!request.initialize(connection, inEndpoint)) {
+                        request.close()
+                        throw failSession("Android could not initialize optimized NCM read")
+                    }
+                    // Publish before submit so a failed second queue is still cancelled by close.
+                    val slot = ReadSlot(request)
+                    directReads.add(slot)
+                }
+                for (index in directReads.indices) {
+                    val slot = directReads[index]
+                    if (!slot.queued) queueDirect(slot)
+                }
+            }
+            val completed = try { readRequests.await(timeoutMillis) } catch (_: TimeoutException) { return null }
+                ?: throw failSession("Android returned no optimized NCM read request")
+            val slot = synchronized(stateLock) {
+                checkOpenLocked()
+                val expected = directOrder.peekFirst()
+                if (expected == null || completed !== expected.request)
+                    throw failSession("Android completed an unexpected/out-of-order optimized NCM request")
+                directOrder.removeFirst().also { it.queued = false }
+            }
+            val size = slot.buffer.position()
+            val started = System.nanoTime()
+            com.shilapi.xcertplay.pioneer.PioneerDiagnostics.record(slot.session,
+                "usb-rx-inflight-includes-idle", started - slot.queuedNs)
+            if (size > 0) {
+                slot.buffer.flip()
+                val count = consume(slot.buffer, size)
+                check(count >= 0) { "Optimized NCM parser failed rc=$count" }
+                traffic.receivedNative(count)
+            }
+            com.shilapi.xcertplay.pioneer.PioneerDiagnostics.record(slot.session,
+                "usb-rx-consume-with-next-submitted", System.nanoTime() - started)
+            synchronized(stateLock) { queueDirect(slot) }
+            return size.takeIf { it > 0 }
+        } catch (error: IphoneUsbException) {
+            throw error
+        } catch (error: RuntimeException) {
+            throw failSession("NCM optimized read failed", error)
+        }
+    }
+
     private fun readChunk(timeoutMillis: Long): Int? {
         checkOpen()
         var acceptedFallback: UsbReadQueueResult? = null
@@ -566,10 +806,39 @@ class NcmUsbBridge internal constructor(
             return null
         }
 
+        /**
+         * Builds the claim-failure verdict while the connection is still open, records it, and
+         * returns the exception that carries it. The claim uses `force`, so a refused claim after
+         * every retry is also a refused driver detach.
+         */
+        private fun claimFailure(
+            device: UsbDevice?,
+            connection: UsbDeviceConnection,
+            interfaceId: Int,
+            path: String,
+        ): IphoneUsbException {
+            val verdict = UsbVerdict.forUsbFailure(
+                device = device,
+                connection = connection,
+                claimInterfaceId = interfaceId,
+                targetConfiguration = device?.let { IphoneCarPlayConfiguration.find(it)?.id },
+                switchSucceeded = true,
+                detachAttempted = true,
+                detachFailures = listOf(interfaceId),
+            )
+            UsbSessionDiagnostics.recordVerdict(verdict)
+            UsbVerdict.captureSnapshot(device)?.let { UsbSessionDiagnostics.recordSnapshot(it.summary()) }
+            return IphoneUsbException.DeviceUnavailable(
+                "Android could not claim the $path interface $interfaceId; ${verdict.line}",
+            )
+        }
+
         /** Claims and activates the NCM control/data interfaces; owns the connection on success. */
         fun open(
             connection: UsbDeviceConnection,
             function: NcmFunctionDiscovery.NcmFunction,
+            device: UsbDevice? = null,
+            diagnosticClaim: ((UsbDeviceConnection, UsbInterface) -> Boolean)? = null,
             onDiagnostic: (String) -> Unit = {},
         ): NcmUsbBridge {
             val claimed = ArrayList<UsbInterface>(2)
@@ -583,7 +852,7 @@ class NcmUsbBridge internal constructor(
                 // same interface id, so it must be claimed once and switched with setInterface.
                 val sameInterface = function.control.id == function.data.id
                 val first = if (sameInterface) function.data else function.control
-                val firstClaimed = retryUsbSetup { connection.claimInterface(first, true) }
+                val firstClaimed = retryUsbSetup { diagnosticClaim?.invoke(connection, first) ?: connection.claimInterface(first, true) }
                 Log.i(
                     IphoneCarPlayConfiguration.TAG,
                     "claim iface=${first.id}/${first.alternateSetting} class=${first.interfaceClass}" +
@@ -591,13 +860,11 @@ class NcmUsbBridge internal constructor(
                         " attempts=${firstClaimed ?: USB_SETUP_ATTEMPTS}",
                 )
                 if (firstClaimed == null) {
-                    throw IphoneUsbException.DeviceUnavailable(
-                        "Android could not claim the NCM interface ${first.id}",
-                    )
+                    throw claimFailure(device, connection, first.id, "NCM")
                 }
                 claimed.add(first)
                 if (!sameInterface) {
-                    val dataClaimed = retryUsbSetup { connection.claimInterface(function.data, true) }
+                    val dataClaimed = retryUsbSetup { diagnosticClaim?.invoke(connection, function.data) ?: connection.claimInterface(function.data, true) }
                     Log.i(
                         IphoneCarPlayConfiguration.TAG,
                         "claim iface=${function.data.id}/${function.data.alternateSetting}" +
@@ -605,11 +872,35 @@ class NcmUsbBridge internal constructor(
                             " attempts=${dataClaimed ?: USB_SETUP_ATTEMPTS}",
                     )
                     if (dataClaimed == null) {
-                        throw IphoneUsbException.DeviceUnavailable(
-                            "Android could not claim the NCM data interface ${function.data.id}",
-                        )
+                        throw claimFailure(device, connection, function.data.id, "NCM data")
                     }
                     claimed.add(function.data)
+                }
+                if (com.shilapi.xcertplay.pioneer.PioneerUsbPolicy.matchesDevice()) {
+                    // Observe the NCM function's negotiated state before enabling data.
+                    val alt0 = com.shilapi.xcertplay.pioneer.PioneerUsbNative.setAlternate(
+                        connection.fileDescriptor, function.data.id, 0)
+                    val parameters = ByteArray(28)
+                    val got = connection.controlTransfer(0xa1, 0x80, 0, function.control.id,
+                        parameters, parameters.size, 1_000)
+                    val format = ByteArray(2)
+                    val formatRead = connection.controlTransfer(0xa1, 0x83, 0, function.control.id,
+                        format, format.size, 1_000)
+                    val inputSize = ByteArray(4)
+                    val inputRead = connection.controlTransfer(0xa1, 0x85, 0, function.control.id,
+                        inputSize, inputSize.size, 1_000)
+                    // Directed, broadcast, all-multicast: includes IPv6 neighbor discovery.
+                    val filter = connection.controlTransfer(0x21, 0x43, 0x0e, function.control.id,
+                        null, 0, 1_000)
+                    fun u16(bytes: ByteArray, offset: Int) =
+                        (bytes[offset].toInt() and 255) or ((bytes[offset + 1].toInt() and 255) shl 8)
+                    fun u32(bytes: ByteArray, offset: Int) =
+                        (u16(bytes, offset).toLong() or (u16(bytes, offset + 2).toLong() shl 16))
+                    onDiagnostic("NCM_CLASS_SETUP alt0=$alt0 paramsRc=$got formats=${u16(parameters, 2)} " +
+                        "inMax=${u32(parameters, 4)} outMax=${u32(parameters, 16)} " +
+                        "outDivisor=${u16(parameters, 20)} outRemainder=${u16(parameters, 22)} " +
+                        "outAlignment=${u16(parameters, 24)} formatRc=$formatRead format=${u16(format, 0)} " +
+                        "inputRc=$inputRead inputSize=${u32(inputSize, 0)} packetFilterRc=$filter")
                 }
                 val altSelected = retryUsbSetup { connection.setInterface(function.data) }
                 Log.i(
@@ -630,6 +921,8 @@ class NcmUsbBridge internal constructor(
                     connection,
                     function.bulkOut,
                     function.bulkIn,
+                    // Drain CDC notifications as in the working baseline; native polling avoids
+                    // pinning ART's heap during the target firmware's synchronous USB wait.
                     function.statusIn,
                     claimed,
                     descriptorHostMac,

@@ -133,9 +133,10 @@ class CarHotspotFallbackTest {
     }
 
     private fun start(controller: CarPlayController, generation: Int = 0): WirelessHotspotInfo {
-        val method = controller.javaClass.getDeclaredMethod("startWirelessHotspot", Int::class.javaPrimitiveType)
+        val method = controller.javaClass.getDeclaredMethod("startWirelessHotspot",
+            Int::class.javaPrimitiveType, java.lang.Long::class.java)
             .apply { isAccessible = true }
-        return try { method.invoke(controller, generation) as WirelessHotspotInfo }
+        return try { method.invoke(controller, generation, null) as WirelessHotspotInfo }
         catch (error: InvocationTargetException) { throw error.targetException }
     }
 

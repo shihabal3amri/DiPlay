@@ -43,12 +43,14 @@ class ManualHotspotManager(
     private val onDiagnostic: (String) -> Unit = {},
     private val isCancelled: () -> Boolean = { false },
     private val preferredInterface: String? = null,
+    private val camryProbeFastValidation: Boolean = false,
 ) : WirelessHotspotManager {
     private val appContext = context.applicationContext
     private val interfaces = ManualHotspotInterfaces(appContext, onDiagnostic, preferredInterface)
     private val waitLock = Object()
     private var confirmed: HotspotSelection? = null
     private var lastSampleLog = emptyList<String>()
+    private var fastValidationLogged = false
     // Null when this Android has no Wi-Fi service (#294); see the class comment.
     private val wifiManager: WifiManager? = appContext.getSystemService(WifiManager::class.java)
     private val expectedSsid = ssid
@@ -185,12 +187,60 @@ class ManualHotspotManager(
         val expected = confirmed ?: throw WirelessStartupException(
             WirelessStartupFailure.HOTSPOT_NOT_READY, "Hotspot network is not ready",
         )
-        val current = selectHotspotInterface(interfaces.sample(), onDiagnostic)
+        val useFastValidation = camryProbeFastValidation &&
+            preferredInterface == "bcm1" && expected.name == "bcm1"
+        if (useFastValidation && validateCamryInterface(expected)) return
+        val messages = mutableListOf<String>()
+        val diagnostic: (String) -> Unit = { message: String ->
+            if (useFastValidation) {
+                messages.add(message)
+            } else {
+                onDiagnostic(message)
+            }
+            Unit
+        }
+        val current = selectHotspotInterface(interfaces.sample(), diagnostic)
         if (closed || isCancelled() || current == null || !expected.sameAddress(current)) {
+            messages.forEach(onDiagnostic)
             throw WirelessStartupException(WirelessStartupFailure.HOTSPOT_NOT_READY,
                 "Hotspot interface or address changed before publication")
         }
     }
+
+    // Probe-only: initial selection still requires the full stable-sample/ownership checks.
+    // An unobservable AP state falls back to the generic validation, never to assumed readiness.
+    private fun validateCamryInterface(expected: HotspotSelection): Boolean {
+        fun requireReady(ready: Boolean) {
+            if (!ready || closed || isCancelled()) {
+                throw WirelessStartupException(WirelessStartupFailure.HOTSPOT_NOT_READY,
+                    "Hotspot AP, interface or address changed before publication")
+            }
+        }
+        requireReady(true)
+        val before = readApState() ?: return false
+        requireReady(before == 13)
+        val unchanged = runCatching {
+            val network = NetworkInterface.getByName(expected.name)
+            network != null && network.index == expected.index && network.isUp &&
+                Collections.list(network.inetAddresses).any { address ->
+                    expected.sameAddress(HotspotSelection(network.name, network.index, address))
+                }
+        }.getOrDefault(false)
+        requireReady(unchanged)
+        if (!fastValidationLogged) {
+            fastValidationLogged = true
+            onDiagnostic("Camry probe fast validation iface=bcm1 index=${expected.index}; checking selected IP and system AP state")
+        }
+        requireReady(true)
+        val after = readApState() ?: return false
+        requireReady(after == 13)
+        return true
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun readApState(): Int? = runCatching {
+        (wifiManager?.javaClass?.getMethod("getWifiApState")?.invoke(wifiManager) as? Number)?.toInt()
+    }.getOrNull()
 
     override fun close() {
         closed = true
@@ -429,7 +479,7 @@ object ManualHotspotLines {
 }
 
 private fun detailsDiffer(message: String) = WirelessStartupException(
-    WirelessStartupFailure.HOTSPOT_CONFIGURATION, message, ConnectionFailureCause.CAR_HOTSPOT_DETAILS_DIFFER,
+    WirelessStartupFailure.HOTSPOT_CONFIGURATION, message, knownCause = ConnectionFailureCause.CAR_HOTSPOT_DETAILS_DIFFER,
 )
 
 private fun ManualHotspotSecurity.toIap2Security(): Iap2WirelessSecurity = when (this) {

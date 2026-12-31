@@ -29,6 +29,7 @@ internal class BufferedAudioStream(
     private val nanoTime: () -> Long = System::nanoTime,
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
     private val expectedPeer: InetAddress = InetAddress.getLoopbackAddress(),
+    private val bindAddress: InetAddress? = null,
 ) : Closeable {
     internal class Frame(val sequence: Int, val timestamp: Long, val rtp: ByteArray)
 
@@ -38,7 +39,10 @@ internal class BufferedAudioStream(
     private var cleanupStarted = false // guarded by lock; permits reentrant close without recursion
     @Volatile internal var outputCleanupComplete = false
         private set
-    private val server = ServerSocket(0)
+    private val server = if (bindAddress == null) ServerSocket(0) else ServerSocket(0, 50, bindAddress)
+    private val portLease = try {
+        com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.registerPort(server.localPort, false)
+    } catch (error: Throwable) { server.close(); throw error }
     private val boundPort = server.localPort
     @Volatile private var client: Socket? = null
     private val lock = Object()
@@ -84,6 +88,7 @@ internal class BufferedAudioStream(
             accepted = socket
             // One stream has one TCP sender. Release the listening socket after ownership is set.
             server.close()
+            portLease.close() // Existing accepted TCP proxy remains alive.
             log("Buffered audio: connected")
             val input = DataInputStream(socket.getInputStream().buffered())
             var failures = 0
@@ -145,7 +150,9 @@ internal class BufferedAudioStream(
                 if (pacing) pause(pacedFrameMillis)
             }
         } catch (error: Exception) {
-            if (!closed.get()) log("Buffered audio: connection ended (${error.javaClass.simpleName})")
+            if (!closed.get()) {
+                log("Buffered audio: connection ended (${error.javaClass.simpleName})")
+            }
         } finally {
             runCatching { accepted?.close() }
             synchronized(lock) { if (client === accepted) client = null }
@@ -358,6 +365,7 @@ internal class BufferedAudioStream(
     override fun close() {
         closed.set(true)
         runCatching { server.close() }
+        runCatching { portLease.close() }
         synchronized(lock) {
             // A second external closer must wait for the first one's sink cleanup, rather
             // than return just because closed was set while a delivery callback was active.

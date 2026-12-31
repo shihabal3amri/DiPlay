@@ -11,6 +11,7 @@ import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.update.UpdateAvailability
 import com.shilapi.xcertplay.update.UpdateChecksums
 import com.shilapi.xcertplay.update.UpdateRelease
+import com.shilapi.xcertplay.update.UpdateLookupResult
 import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -66,13 +67,14 @@ class ManualUpdateUiTest {
         val activity = controller.get()
 
         val expectedRelease = UpdateRelease(
+            versionCode = 99000000L,
             tagName = "v99.0.0",
             apkName = "DiPlay-99.0.0.apk",
             apkUrl = "https://example.com/DiPlay.apk",
             checksumsUrl = "https://example.com/SHA256SUMS.txt",
             releaseNotes = "New features and performance improvements.",
         )
-        activity.latestReleaseSupplier = { expectedRelease }
+        activity.latestReleaseSupplier = { UpdateLookupResult.Available(expectedRelease) }
 
         openAboutCategory(activity)
 
@@ -81,7 +83,7 @@ class ManualUpdateUiTest {
 
         assertEquals("AVAILABLE", ReflectionHelpers.getField<Any>(activity, "updateStage").toString())
         assertEquals(expectedRelease, ReflectionHelpers.getField<UpdateRelease>(activity, "updateRelease"))
-        assertEquals(expectedRelease, UpdateAvailability.available(application, "0.1.0"))
+        assertEquals(expectedRelease, UpdateAvailability.available(application, 1L))
 
         val views = descendants(activity.window.decorView).filterIsInstance<TextView>().toList()
         assertTrue(views.any { it.text == activity.getString(R.string.update_latest_version, "v99.0.0") })
@@ -93,6 +95,7 @@ class ManualUpdateUiTest {
 
     @Test fun checkForUpdatesBehaviorallyClearsStaleAvailabilityWhenServerReturnsNull() {
         val staleRelease = UpdateRelease(
+            versionCode = 99000000L,
             tagName = "v99.0.0",
             apkName = "DiPlay-99.0.0.apk",
             apkUrl = "https://example.com/DiPlay.apk",
@@ -103,7 +106,7 @@ class ManualUpdateUiTest {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
 
-        activity.latestReleaseSupplier = { null }
+        activity.latestReleaseSupplier = { UpdateLookupResult.UpToDate() }
 
         openAboutCategory(activity)
         assertTrue(shows(activity, activity.getString(R.string.update_download)))
@@ -115,7 +118,7 @@ class ManualUpdateUiTest {
         assertEquals("UP_TO_DATE", stage(activity))
         assertNull(ReflectionHelpers.getField<UpdateRelease>(activity, "availableUpdate"))
         assertNull(ReflectionHelpers.getField<UpdateRelease>(activity, "updateRelease"))
-        assertNull(UpdateAvailability.available(application, installedVersion))
+        assertNull(UpdateAvailability.available(application, 1L))
 
         assertTrue(shows(activity, activity.getString(R.string.update_installed_version, installedVersion)))
         assertTrue(shows(activity, activity.getString(R.string.update_up_to_date)))
@@ -149,6 +152,7 @@ class ManualUpdateUiTest {
 
     @Test fun downloadUpdateBehaviorallyClearsAvailabilityWhenServerReturnsNullAndDoesNotDownload() {
         val cachedRelease = UpdateRelease(
+            versionCode = 99000000L,
             tagName = "v99.0.0",
             apkName = "DiPlay-99.0.0.apk",
             apkUrl = "https://example.com/DiPlay.apk",
@@ -159,7 +163,7 @@ class ManualUpdateUiTest {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
 
-        activity.latestReleaseSupplier = { null }
+        activity.latestReleaseSupplier = { UpdateLookupResult.UpToDate() }
 
         openAboutCategory(activity)
 
@@ -170,7 +174,7 @@ class ManualUpdateUiTest {
         assertEquals("UP_TO_DATE", stage(activity))
         assertNull(ReflectionHelpers.getField<UpdateRelease>(activity, "updateRelease"))
         assertNull(ReflectionHelpers.getField<UpdateRelease>(activity, "availableUpdate"))
-        assertNull(UpdateAvailability.available(application, installedVersion))
+        assertNull(UpdateAvailability.available(application, 1L))
 
         val views = descendants(activity.window.decorView).filterIsInstance<TextView>().toList()
         assertTrue(views.any { it.text == activity.getString(R.string.update_up_to_date) })
@@ -215,7 +219,7 @@ class ManualUpdateUiTest {
     @Test fun theUpToDateTextFollowsALanguageChange() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
-        activity.latestReleaseSupplier = { null }
+        activity.latestReleaseSupplier = { UpdateLookupResult.UpToDate() }
         openAboutCategory(activity)
         button(activity, R.string.update_check).performClick()
         waitForUpdateThreads()
@@ -253,7 +257,7 @@ class ManualUpdateUiTest {
         assertTrue(shows(activity, install))
         assertTrue(shows(activity, activity.getString(R.string.update_no_internet)))
 
-        activity.latestReleaseSupplier = { downloaded.copy(releaseNotes = "Same release, read again.") }
+        activity.latestReleaseSupplier = { UpdateLookupResult.Available(downloaded.copy(releaseNotes = "Same release, read again.")) }
         button(activity, R.string.update_check).performClick()
         waitForUpdateThreads()
 
@@ -270,7 +274,7 @@ class ManualUpdateUiTest {
         makeReady(activity, release())
         openAboutCategory(activity)
 
-        activity.latestReleaseSupplier = { newerRelease() }
+        activity.latestReleaseSupplier = { UpdateLookupResult.Available(newerRelease()) }
         button(activity, R.string.update_check).performClick()
         waitForUpdateThreads()
 
@@ -330,7 +334,7 @@ class ManualUpdateUiTest {
     @Test fun aReleaseFoundAfterAnUpToDateResultIsOffered() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
-        activity.latestReleaseSupplier = { null }
+        activity.latestReleaseSupplier = { UpdateLookupResult.UpToDate() }
         openAboutCategory(activity)
         button(activity, R.string.update_check).performClick()
         waitForUpdateThreads()
@@ -350,7 +354,7 @@ class ManualUpdateUiTest {
     @Test fun aWithdrawnReleaseIsNoLongerOffered() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
-        activity.latestReleaseSupplier = { release() }
+        activity.latestReleaseSupplier = { UpdateLookupResult.Available(release()) }
         openAboutCategory(activity)
         button(activity, R.string.update_check).performClick()
         waitForUpdateThreads()
@@ -368,7 +372,7 @@ class ManualUpdateUiTest {
         button(activity, R.string.update_check).performClick()
         waitForUpdateThreads()
         assertTrue(shows(activity, activity.getString(R.string.update_download)))
-        activity.latestReleaseSupplier = { null }
+        activity.latestReleaseSupplier = { UpdateLookupResult.UpToDate() }
         button(activity, R.string.update_check).performClick()
         waitForUpdateThreads()
         assertEquals("UP_TO_DATE", stage(activity))
@@ -404,10 +408,10 @@ class ManualUpdateUiTest {
         val deliver = CountDownLatch(1)
         serveUpdate(beforeApk = { requested.countDown(); deliver.await(10, TimeUnit.SECONDS) }) { served ->
             // The saved release is a day old; the lookup before the download finds a newer one.
-            UpdateAvailability.save(application, release().copy(tagName = "v98.0.0"))
+            UpdateAvailability.save(application, release().copy(versionCode = 98000000L, tagName = "v98.0.0"))
             val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
             val activity = controller.get()
-            activity.latestReleaseSupplier = { served }
+            activity.latestReleaseSupplier = { UpdateLookupResult.Available(served) }
             openAboutCategory(activity)
             assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v98.0.0")))
             button(activity, R.string.update_download).performClick()
@@ -416,7 +420,7 @@ class ManualUpdateUiTest {
 
             assertEquals("DOWNLOADING", stage(activity))
             assertTrue(shows(activity, activity.getString(R.string.update_latest_version, "v99.0.0")))
-            assertEquals(served, UpdateAvailability.available(application, "0.1.0"))
+            assertEquals(served, UpdateAvailability.available(application, 1L))
 
             deliver.countDown()
             waitForUpdateThreads()
@@ -437,7 +441,7 @@ class ManualUpdateUiTest {
         for (failing in listOf(false, true)) {
             val prepared = holdInstall(activity)
             button(activity, activity.getString(R.string.update_install, "v99.0.0")).performClick()
-            activity.latestReleaseSupplier = { if (failing) throw UnknownHostException("api.github.com") else release() }
+            activity.latestReleaseSupplier = { UpdateLookupResult.Available(if (failing) throw UnknownHostException("api.github.com") else release()) }
             button(activity, R.string.update_check).performClick()
             waitForUpdateThreads()
             assertEquals("READY", stage(activity))
@@ -458,7 +462,7 @@ class ManualUpdateUiTest {
 
         val prepared = holdInstall(activity)
         button(activity, activity.getString(R.string.update_install, "v99.0.0")).performClick()
-        activity.latestReleaseSupplier = { newerRelease() }
+        activity.latestReleaseSupplier = { UpdateLookupResult.Available(newerRelease()) }
         button(activity, R.string.update_check).performClick()
         waitForUpdateThreads()
         assertTrue(shows(activity, activity.getString(R.string.update_download)))
@@ -538,7 +542,7 @@ class ManualUpdateUiTest {
             UpdateAvailability.save(application, served)
             val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
             val activity = controller.get()
-            activity.latestReleaseSupplier = { served }
+            activity.latestReleaseSupplier = { UpdateLookupResult.Available(served) }
             openAboutCategory(activity)
 
             button(activity, R.string.update_download).performClick()
@@ -559,7 +563,7 @@ class ManualUpdateUiTest {
             UpdateAvailability.save(application, served)
             val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
             val activity = controller.get()
-            activity.latestReleaseSupplier = { served }
+            activity.latestReleaseSupplier = { UpdateLookupResult.Available(served) }
             openAboutCategory(activity)
             button(activity, R.string.update_download).performClick()
             assertTrue(requested.await(10, TimeUnit.SECONDS))
@@ -612,6 +616,7 @@ class ManualUpdateUiTest {
     }
 
     private fun release(notes: String = "") = UpdateRelease(
+        versionCode = 99000000L,
         tagName = "v99.0.0",
         apkName = "DiPlay-99.0.0.apk",
         apkUrl = "https://example.com/DiPlay.apk",
@@ -620,7 +625,7 @@ class ManualUpdateUiTest {
     )
 
     private fun newerRelease(notes: String = "") =
-        release(notes).copy(tagName = "v99.0.1", apkName = "DiPlay-99.0.1.apk")
+        release(notes).copy(versionCode = 99000001L, tagName = "v99.0.1", apkName = "DiPlay-99.0.1.apk")
 
     /** Gives the ready download a public copy with the same bytes and holds the check of that copy. */
     private fun holdInstall(activity: DiPlayActivity): List<Runnable> {
@@ -660,7 +665,7 @@ class ManualUpdateUiTest {
 
     private fun waitForUpdateThreads(name: String = "diplay-update-") {
         Thread.getAllStackTraces().keys
-            .filter { it.name.startsWith(name) }
+            .filter { it.name.startsWith(name) && it.name != "diplay-update-maintenance" }
             .forEach { runCatching { it.join(10_000) } }
         org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
     }

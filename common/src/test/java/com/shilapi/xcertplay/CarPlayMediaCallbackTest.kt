@@ -199,6 +199,23 @@ class CarPlayMediaCallbackTest {
     }
 
     @Test
+    fun palOwnsOnlyHardwareTrackKeysDuringTheVehicleSession() {
+        var active = true
+        val media = CarPlayMediaCallback(vehicleOwnsTrackKeys = { active }) { index, _ -> sent += index }
+        for (key in listOf(KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS)) {
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                org.junit.Assert.assertTrue(media.onMediaButtonEvent(button(KeyEvent(action, key))))
+            }
+        }
+        assertEquals(emptyList<Int>(), sent)
+        media.onSkipToNext()
+        media.onMediaButtonEvent(button(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)))
+        active = false
+        media.onMediaButtonEvent(button(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS)))
+        assertEquals(listOf(CarPlayMediaButton.NEXT, CarPlayMediaButton.PLAY_PAUSE, CarPlayMediaButton.PREVIOUS), sent)
+    }
+
+    @Test
     fun aHeldKeySendsOnePress() {
         press(KeyEvent.KEYCODE_MEDIA_NEXT, repeat = 1)
         callback.onMediaButtonEvent(button(KeyEvent(0, 0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT, 0)))

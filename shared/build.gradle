@@ -1,21 +1,55 @@
 plugins {
     id 'com.android.library'
 }
+
+// Select one PAL SDK at configuration time. Only a private DEX needs conversion.
+def palSourceDex = rootProject.file('.private/vehicle-runtime-assets/vehicle/pal-client.dex')
+def palSuppliedJar = rootProject.file('.private/vehicle-runtime-libs/pal-client.jar')
+def palBundledJar = file('libs/pal-client.jar')
+def palRuntimeJar = layout.buildDirectory.file('generated/pioneer/pal-client.jar').get().asFile
+def sourceOnlyBuild = providers.gradleProperty('diplaySourceOnly').map { it.toBoolean() }.getOrElse(true)
+def palTools = configurations.create('palTools') { canBeConsumed = false }
+def convertedJar = layout.buildDirectory.file('intermediates/pioneer/converted.jar').get().asFile
+def convertPal = tasks.register('convertPioneerSdk', JavaExec) {
+    inputs.file(palSourceDex)
+    outputs.file(convertedJar)
+    classpath = palTools
+    mainClass = 'com.googlecode.dex2jar.tools.Dex2jarCmd'
+    maxHeapSize = '2g'
+    workingDir = convertedJar.parentFile
+    doFirst { workingDir.mkdirs() }
+    args '-f', '-o', convertedJar.absolutePath, palSourceDex.absolutePath
+}
+def preparePalRuntime = tasks.register('preparePioneerPalSdk', Exec) {
+    def inputJar = palBundledJar
+    if (palSuppliedJar.isFile()) {
+        inputJar = palSuppliedJar
+    } else if (palSourceDex.isFile()) {
+        dependsOn(convertPal)
+        inputJar = convertedJar
+    }
+    inputs.file(inputJar)
+    def script = rootProject.file('scripts/prepare-pioneer-pal-sdk.py')
+    inputs.file(script)
+    outputs.file(palRuntimeJar)
+    commandLine 'python3', script.absolutePath, '--input-jar', inputJar.absolutePath, '--output', palRuntimeJar.absolutePath
+}
+
 android {
     namespace = 'com.shilapi.xcertplay.shared'
     compileSdk = 37
 
     defaultConfig {
-        minSdk = 24
-        consumerProguardFiles 'ambient-consumer-rules.pro'
+        minSdk = 23
+        consumerProguardFiles 'ambient-consumer-rules.pro', 'wireless-consumer-rules.pro'
 
         ndk {
-            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
 
         externalNativeBuild {
             ndkBuild {
-                arguments 'APP_PLATFORM=android-24'
+                arguments 'APP_PLATFORM=android-23'
             }
         }
 
@@ -32,11 +66,23 @@ android {
         aidl true
     }
     compileOptions {
+        coreLibraryDesugaringEnabled true
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
 }
 dependencies {
+    implementation project(':pioneer-adapter')
+    add('palTools', 'de.femtopedia.dex2jar:dex-tools:2.4.39')
+    if (!sourceOnlyBuild || providers.gradleProperty('diplayVerifyPal').map { it.toBoolean() }.getOrElse(false)) {
+        def runtimeFiles = files(palRuntimeJar)
+        runtimeFiles.builtBy(preparePalRuntime)
+        implementation runtimeFiles
+    }
+    // PAL client SDK uses Gson from the application's classloader.
+    implementation 'com.google.code.gson:gson:2.10.1'
+    coreLibraryDesugaring libs.desugar.jdk.libs
+    api libs.android.retrofuture
     implementation libs.androidx.app
     implementation libs.bouncycastle
     implementation libs.jmdns

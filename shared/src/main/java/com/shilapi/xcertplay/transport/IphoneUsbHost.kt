@@ -69,6 +69,9 @@ class IphoneUsbHost(
     private val matcher: IphoneUsbMatcher,
     private val permissionAction: String = "${context.packageName}.IPHONE_USB_PERMISSION",
     private val onDiagnostic: (String) -> Unit = {},
+    /** Optional diagnostic claim path; production retains the framework implementation. */
+    private val diagnosticClaim: ((UsbDeviceConnection, UsbInterface) -> Boolean)? = null,
+    private val diagnosticSetConfiguration: ((UsbDeviceConnection, UsbConfiguration) -> Boolean)? = null,
 ) {
     private val appContext = context.applicationContext
 
@@ -113,9 +116,22 @@ class IphoneUsbHost(
     }
 
     @Throws(IphoneUsbException::class)
-    fun requestPermission(device: UsbDevice, allowAdbFallback: Boolean = true): PermissionRequest {
+    fun requestPermission(
+        device: UsbDevice,
+        allowAdbFallback: Boolean = true,
+        attemptSilentGrant: Boolean = true,
+        silentGrantDiagnostic: (String) -> Unit = {},
+    ): PermissionRequest {
         requireConfiguredDevice(device)
         if (usbManager.hasPermission(device)) return PermissionRequest.AlreadyGranted(device)
+        if (com.shilapi.xcertplay.pioneer.PioneerUsbPermissionProbe.holdsRequests(appContext)) {
+            onDiagnostic("USB_PERMISSION_PROBE holdRequests=true; silent grant, ADB fallback and permission dialog suppressed; stop before probing")
+            return PermissionRequest.Requested(device)
+        }
+        if (attemptSilentGrant && IphoneUsbSilentGrant.grant(appContext, usbManager, device, silentGrantDiagnostic)) {
+            runCatching { onDiagnostic("USB permission route=direct-system-grant; verified=true") }
+            return PermissionRequest.AlreadyGranted(device)
+        }
 
         val ui = UsbPermissionActivityProbe.inspect(appContext)
         if (ui.state != UsbPermissionActivityProbe.State.UNKNOWN) {
@@ -300,11 +316,23 @@ class IphoneUsbHost(
                     "out=${describeUsbEndpoint(endpoints.first)} " +
                     "in=${describeUsbEndpoint(endpoints.second)}",
             )
-            if (!connection.claimInterface(usbMux, true)) {
-                throw IphoneUsbException.DeviceUnavailable("Android could not claim USBMUX interface 1")
+            if (!claim(connection, usbMux)) {
+                val verdict = UsbVerdict.forUsbFailure(
+                    device = device,
+                    connection = connection,
+                    claimInterfaceId = usbMux.id,
+                    targetConfiguration = configuration.id,
+                    switchSucceeded = true,
+                    detachAttempted = true,
+                    detachFailures = listOf(usbMux.id),
+                )
+                UsbSessionDiagnostics.recordVerdict(verdict)
+                throw IphoneUsbException.DeviceUnavailable(
+                    "Android could not claim USBMUX interface ${usbMux.id}; ${verdict.line}",
+                )
             }
             claimedInterface = usbMux
-            return Iap2UsbSession(connection, endpoints.first, endpoints.second, onDiagnostic)
+            return Iap2UsbSession(connection, endpoints.first, endpoints.second, onDiagnostic, usbMux)
         } catch (error: Throwable) {
             if (claimedInterface != null) connection.releaseInterface(claimedInterface)
             connection.close()
@@ -312,10 +340,10 @@ class IphoneUsbHost(
         }
     }
 
-    /**
-     * Selects [configuration], detaching head-unit drivers that block the switch (#518). Returns
-     * the connection to use from now on: the detach replaces [connection] with a new one.
-     */
+    private fun claim(connection: UsbDeviceConnection, iface: UsbInterface): Boolean =
+        diagnosticClaim?.invoke(connection, iface) ?: connection.claimInterface(iface, true)
+
+    /** Returns the live connection; detaching kernel drivers may close and replace it. */
     private fun selectConfiguration(
         connection: UsbDeviceConnection,
         device: UsbDevice,
@@ -329,22 +357,40 @@ class IphoneUsbHost(
             val outcome = UsbConfigurationSelection.select(
                 target = configuration.id,
                 interfaceIds = interfaces.keys.toList(),
-                setConfiguration = { current.setConfiguration(configuration) },
-                activeConfiguration = { activeConfiguration(current) },
-                // A forced claim detaches the kernel driver. It stays claimed until the reopen.
-                detach = { id -> current.claimInterface(interfaces.getValue(id), true) },
-                // Closing drops the claims without the driver reattach that releaseInterface() requests.
+                setConfiguration = {
+                    diagnosticSetConfiguration?.invoke(current, configuration) ?: current.setConfiguration(configuration)
+                },
+                activeConfiguration = { UsbVerdict.readActiveConfiguration(current) },
+                // Keep claims held until close: releaseInterface() would reattach kernel drivers.
+                detach = { id -> claim(current, interfaces.getValue(id)) },
                 reopen = {
                     current.close()
                     current = usbManager.openDevice(device)
                         ?: throw IphoneUsbException.DeviceUnavailable("UsbManager could not reopen the iPhone")
                 },
-            ) ?: return current
+            )
+            if (outcome == null) {
+                UsbSessionDiagnostics.recordAttempt("USB configuration select target=${configuration.id} ok=true")
+                return current
+            }
+            UsbSessionDiagnostics.recordAttempt(outcome.diagnostic())
+            UsbVerdict.captureSnapshot(device)?.let { UsbSessionDiagnostics.recordSnapshot(it.summary()) }
             runCatching { onDiagnostic(outcome.diagnostic()) }
             if (outcome.wrongConfiguration) {
+                val verdict = UsbVerdict.forUsbFailure(
+                    device = device,
+                    connection = current,
+                    claimInterfaceId = null,
+                    targetConfiguration = configuration.id,
+                    switchSucceeded = outcome.selected,
+                    detachAttempted = outcome.detachAttempted,
+                    detachFailures = outcome.detachFailed,
+                )
+                UsbSessionDiagnostics.recordVerdict(verdict)
+                runCatching { onDiagnostic(verdict.line) }
                 throw IphoneUsbException.DeviceUnavailable(
                     "Android could not switch the iPhone to USB configuration ${configuration.id} " +
-                        "(still ${outcome.after}); a head-unit driver may hold it",
+                        "(still ${outcome.after}); ${verdict.line}",
                 )
             }
             if (!outcome.selected) {
@@ -352,20 +398,20 @@ class IphoneUsbHost(
             }
             return current
         } catch (error: Throwable) {
-            // The caller closes the connection it passed in; a replacement is closed here.
             if (current !== connection) current.close()
             throw error
         }
     }
 
-    /** The iPhone's current configuration value (standard GET_CONFIGURATION), or null if unreadable. */
-    private fun activeConfiguration(connection: UsbDeviceConnection): Int? {
-        val value = ByteArray(1)
-        val read = connection.controlTransfer(
-            USB_STANDARD_DEVICE_IN, GET_CONFIGURATION_REQUEST, 0, 0, value, value.size, CONTROL_TRANSFER_TIMEOUT_MILLIS,
-        )
-        return if (read == value.size) value[0].toInt() and 0xff else null
-    }
+    /** Opens the iPhone briefly and reads the active configuration (standard GET_CONFIGURATION). */
+    fun activeConfiguration(device: UsbDevice): Int? = runCatching {
+        val connection = usbManager.openDevice(device) ?: return@runCatching null
+        try {
+            UsbVerdict.readActiveConfiguration(connection)
+        } finally {
+            connection.close()
+        }
+    }.getOrNull()
 
     private fun requireConfiguredDevice(device: UsbDevice) {
         if (!matcher.matches(device.vendorId, device.productId)) {
@@ -419,8 +465,6 @@ class IphoneUsbHost(
 
     companion object {
         private const val USB_VENDOR_DEVICE_IN = 0xc0
-        private const val USB_STANDARD_DEVICE_IN = 0x80
-        private const val GET_CONFIGURATION_REQUEST = 0x08
         private const val GET_USB_MODE_REQUEST = 0x45
         private const val USB_MODE_RESPONSE_LENGTH = 4
         private const val CARPLAY_CONFIGURATION_REQUEST = 0x52
@@ -458,6 +502,7 @@ class Iap2UsbSession internal constructor(
     private val outEndpoint: UsbEndpoint,
     private val inEndpoint: UsbEndpoint,
     private val onDiagnostic: (String) -> Unit = {},
+    private val claimedInterface: UsbInterface? = null,
 ) : Closeable {
     private val stateLock = Any()
     private val readLock = Any()
@@ -549,6 +594,9 @@ class Iap2UsbSession internal constructor(
         }
         requestToCancel?.cancel()
         requests.close()
+        // Android keeps the interface marked as usbfs after the FD close on this vendor kernel.
+        // Explicitly release the single USBMUX claim so the next reconnect can force-claim it.
+        claimedInterface?.let { runCatching { connection.releaseInterface(it) } }
         connection.close()
     }
 
@@ -598,6 +646,8 @@ class Iap2UsbSession internal constructor(
 
     private fun requestDiagnostics(timeoutMillis: Long): String = buildString {
         append("api=").append(Build.VERSION.SDK_INT)
+        append(" usbFd=").append(runCatching { connection.fileDescriptor }.getOrDefault(-1))
+        append(" sessionClosed=").append(synchronized(stateLock) { closed })
         append(" endpoint=").append(describeUsbEndpoint(inEndpoint))
         append(" timeoutMs=").append(timeoutMillis)
     }

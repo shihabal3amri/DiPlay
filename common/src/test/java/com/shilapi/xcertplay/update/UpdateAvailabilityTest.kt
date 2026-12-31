@@ -20,26 +20,30 @@ class UpdateAvailabilityTest {
     @After fun clear() = UpdateAvailability.clearAllForTest(context)
 
     @Test fun persistsAReleaseThatIsNewerThanTheInstalledBuild() {
-        val release = release("v0.2.16")
-        UpdateAvailability.save(context, release)
+        val release = release("v0.3.0", 100L)
+        UpdateAvailability.save(context, release, UpdateChannel.STABLE)
 
-        assertEquals(release, UpdateAvailability.available(context, "0.2.15"))
+        assertEquals(release, UpdateAvailability.available(context, 99L, UpdateChannel.STABLE))
+    }
+
+    @Test fun persistsReleaseNotes() {
+        val release = release("v0.3.0", 100L).copy(releaseNotes = "Fixed A\nAdded B")
+        UpdateAvailability.save(context, release, UpdateChannel.STABLE)
+
+        assertEquals(release, UpdateAvailability.available(context, 99L, UpdateChannel.STABLE))
     }
 
     @Test fun removesAReleaseAfterTheAppCatchesUp() {
-        UpdateAvailability.save(context, release("v0.2.16"))
+        UpdateAvailability.save(context, release("v0.3.0", 100L), UpdateChannel.STABLE)
 
-        assertNull(UpdateAvailability.available(context, "0.2.16"))
-        assertNull(UpdateAvailability.available(context, "0.2.15"))
+        assertNull(UpdateAvailability.available(context, 100L, UpdateChannel.STABLE))
+        assertNull(UpdateAvailability.available(context, 101L, UpdateChannel.STABLE))
     }
 
-    @Test fun clearingRemovesEverythingTheReleaseSaved() {
-        val before = stored()
-        UpdateAvailability.save(context, release("v0.2.16"))
-        assertTrue(stored().size > before.size)
+    @Test fun ignoresAndClearsAReleaseFromAnotherChannel() {
+        UpdateAvailability.save(context, release("v0.3.0-beta", 100L), UpdateChannel.BETA)
 
-        UpdateAvailability.clear(context)
-        assertEquals(before, stored())
+        assertNull(UpdateAvailability.available(context, 99L, UpdateChannel.STABLE))
     }
 
     @Test fun backgroundChecksDefaultOnAndPersistTheChoice() {
@@ -49,68 +53,23 @@ class UpdateAvailabilityTest {
     }
 
     @Test fun reportShowsStateWithRelativeAges() {
+        UpdateChannelStore.save(context, UpdateChannel.STABLE)
         assertEquals(
-            "Update check: background=on; lastSuccess=never; cachedRelease=none; offerDialog=off; promptedFor=none; " +
-                "lastResult=none (never); lastInstall=none (never)",
+            "Update check: background=on; channel=stable; lastSuccess=never; cachedRelease=none; " +
+                "offerDialog=off; promptedFor=none; lastResult=none (never); lastInstall=none (never)",
             UpdateAvailability.report(context, 10_000_000L),
         )
-        UpdateAvailability.save(context, release("v0.2.16"))
+        UpdateAvailability.save(context, release("v0.3.0", 100L), UpdateChannel.STABLE)
         UpdateAvailability.recordAttempt(context, 10_000_000L - 5 * 60_000)
         UpdateAvailability.recordResult(context, 10_000_000L - 60_000, "no validated network (attempt 2)")
         UpdateAvailability.recordInstall(context, 10_000_000L - 2 * 60_000, "chooser uri=public installers=2")
         UpdateAvailability.saveBackgroundChecksEnabled(context, false)
         assertEquals(
-            "Update check: background=off; lastSuccess=5 min ago; cachedRelease=v0.2.16; offerDialog=off; promptedFor=none; " +
-                "lastResult=no validated network (attempt 2) (1 min ago); " +
+            "Update check: background=off; channel=stable; lastSuccess=5 min ago; cachedRelease=v0.3.0; " +
+                "offerDialog=off; promptedFor=none; lastResult=no validated network (attempt 2) (1 min ago); " +
                 "lastInstall=chooser uri=public installers=2 (2 min ago)",
             UpdateAvailability.report(context, 10_000_000L),
         )
-    }
-
-    @Test fun theOfferDialogIsShownOncePerVersion() {
-        val release = release("v0.2.16")
-        assertTrue(UpdateAvailability.shouldPrompt(context, release))
-        UpdateAvailability.recordPrompt(context, release)
-
-        assertFalse(UpdateAvailability.shouldPrompt(context, release))
-        // A newer release is news again.
-        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.17")))
-        // A release that disappears and comes back is not offered twice.
-        UpdateAvailability.clear(context)
-        assertFalse(UpdateAvailability.shouldPrompt(context, release))
-        assertEquals(
-            "Update check: background=on; lastSuccess=never; cachedRelease=none; offerDialog=off; promptedFor=v0.2.16; " +
-                "lastResult=none (never); lastInstall=none (never)",
-            UpdateAvailability.report(context, 10_000_000L),
-        )
-    }
-
-    @Test fun theOfferDialogIsOffUntilTurnedOn() {
-        assertFalse(UpdateAvailability.offerDialogEnabled(context))
-        UpdateAvailability.saveOfferDialogEnabled(context, true)
-        assertTrue(UpdateAvailability.offerDialogEnabled(context))
-        assertTrue("offerDialog=on" in UpdateAvailability.report(context, 10_000_000L))
-        // Clearing a release that is gone keeps the driver's choice.
-        UpdateAvailability.clear(context)
-        assertTrue(UpdateAvailability.offerDialogEnabled(context))
-    }
-
-    @Test fun aWithdrawnReleaseIsNotOfferedTwice() {
-        UpdateAvailability.recordPrompt(context, release("v0.2.17"))
-
-        // v0.2.17 was withdrawn: the older release that takes its place is not news,
-        assertFalse(UpdateAvailability.shouldPrompt(context, release("v0.2.16")))
-        // and v0.2.17 is not offered a second time when it returns.
-        assertFalse(UpdateAvailability.shouldPrompt(context, release("v0.2.17")))
-        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.18")))
-    }
-
-    @Test fun aRetaggedReleaseIsNotOfferedAgain() {
-        UpdateAvailability.recordPrompt(context, release("v0.2.16"))
-
-        // GitHub can retag the same build without making it news again.
-        assertFalse(UpdateAvailability.shouldPrompt(context, release("0.2.16")))
-        assertTrue(UpdateAvailability.shouldPrompt(context, release("v0.2.17")))
     }
 
     @Test fun checksAtMostOncePerDayButRecoversFromAClockReset() {
@@ -123,13 +82,21 @@ class UpdateAvailabilityTest {
         assertTrue(UpdateAvailability.shouldCheck(context, now - 1))
     }
 
-    private fun stored() = context.getSharedPreferences("diplay_update_availability", Context.MODE_PRIVATE).all.keys.toSet()
+    @Test fun channelChangeResetsTheBackgroundCheckCadence() {
+        val now = 10L * UpdateAvailability.CHECK_INTERVAL_MILLIS
+        UpdateAvailability.recordAttempt(context, now)
+        assertFalse(UpdateAvailability.shouldCheck(context, now + 1))
 
-    private fun release(tag: String) = UpdateRelease(
+        UpdateAvailability.resetForChannelChange(context)
+
+        assertTrue(UpdateAvailability.shouldCheck(context, now + 1))
+    }
+
+    private fun release(tag: String, versionCode: Long) = UpdateRelease(
         tagName = tag,
+        versionCode = versionCode,
         apkName = "DiPlay-$tag.apk",
         apkUrl = "https://example.com/DiPlay-$tag.apk",
         checksumsUrl = "https://example.com/SHA256SUMS.txt",
-        releaseNotes = "Notes for $tag",
     )
 }

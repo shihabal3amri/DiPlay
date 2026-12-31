@@ -25,6 +25,8 @@ import com.shilapi.xcertplay.airplay.VideoCodec
 import com.shilapi.xcertplay.airplay.toHexString
 import com.shilapi.xcertplay.compat.AudioFocusRequestCompat
 import com.shilapi.xcertplay.hud.BydBluetoothSuspend
+import com.shilapi.xcertplay.vehicle.api.AudioRouteController
+import com.shilapi.xcertplay.vehicle.runtime.VehicleAudioRouting
 import java.io.Closeable
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
@@ -47,17 +49,24 @@ internal class AudioFocusCoordinator(
     private val report: (String) -> Unit = {},
     /** A change Android sent to this coordinator's own music request, outside its monitor; not external changes. */
     private val onMediaFocusChange: (Int) -> Unit = {},
+    private val audioRouting: AudioRouteController = VehicleAudioRouting.selected,
 ) {
     private data class Entry(val channel: AudioChannel, val attributes: AudioAttributes, var appliedVolume: Float = FULL_VOLUME)
 
     private val manager = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val appContext = context?.applicationContext
     private val active = LinkedHashMap<AudioTrack, Entry>()
+    // Some audio policies require a speech lease to coexist with the media lease.
+    private val independentSpeechTracks = LinkedHashSet<AudioTrack>()
+    private var independentSpeechRequest: AudioFocusRequestCompat? = null
     private var request: AudioFocusRequestCompat? = null
     private var requestedChannel: AudioChannel? = null
     private var mediaVolume = FULL_VOLUME
     private var closed = false
     private var focusGeneration = 0L
     private var listenerGeneration = focusGeneration
+    private var recoveryOnly = false
+    private var recoveryEpoch = 0L
     private var currentListener = listenerFor(focusGeneration)
     internal val listener: AudioManager.OnAudioFocusChangeListener get() = currentListener
 
@@ -80,7 +89,13 @@ internal class AudioFocusCoordinator(
                 }
                 return@synchronized null
             }
-            runCatching { report("Audio: focus change=$change activeTracks=${active.size}") }
+            runCatching { report("Audio: focus change=$change activeTracks=${active.size} " +
+                "action=${when (change) {
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> "duck"
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (muteMediaOnTransientLoss) "mute" else "keep"
+                    AudioManager.AUDIOFOCUS_GAIN -> "restore_volume"
+                    else -> "keep"
+                }} sendsMediaCommand=false elapsedMs=${android.os.SystemClock.elapsedRealtime()}") }
             when (change) {
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> setMediaVolume(DUCKED_VOLUME)
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -99,15 +114,102 @@ internal class AudioFocusCoordinator(
 
     @Synchronized
     fun acquire(track: AudioTrack, channel: AudioChannel, attributes: AudioAttributes) {
-        if (closed || !enabled || manager == null || channel == AudioChannel.NAVIGATION) return
+        val focusStream = audioRouting.focusStream(attributes)
+        runCatching { report("Audio: focus acquire channel=${if (channel == AudioChannel.PHONE) "CALL" else channel.name} streamType=$focusStream enabled=$enabled closed=$closed manager=${manager != null}") }
+        if (closed || (!enabled && focusStream == null) || manager == null ||
+            (channel == AudioChannel.NAVIGATION && focusStream == null)) return
+        // Pioneer source selection generates an automatic PLAY. Speech uses the MIX bus
+        // and preserves the selected source, including OFF and a paused media source.
+        if (focusStream != null) {
+            if (channel == AudioChannel.NAVIGATION || channel == AudioChannel.ASSISTANT) {
+                runCatching { report("Audio: preserving Pioneer source channel=$channel streamType=$focusStream") }
+            }
+            ensureVehicleSource(channel)
+        }
+        if (channel != AudioChannel.PHONE && audioRouting.independentSpeechFocus(attributes)) {
+            independentSpeechTracks.add(track)
+            if (independentSpeechRequest == null) {
+                val speechListener = AudioManager.OnAudioFocusChangeListener { change ->
+                    report("Audio: independent speech focus change=$change")
+                }
+                val next = AudioFocusRequestCompat(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
+                    attributes, speechListener, Handler(Looper.getMainLooper()), focusStream)
+                independentSpeechRequest = next
+                val result = next.request(manager)
+                report("Audio: independent speech focus requested streamType=$focusStream granted=$result")
+            }
+            return
+        }
         active[track] = Entry(channel, attributes)
+        recoveryOnly = false
+        recoveryEpoch++
         refreshRequest()
-        applyMediaVolume(track, active.getValue(track))
+        active.forEach { (current, entry) -> applyMediaVolume(current, entry) }
+        // The isolated playback guard pauses only already registered player peers. Never send
+        // ACTION_MEDIA_BUTTON here: Android cold-starts the original music Application for it.
+    }
+
+    @Synchronized
+    fun ensureVehicleSource(channel: AudioChannel) {
+        if (channel == AudioChannel.NAVIGATION || channel == AudioChannel.ASSISTANT) return
+        if (!closed && audioRouting.available) audioRouting.selectMediaSource(report)
+    }
+
+    /** Retry only on an externally confirmed source return; never selects a native source. */
+    @Synchronized
+    fun recoverVehicleMedia(): Boolean {
+        if (closed || manager == null || !audioRouting.available || independentSpeechTracks.isNotEmpty() ||
+            active.values.any { it.channel == AudioChannel.PHONE || it.channel == AudioChannel.ASSISTANT }) return false
+        val attributes = active.values.firstOrNull { it.channel == AudioChannel.MEDIA }?.attributes
+            ?: request?.takeIf { requestedChannel == AudioChannel.MEDIA }?.attributes
+            ?: AudioAttributes.Builder().setLegacyStreamType(audioRouting.streamType(AudioChannel.MEDIA) ?: return false).build()
+        val stream = audioRouting.focusStream(attributes) ?: return false
+        val temporaryRecovery = request == null || recoveryOnly
+        if (request == null) {
+            focusGeneration++
+            currentListener = listenerFor(focusGeneration)
+            request = AudioFocusRequestCompat(AudioManager.AUDIOFOCUS_GAIN, attributes, currentListener,
+                Handler(Looper.getMainLooper()), stream)
+            requestedChannel = AudioChannel.MEDIA
+        }
+        val result = request!!.request(manager)
+        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) setMediaVolume(FULL_VOLUME)
+        if (active.isEmpty() && temporaryRecovery) {
+            recoveryOnly = true
+            val epoch = ++recoveryEpoch
+            Handler(Looper.getMainLooper()).postDelayed({
+                synchronized(this) { if (recoveryEpoch == epoch) cancelVehicleRecovery() }
+            }, 3000L)
+        }
+        report("Audio: source return focus granted=$result activeTracks=${active.size} streamType=$stream")
+        return result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    /** Only a temporary no-track request is ours to cancel; active renderer focus is untouched. */
+    @Synchronized
+    fun cancelVehicleRecovery() {
+        if (!recoveryOnly) return
+        recoveryOnly = false
+        recoveryEpoch++
+        if (active.isNotEmpty()) return
+        val previous = request
+        request = null
+        requestedChannel = null
+        focusGeneration++
+        manager?.let { previous?.abandon(it) }
     }
 
     @Synchronized
     fun release(track: AudioTrack) {
-        if (active.remove(track) != null) refreshRequest()
+        if (independentSpeechTracks.remove(track) && independentSpeechTracks.isEmpty()) {
+            manager?.let { independentSpeechRequest?.abandon(it) }
+            independentSpeechRequest = null
+            runCatching { report("Audio: independent speech focus released mediaTracks=${active.values.count { it.channel == AudioChannel.MEDIA }} primary=$requestedChannel") }
+        }
+        if (active.remove(track) != null) {
+            refreshRequest()
+            active.forEach { (remaining, entry) -> applyMediaVolume(remaining, entry) }
+        }
     }
 
     /**
@@ -130,13 +232,31 @@ internal class AudioFocusCoordinator(
     fun close() {
         if (closed) return
         closed = true
+        independentSpeechTracks.clear()
+        manager?.let { independentSpeechRequest?.abandon(it) }
+        independentSpeechRequest = null
         active.clear()
         refreshRequest()
     }
 
     private fun refreshRequest() {
-        val primary = active.values.maxByOrNull { it.channel.focusPriority() }
+        val primary = active.values.filterNot {
+            it.isVehicleCall() && com.shilapi.xcertplay.pioneer.PioneerAudioExperiments.current().callFocus == "NONE"
+        }.maxByOrNull {
+            if (it.isVehicleCall()) 4 else it.channel.focusPriority()
+        }
         if (primary == null) {
+            // A paused iPhone tears down its MEDIA stream after a short delay. On Pioneer,
+            // abandoning token 401 closes source 300 even while MIX navigation is speaking.
+            // Match the OEM player's pause: retain only the existing main-source request,
+            // without a track, focus re-request, source selection, or transport PLAY command.
+            // The connection owner closes this coordinator to release the retained request.
+            val held = request
+            if (!closed && requestedChannel == AudioChannel.MEDIA && held != null &&
+                audioRouting.focusStream(held.attributes) == 401) {
+                mediaVolume = FULL_VOLUME
+                return
+            }
             focusGeneration += 1
             val abandoned = request
             request = null
@@ -150,13 +270,16 @@ internal class AudioFocusCoordinator(
         manager?.let { request?.abandon(it) }
         val gain = when (primary.channel) {
             AudioChannel.MEDIA -> AudioManager.AUDIOFOCUS_GAIN
-            AudioChannel.PHONE -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+            AudioChannel.PHONE -> if (primary.isVehicleCall() &&
+                com.shilapi.xcertplay.pioneer.PioneerAudioExperiments.current().callFocus == "MIX")
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK else AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
             AudioChannel.ASSISTANT -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
             AudioChannel.NAVIGATION -> return
         }
         listenerGeneration = focusGeneration
         currentListener = listenerFor(focusGeneration)
-        val next = AudioFocusRequestCompat(gain, primary.attributes, currentListener, Handler(Looper.getMainLooper()))
+        val focusStream = audioRouting.focusStream(primary.attributes)
+        val next = AudioFocusRequestCompat(gain, primary.attributes, currentListener, Handler(Looper.getMainLooper()), focusStream)
         request = next
         requestedChannel = primary.channel
         val result = manager?.let(next::request)
@@ -175,10 +298,14 @@ internal class AudioFocusCoordinator(
     private fun applyMediaVolume(track: AudioTrack, entry: Entry) {
         // Telephony and assistant speech remain audible, and navigation never enters this map.
         // This changes only the renderer's relative gain, never Android's user stream volume.
-        if (entry.channel != AudioChannel.MEDIA || entry.appliedVolume == mediaVolume) return
-        val applied = runCatching { track.setStereoVolume(mediaVolume, mediaVolume) == AudioTrack.SUCCESS }.getOrDefault(false)
-        if (applied) entry.appliedVolume = mediaVolume
+        val volume = if (com.shilapi.xcertplay.pioneer.PioneerAudioExperiments.current().muteLocalMedia && active.values.any { it.isVehicleCall() }) 0f else mediaVolume
+        if (entry.channel != AudioChannel.MEDIA || entry.appliedVolume == volume) return
+        val applied = runCatching { track.setStereoVolume(volume, volume) == AudioTrack.SUCCESS }.getOrDefault(false)
+        runCatching { report("Audio: media gain previous=${entry.appliedVolume} requested=$volume applied=$applied vehicleCall=${active.values.any { it.isVehicleCall() }} elapsedMs=${android.os.SystemClock.elapsedRealtime()}") }
+        if (applied) entry.appliedVolume = volume
     }
+
+    private fun Entry.isVehicleCall() = channel == AudioChannel.PHONE && audioRouting.focusStream(attributes) != null
 
     private fun AudioChannel.focusPriority(): Int = when (this) {
         AudioChannel.MEDIA -> 3
@@ -276,6 +403,17 @@ class AndroidMediaSink(
     override fun onAudioDuck(ducked: Boolean) {
         if (ducked) navigationPromptFocus.onDuck() else navigationPromptFocus.onUnduck()
     }
+    fun hasMediaAudio(): Boolean = synchronized(mediaAudioTypes) { mediaAudioTypes.isNotEmpty() }
+
+    fun canRecoverVehicleMedia(): Boolean = microphoneUplinks.isEmpty() &&
+        audioRenderers.keys.none { it.audioType.lowercase() in setOf("telephony", "speechrecognition", "alert") }
+
+    fun recoverVehicleMediaFocus(): Boolean = canRecoverVehicleMedia() && audioFocusCoordinator.recoverVehicleMedia()
+
+    fun cancelVehicleMediaRecovery() = audioFocusCoordinator.cancelVehicleRecovery()
+
+    fun hasTelephonyAudio(): Boolean = audioRenderers.keys.any { it.audioType.equals("telephony", true) } ||
+        microphoneUplinks.keys.any { it.audioType.equals("telephony", true) }
 
     /** The media-key session may own Android's current focus request for this same sink. */
     fun onMediaAudioFocusChanged(change: Int) {
@@ -303,7 +441,7 @@ class AndroidMediaSink(
     private val videoReleasedListeners = ArrayList<() -> Unit>()
     // Closed decoders whose workers may still hold a codec on a surface until they exit; a surface
     // detach also waits for them.
-    private val closingVideoDecoders = ConcurrentHashMap.newKeySet<VideoDecoder>()
+    private val closingVideoDecoders: MutableSet<VideoDecoder> = ConcurrentHashMap.newKeySet<VideoDecoder>()
     // How long a surface detach waits for decoders to confirm, and then for an unconfirmed one to exit
     // after it is closed. Variables so tests can shorten them.
     internal var detachTimeoutNanos = 2_000_000_000L
@@ -401,10 +539,17 @@ class AndroidMediaSink(
      * surface change queued before this: one already elsewhere has nothing to do. With [parkMain] the
      * main-screen decoder moves to an offscreen consumer it owns and keeps its state (smooth video, so the
      * picture can return at once); other decoders are released. Decoders closed earlier whose workers have
-     * not exited yet are waited for too. [SurfaceDetach.await] returns the result.
+     * not exited yet are waited for too. [SurfaceDetach.await] returns the result. Hosts retiring several
+     * sinks may share absolute [deadlineNanos] and [graceDeadlineNanos] so waiting never multiplies
+     * the timeout by the number of sinks. The defaults preserve the normal holder-release barrier.
      */
-    fun beginSurfaceDetach(surface: Surface, parkMain: Boolean): SurfaceDetach {
-        val deadline = System.nanoTime() + detachTimeoutNanos
+    fun beginSurfaceDetach(
+        surface: Surface,
+        parkMain: Boolean,
+        deadlineNanos: Long = System.nanoTime() + detachTimeoutNanos,
+        graceDeadlineNanos: Long = deadlineNanos + detachGraceNanos,
+    ): SurfaceDetach {
+        val deadline = deadlineNanos
         val requests = ArrayList<SurfaceDetachRequest>()
         val steps = ArrayList<() -> Boolean>()
         synchronized(videoOwnershipLock) {
@@ -413,10 +558,10 @@ class AndroidMediaSink(
             for ((type, decoder) in videoDecoders.entries.toList()) {
                 val request = decoder.requestDetach(surface, park = parkMain && type == MAIN_SCREEN_TYPE)
                 requests += request
-                steps += { settleDetach(type, decoder, request, deadline) }
+                steps += { settleDetach(type, decoder, request, deadline, graceDeadlineNanos) }
             }
             closingVideoDecoders.removeIf { it.exited }
-            closingVideoDecoders.toList().forEach { closing -> steps += { closing.awaitExitUntil(deadline + detachGraceNanos) } }
+            closingVideoDecoders.toList().forEach { closing -> steps += { closing.awaitExitUntil(graceDeadlineNanos) } }
         }
         return SurfaceDetach(requests, steps)
     }
@@ -434,13 +579,19 @@ class AndroidMediaSink(
         fun await(): Boolean = steps.map { it() }.all { it }
     }
 
-    private fun settleDetach(type: Int, decoder: VideoDecoder, request: SurfaceDetachRequest, deadline: Long): Boolean {
+    private fun settleDetach(
+        type: Int,
+        decoder: VideoDecoder,
+        request: SurfaceDetachRequest,
+        deadline: Long,
+        graceDeadline: Long,
+    ): Boolean {
         if (decoder.awaitDetach(request, deadline)) return true
         Log.w("xcertplay-usb", "Video detach not confirmed in time type=$type; closing that decoder")
         videoDiagnosticHandlers[type]?.invoke("surface detach not confirmed; decoder closed")
         // The stream's next frame starts a fresh decoder on no surface, so it cannot compete for this one.
         retire(type, decoder)
-        return decoder.awaitExitUntil(deadline + detachGraceNanos)
+        return decoder.awaitExitUntil(graceDeadline)
     }
 
     /** Closes a stream's decoder and keeps it visible to surface detaches until its worker exits. */
@@ -566,6 +717,11 @@ class AndroidMediaSink(
 
     override fun onVideoFrame(type: Int, naluBytes: ByteArray) {
         if (type == MAIN_SCREEN_TYPE) mainVideoReceived = true
+        if (type == 110) {
+            com.shilapi.xcertplay.pioneer.PioneerConnectionTasks.once("media", "COMPLETE")
+            com.shilapi.xcertplay.pioneer.PioneerConnectionTasks.once("video-receive", "COMPLETE")
+            com.shilapi.xcertplay.pioneer.PioneerConnectionTasks.once("video-decode", "RUNNING")
+        }
         synchronized(videoOwnershipLock) {
             if (videoClosed) return
             videoDecoder(type).submit(naluBytes)
@@ -575,6 +731,11 @@ class AndroidMediaSink(
 
     override fun onVideoFrame(type: Int, naluBytes: ByteArray, senderNanos: Long, arrivalNanos: Long) {
         if (type == MAIN_SCREEN_TYPE) mainVideoReceived = true
+        if (type == 110) {
+            com.shilapi.xcertplay.pioneer.PioneerConnectionTasks.once("media", "COMPLETE")
+            com.shilapi.xcertplay.pioneer.PioneerConnectionTasks.once("video-receive", "COMPLETE")
+            com.shilapi.xcertplay.pioneer.PioneerConnectionTasks.once("video-decode", "RUNNING")
+        }
         synchronized(videoOwnershipLock) {
             if (videoClosed) return
             videoDecoder(type).submit(naluBytes, senderNanos, arrivalNanos)
@@ -628,6 +789,11 @@ class AndroidMediaSink(
         if (before != after) onMediaAudioChanged(after)
     }
 
+    /** Diagnostics are advisory: a failing reporter must not stop microphone capture. */
+    private fun reportAudioDiagnostic(message: String) {
+        runCatching { onAudioDiagnostic(message) }
+    }
+
     /** Covers the whole life of a voice stream, including the gaps in which a call or Siri has no downlink sound. */
     fun hasPriorityVoiceAudio(): Boolean = microphoneUplinks.isNotEmpty() ||
         audioRenderers.values.any { it.isPriorityVoiceStream() }
@@ -648,9 +814,22 @@ class AndroidMediaSink(
         // Microphone failures must not stop playback or later microphone work.
         try {
             val speakerphoneCall = config.audioType == "telephony" && callPlaysAsMedia()
-            if (config.audioType == "telephony" && !speakerphoneCall) enterCommunicationMode(id)
+            MicrophoneProbe.stop()
+            if (config.audioType == "telephony" && !speakerphoneCall) {
+                val experiment = com.shilapi.xcertplay.pioneer.PioneerAudioExperiments.current()
+                if (!VehicleAudioRouting.available || experiment.callMode != "KEEP")
+                    enterCommunicationMode(id, if (VehicleAudioRouting.available && experiment.callMode == "NORMAL") AudioManager.MODE_NORMAL else AudioManager.MODE_IN_COMMUNICATION)
+            }
+            val budget = if (VehicleAudioRouting.available) MicrophonePacketBudget.resolve(config, appContext) else null
+            val effectiveConfig = if (budget != null) config.withPcmPacketBudget(
+                com.shilapi.xcertplay.pioneer.PioneerAudioExperiments.current().oversizePcmPacketMs,
+                budget.mtu, budget.ipv6) else config
+            val wireBytes = if (effectiveConfig.codec == AudioCodecKind.LPCM)
+                (effectiveConfig.frameBytes + 36 + 8 + if (config.host is java.net.Inet4Address) 20 else 40).toString() else "VARIABLE_ENCODED"
+            reportAudioDiagnostic("Microphone: packet layout rate=${effectiveConfig.sampleRate} channels=${effectiveConfig.channels} codec=${effectiveConfig.codec} requestedFrameMs=${config.frameMillis} frameMs=${effectiveConfig.frameMillis} pcmBytes=${effectiveConfig.frameBytes} ipBytes=$wireBytes mtu=${budget?.mtu} interfaceMtu=${budget?.interfaceMtu} mtuSource=${budget?.source ?: "UNCHANGED_OTHER_VEHICLE"} interface=${budget?.interfaceName}")
             val uplink = microphoneUplinks.computeIfAbsent(id) {
-                MicrophoneUplink(config, onAudioDiagnostic,
+                MicrophoneUplink(effectiveConfig, onAudioDiagnostic,
+                    applicationPackage = appContext?.packageName,
                     speakerphoneCall = speakerphoneCall,
                     leaveCommunicationMode = { stillRecording -> leaveCommunicationMode(id, stillRecording) },
                     echoReference = if (config.audioType == TELEPHONY_AUDIO_TYPE) callEchoReferences[id] else null,
@@ -717,13 +896,20 @@ class AndroidMediaSink(
         (appContext != null && BydBluetoothSuspend.isSuspendedByUs(appContext)) ||
             (runCatching(callMediaOutput).getOrDefault(false) && !PhoneAudioRoute.carPlayCallsUseCarAudio())
 
-    private fun enterCommunicationMode(id: AudioStreamId) {
+    @Synchronized
+    fun startMicrophoneProbe(context: android.content.Context, choice: String) {
+        check(!microphoneClosed) { "Media sink is closed" }
+        check(microphoneUplinks.isEmpty()) { "Wait until the current call or Siri finishes" }
+        MicrophoneProbe.start(context.applicationContext, choice, ::reportAudioDiagnostic)
+    }
+
+    private fun enterCommunicationMode(id: AudioStreamId, requestedMode: Int = AudioManager.MODE_IN_COMMUNICATION) {
         val manager = audioManager ?: return
         synchronized(audioModeLock) {
             if (communicationModeStream != null) return
             // Select the HAL communication path before AudioRecord is created.
             val before = manager.mode
-            manager.mode = AudioManager.MODE_IN_COMMUNICATION
+            manager.mode = requestedMode
             communicationModeStream = id
             earpieceFallbackTried = false
             val speakerRequested = runCatching(callSpeakerphone).getOrDefault(false)
@@ -836,6 +1022,7 @@ class AndroidMediaSink(
         callEchoReferences.clear()
         val hadMedia = synchronized(mediaAudioTypes) { mediaAudioTypes.isNotEmpty().also { mediaAudioTypes.clear() } }
         if (hadMedia) onMediaAudioChanged(false)
+        MicrophoneProbe.stop()
         closeMicrophones()
     }
 
@@ -903,8 +1090,11 @@ class AndroidMediaSink(
         existing?.close()
         // A replacement owns a fresh ring: the old worker can still finish a blocking write.
         // The car's phone audio state cancels the echo itself; a second canceller would work against it.
-        val echoReference = if (callEchoCancellation && format.audioType == TELEPHONY_AUDIO_TYPE && format.sampleRate > 0 &&
-            !PhoneAudioRoute.carPlayCallsUseCarAudio()) {
+        val experiment = com.shilapi.xcertplay.pioneer.PioneerAudioExperiments.current()
+        val forceSoftware = VehicleAudioRouting.available && experiment.softwareAec == "ON"
+        val softwareAllowed = !VehicleAudioRouting.available || (experiment.softwareAec != "OFF" && experiment.platformEffects != "ON")
+        val echoReference = if (softwareAllowed && (callEchoCancellation || forceSoftware) && format.audioType == TELEPHONY_AUDIO_TYPE && format.sampleRate > 0 &&
+            (!PhoneAudioRoute.carPlayCallsUseCarAudio() || forceSoftware)) {
             EchoReference(format.sampleRate).also { callEchoReferences[id] = it }
         } else {
             callEchoReferences.remove(id)
@@ -1086,7 +1276,7 @@ internal const val PICTURE_ORDER_PARAMETER = "vendor.qti-ext-dec-picture-order.e
 
 /** Serial MediaCodec video decoder: one worker owns configure and frame feeding. */
 private class VideoDecoder(
-    streamType: Int,
+    private val streamType: Int,
     surface: Surface?,
     private val width: Int,
     private val height: Int,
@@ -1880,6 +2070,9 @@ private class VideoDecoder(
                 if (shown && !renderedFrameLogged) {
                     renderedFrameLogged = true
                     // 将首帧与其输出版本一起交给等待页。
+                    if (streamType == MAIN_SCREEN_TYPE) {
+                        com.shilapi.xcertplay.pioneer.PioneerConnectionTasks.once("video-decode", "COMPLETE")
+                    }
                     onFirstFrame(this, frameToken)
                     report("first frame rendered")
                     Log.i(TAG, "video decoder rendered first frame bytes=${info.size}")
@@ -2025,6 +2218,9 @@ private fun MediaFormat.intOrNull(key: String): Int? =
     }
 
 /** Decodes AAC-LC/Opus to PCM and plays it, or plays wired LPCM directly. */
+private const val VEHICLE_WRITE_TIMEOUT_NS = 250_000_000L
+private const val VEHICLE_WRITE_RETRY_MS = 5L
+
 private class AudioRenderer(
     val format: AudioFormat,
     private val advancedAudioChannelMapping: Boolean,
@@ -2442,9 +2638,9 @@ private class AudioRenderer(
 
     /** 0 uses usage-based routing; 1–20 attempt legacy stream types supported by the head unit. */
     private fun channelOverride(channel: AudioChannel): Int = when (channel) {
-        AudioChannel.MEDIA -> mediaChannel
-        AudioChannel.NAVIGATION -> navigationChannel
-        else -> 0
+        AudioChannel.MEDIA -> mediaChannel.takeIf { it != 0 } ?: VehicleAudioRouting.selected.streamType(channel) ?: 0
+        AudioChannel.NAVIGATION -> navigationChannel.takeIf { it != 0 } ?: VehicleAudioRouting.selected.streamType(channel) ?: 0
+        else -> VehicleAudioRouting.selected.streamType(channel) ?: 0
     }
 
     fun setNavigationAttenuationDb(db: Int) {
@@ -2536,6 +2732,9 @@ private class AudioRenderer(
         if (channel == AudioChannel.NAVIGATION) {
             Log.i(TAG, "audio focus skipped channel=NAVIGATION; overlays without ducking")
             return
+        }
+        if (VehicleAudioRouting.available && VehicleAudioRouting.selected.focusStream(attributes) != null) {
+            audioFocusCoordinator.ensureVehicleSource(channel)
         }
         track?.let { audioFocusCoordinator.acquire(it, channel, attributes) }
     }
@@ -2817,6 +3016,8 @@ private class AudioRenderer(
             applyFadeIn(data, offset, length)
             fadeApplied = true
         }
+        val nonBlocking = VehicleAudioRouting.selected.nonBlockingWrites
+        var stalledAt = 0L
         var written = 0
         while (written < length && running && !rebuildPending) {
             val writeLength = if (playbackStarted) {
@@ -2830,7 +3031,7 @@ private class AudioRenderer(
             stallWatch?.writeStarted()
             diagnosticStage = "track-write"
             val count = try {
-                track.write(data, offset + written, writeLength, AudioTrack.WRITE_BLOCKING)
+                track.write(data, offset + written, writeLength, if (nonBlocking) AudioTrack.WRITE_NON_BLOCKING else AudioTrack.WRITE_BLOCKING)
             } finally {
                 stallWatch?.writeEnded()
             }
@@ -2842,10 +3043,18 @@ private class AudioRenderer(
             }
             if (count == 0) {
                 zeroWritesThisWindow++
+                if (nonBlocking) {
+                    if (stalledAt == 0L) stalledAt = System.nanoTime()
+                    if (System.nanoTime() - stalledAt < VEHICLE_WRITE_TIMEOUT_NS) {
+                        Thread.sleep(VEHICLE_WRITE_RETRY_MS)
+                        continue
+                    }
+                }
                 if (playbackStarted) focusRestart?.refused()
                 stallWatch?.let { noteRefusedWrite(it, track, stallStartNs) }
                 break
             }
+            stalledAt = 0L
             trackStall?.clear()
             if (count < writeLength) partialWritesThisWindow++
             val framesWritten = count / frameBytes

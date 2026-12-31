@@ -77,10 +77,10 @@
     <string name="status_attaching_ncm">NCM/AirPlay ağı bağlanıyor</string>
     <string name="status_failed">Başarısız: %1$s</string>
     <string name="msg_car_hotspot_off">“%1$s” araç erişim noktası kapalı. Bağlanmadan önce araç ayarlarından açın.</string>
-    <string name="home_public_preview">GENEL ÖNİZLEME\u0020·\u0020%1$s</string>
+
     <string name="choose_iphone_prefix">iPhone seçin ·\u0020</string>
     <string name="audio_saved_value">Kaydedilen: %1$d</string>
-    <string name="about_public_preview_prefix">Genel önizleme\u0020·\u0020%1$s</string>
+
     <string name="msg_car_hotspot_connect">DiPlay, “%1$s” araç erişim noktası üzerinden bağlanır. Araç ayarlarından açın ve ardından bağlanın.</string>
     <string name="edit_saved_hotspot_prefix">Kaydedilen erişim noktasını düzenle ·\u0020</string>
     <string name="cluster_adb_multi_device">ADB birden fazla cihaz listeliyorsa, adb -s &lt;araç-cihaz-kimliği&gt; shell appops set %1$s GET_USAGE_STATS allow komutunu kullanın. Kimliği adb devices ile bulabilirsiniz.</string>
@@ -911,7 +911,7 @@
     <string name="update_latest_version">Mevcut en son sürüm: %1$s</string>
     <string name="update_release_notes">Sürüm notları:</string>
     <string name="update_no_release_notes">Sürüm notu yok.</string>
-    <string name="update_no_internet">DiPlay GitHub\'a ulaşamadı. İnternet bağlantısını kontrol edip tekrar deneyin.</string>
+    <string name="update_no_internet">DiPlay güncelleme sunucusuna ulaşamadı. İnternet bağlantısını kontrol edip tekrar deneyin.</string>
     <string name="backup_title">Ayarları yedekle</string>
     <string name="backup_open">Bir telefonda yedekle veya geri yükle</string>
     <string name="backup_open_description">Aynı ağdaki bir telefon tarayıcısının DiPlay ayarlarını dışa veya içe aktarabilmesi için bir QR kodu gösterin. Sayfadan ayrıldığınızda hizmet durur.</string>

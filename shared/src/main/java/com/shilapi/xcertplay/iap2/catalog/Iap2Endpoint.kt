@@ -142,7 +142,9 @@ object Iap2Endpoints {
                     field(0, "Identifier", Iap2WireType.U16, required = true),
                     field(1, "Name", Iap2WireType.STRING, required = true),
                     field(2, "MaxCurrentRoadNameLength", Iap2WireType.U16),
+                    field(3, "MaxDestinationNameLength", Iap2WireType.U16),
                     field(4, "MaxAfterManeuverRoadNameLength", Iap2WireType.U16),
+                    field(5, "MaxManeuverDescriptionLength", Iap2WireType.U16),
                     field(6, "MaxGuidanceManeuverStorageCapacity", Iap2WireType.U16),
                     // Declared last because the phone only sends 0x5204 lane guidance when the
                     // accessory says it can store it.

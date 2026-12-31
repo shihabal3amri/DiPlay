@@ -33,6 +33,8 @@ class LauncherIntentTest {
         app.getSharedPreferences("diplay", 0).edit().clear().commit()
         app.getSharedPreferences("xcertplay_airplay", 0).edit().clear().commit()
         CarPlayBackgroundSession.clear()
+        // These tests exercise launcher routing, not the startup consent gate.
+        Disclaimer.accept(app)
         val stop: ((() -> Unit) -> Unit) = { done -> stops++; done() }
         ReflectionHelpers.setField(CarPlayBackgroundSession, "stopAction", stop)
     }
@@ -81,7 +83,9 @@ class LauncherIntentTest {
         ReflectionHelpers.setField(activity, "connectionSettingsReturnCategory", SettingsCategory.ADVANCED)
         ReflectionHelpers.callInstanceMethod<Unit>(activity, "onNewIntent",
             ReflectionHelpers.ClassParameter(Intent::class.java, launcher()))
-        assertEquals("home", ReflectionHelpers.getField<String>(activity, "page"))
+        // Redirecting without re-rendering home avoids a flash before the projection opens.
+        assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
+        assertEquals(true, ReflectionHelpers.getField<Boolean>(activity, "forwardingToProjection"))
         assertNull(ReflectionHelpers.getField<SettingsCategory?>(activity, "connectionSettingsReturnCategory"))
         assertEquals(CarPlayHostActivity::class.java.name,
             shadowOf(activity).nextStartedActivity?.component?.className)

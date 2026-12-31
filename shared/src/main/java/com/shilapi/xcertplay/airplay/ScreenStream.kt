@@ -24,6 +24,7 @@ class ScreenStream(
     private val key: ByteArray,
     private val expectedPeer: InetAddress,
     private val onDiagnostic: (String) -> Unit = {},
+    private val bindAddress: InetAddress? = null,
 ) : Closeable {
     interface Listener {
         fun onCodec(codec: VideoCodec) {}
@@ -37,6 +38,9 @@ class ScreenStream(
         fun onClosed(cause: Throwable?) {}
     }
 
+    private val lwipSession = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.sessionId
+    private val diagnosticSession = com.shilapi.xcertplay.pioneer.PioneerWiredSession.current?.id ?: lwipSession
+    private var portLease: Closeable? = null
     private val closed = AtomicBoolean(false)
     private val frameCounter = AtomicLong(0)
     private val firstFrameLogged = AtomicBoolean(false)
@@ -56,16 +60,42 @@ class ScreenStream(
         this.listener = listener
         val bound = ServerSocket()
         bound.reuseAddress = true
-        bound.bind(InetSocketAddress(InetAddress.getByName("::"), 0))
+        bound.bind(InetSocketAddress(bindAddress ?: InetAddress.getByName("::"), 0))
         server = bound
+        try { portLease = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.registerPort(bound.localPort, false, lwipSession) }
+        catch (error: Throwable) { bound.close(); throw error }
         thread = Thread({ accept(bound) }, "airplay-screen").apply { isDaemon = true; start() }
         return bound.localPort
+    }
+
+    /**
+     * Pinned-firewall mode: takes this stream's socket from the session's shared firewall port
+     * instead of opening a listener. [ticket] keeps the claim order the SETUPs established.
+     */
+    fun listenOnMuxed(session: AirPlaySession, ticket: Int, listener: Listener) {
+        this.listener = listener
+        thread = Thread({
+            val connection = session.claimMuxedScreenConnection(ticket, MUX_SCREEN_CLAIM_TIMEOUT_MILLIS)
+            if (connection == null) {
+                if (!closed.get()) {
+                    listener.onClosed(IOException("screen stream was not offered a muxed connection"))
+                }
+                return@Thread
+            }
+            if (closed.get()) {
+                safeClose(connection.socket)
+                return@Thread
+            }
+            socket = connection.socket
+            run(connection.socket, connection.input)
+        }, "airplay-screen").apply { isDaemon = true; start() }
     }
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         safeClose(socket)
         safeClose(server)
+        safeClose(portLease); portLease = null
         thread?.interrupt()
     }
 
@@ -83,12 +113,15 @@ class ScreenStream(
         }
     }
 
-    private fun run(sock: Socket) {
+    private fun run(sock: Socket, inputOverride: InputStream? = null) {
+        if (com.shilapi.xcertplay.pioneer.PioneerUsbPolicy.matchesDevice()) runCatching {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
+        }
         var failure: Throwable? = null
         var reason = StreamEndDiagnostics.screenPeerEof()
         val stats = StreamReceiveStats("video", onDiagnostic)
         try {
-            val input = sock.getInputStream()
+            val input = inputOverride ?: sock.getInputStream()
             while (!closed.get()) {
                 stats.reading()
                 val header = ByteArray(HEADER_LEN)
@@ -161,7 +194,12 @@ class ScreenStream(
                     // The line above stays in logcat; the report says which cipher its decrypt times measure (#1177).
                     onDiagnostic("Video: decryption chacha=${AirPlayCrypto.chachaImplementation}")
                 }
-                listener.onFrame(ScreenCodec.lengthPrefixedToAnnexB(payload), ScreenCodec.senderNanos(header), arrivalNanos)
+                val convertStart = System.nanoTime()
+                val annexB = ScreenCodec.lengthPrefixedToAnnexB(payload)
+                com.shilapi.xcertplay.pioneer.PioneerDiagnostics.record(diagnosticSession, "video-annexb", System.nanoTime()-convertStart)
+                val submitStart = System.nanoTime()
+                listener.onFrame(annexB, ScreenCodec.senderNanos(header), arrivalNanos)
+                com.shilapi.xcertplay.pioneer.PioneerDiagnostics.record(diagnosticSession, "video-submit", System.nanoTime()-submitStart)
             }
             OP_VIDEO_CONFIG -> {
                 val (codec, codecData) = ScreenCodec.detectConfig(body)
@@ -193,6 +231,7 @@ class ScreenStream(
         const val OP_VIDEO_FRAME = 0
         const val OP_VIDEO_CONFIG = 1
         const val MAX_BODY = 8 * 1024 * 1024
+        const val MUX_SCREEN_CLAIM_TIMEOUT_MILLIS = 15_000L
     }
 }
 

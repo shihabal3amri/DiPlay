@@ -82,10 +82,10 @@
     <string name="status_attaching_ncm">Підключення мережі NCM/AirPlay</string>
     <string name="status_failed">Помилка: %1$s</string>
     <string name="msg_car_hotspot_off">Точку доступу автомобіля «%1$s» вимкнено. Увімкніть її в налаштуваннях автомобіля перед підключенням.</string>
-    <string name="home_public_preview">ПУБЛІЧНЕ ПРЕВ’Ю\u0020·\u0020%1$s</string>
+
     <string name="choose_iphone_prefix">Вибрати iPhone ·\u0020</string>
     <string name="audio_saved_value">Збережено: %1$d</string>
-    <string name="about_public_preview_prefix">Попередня версія\u0020·\u0020%1$s</string>
+
     <string name="msg_car_hotspot_connect">DiPlay підключається через точку доступу автомобіля «%1$s». Увімкніть її в налаштуваннях автомобіля, а потім підключіться.</string>
     <string name="edit_saved_hotspot_prefix">Змінити збережену точку доступу ·\u0020</string>
     <string name="cluster_adb_multi_device">Якщо ADB показує кілька пристроїв, виконайте adb -s &lt;car-device-ID&gt; shell appops set %1$s GET_USAGE_STATS allow. Ідентифікатор можна знайти командою adb devices.</string>
@@ -803,7 +803,7 @@
     <string name="update_latest_version">Остання доступна версія: %1$s</string>
     <string name="update_release_notes">Примітки до випуску:</string>
     <string name="update_no_release_notes">Примітки до випуску відсутні.</string>
-    <string name="update_no_internet">Не вдалося зв’язатися з GitHub. Перевірте підключення до інтернету та спробуйте ще раз.</string>
+    <string name="update_no_internet">Не вдалося зв’язатися з сервером оновлень. Перевірте підключення до інтернету та спробуйте ще раз.</string>
     <string name="backup_title">Резервна копія налаштувань</string>
     <string name="backup_open">Резервна копія на телефоні</string>
     <string name="backup_open_description">Показує QR-код, щоб браузер телефона в тій самій мережі міг експортувати або імпортувати налаштування DiPlay. Сервіс зупиняється під час виходу зі сторінки.</string>

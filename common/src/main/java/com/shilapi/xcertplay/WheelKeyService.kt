@@ -61,7 +61,7 @@ class WheelKeyService : AccessibilityService() {
     private val unusedKeyTiming = KeyHoldTiming<PhysicalWheelKey>()
     /** A remapped media key is handled by the same accessibility input filter as the Siri key. */
     internal var sendMedia: (Int) -> Boolean = { index ->
-        CarPlayBackgroundSession.snapshot()?.controller?.sendMediaButton(index) == true
+        CarPlayBackgroundSession.snapshot()?.controller?.sendMediaButton(index, "wheel_service") == true
     }
     private val handler = Handler(Looper.getMainLooper())
     private var doubleSiriFirstPressWasInCall = false
@@ -225,6 +225,11 @@ class WheelKeyService : AccessibilityService() {
         if (navigationKeys.owns(event.keyCode, event.deviceId, event.downTime)) return navigationKey(event)
         if (CarPlayCallKeys.onKey(this, event.keyCode, down)) return true
         val key = WheelKey.of(event)
+        if (learning == null) {
+            com.shilapi.xcertplay.vehicle.DiPlayVehicleIntegration.voiceKey(
+                event, WheelZoomSettings.isSiriKey(this, key),
+            )?.let { return it }
+        }
         if (BydOutputSettings.carPlayCallControls(this) &&
             CarPlayMediaButton.opensSiriWhileCarPlay(event.keyCode) &&
             !(WheelZoomSettings.siriDoublePress(this) && WheelZoomSettings.isSiriKey(this, key)) &&

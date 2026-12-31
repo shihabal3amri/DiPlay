@@ -22,6 +22,8 @@ class VideoSettingsChannel(
     private val expectedPeer: InetAddress,
     private val log: (String) -> Unit,
 ) : Closeable {
+    private val lwipSession = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.sessionId
+    private var portLease: Closeable? = null
     private val closed = AtomicBoolean(false)
     private var server: ServerSocket? = null
     private var socket: Socket? = null
@@ -34,6 +36,8 @@ class VideoSettingsChannel(
             bind(InetSocketAddress(bindAddress, 0))
         }
         server = bound
+        try { portLease = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.registerPort(bound.localPort, false, lwipSession) }
+        catch (error: Throwable) { bound.close(); throw error }
         Thread({ accept(bound) }, "diplay-video-settings").apply { isDaemon = true }.start()
         return bound.localPort
     }
@@ -45,7 +49,9 @@ class VideoSettingsChannel(
             log("video settings channel connected")
             run(accepted)
         } catch (error: Exception) {
-            if (!closed.get()) log("video settings channel ended: ${error.message}")
+            if (!closed.get()) {
+                log("video settings channel ended: ${error.message}")
+            }
         } finally {
             close()
         }
@@ -104,6 +110,7 @@ class VideoSettingsChannel(
         if (!closed.compareAndSet(false, true)) return
         runCatching { socket?.close() }
         runCatching { server?.close() }
+        runCatching { portLease?.close() }; portLease = null
     }
 
     private fun u32(b: ByteArray, o: Int) =

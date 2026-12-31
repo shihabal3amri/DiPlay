@@ -229,7 +229,9 @@ object AirPlayInfoPlist {
         )
         // On by default since #346; a driver can turn it off for cars where CarPlay ignores setNightMode while they
         // are declared (#1159).
-        if (declareAutomaticAppearance) AUTOMATIC_APPEARANCE_KEYS.forEach { entry[it] = 0 }
+        if (declareAutomaticAppearance && com.shilapi.xcertplay.pioneer.PioneerPlaybackPolicy.appearanceDeclarationsEnabled) {
+            AUTOMATIC_APPEARANCE_KEYS.forEach { entry[it] = 0 }
+        }
 
         // Several areas let the car move CarPlay between them (another dock edge, the head unit's split
         // screen) with updateViewArea, without reconnecting.

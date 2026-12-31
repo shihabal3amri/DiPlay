@@ -286,7 +286,7 @@ internal class ClusterPlayerView(
         }
         if (showVehicle) {
             val current = vehicle.fresh(now)
-            val locale = resources.configuration.locales[0]
+            val locale = resources.configuration.primaryLocale()
             if (numberLocale != locale) { numberLocale = locale; numbers = NumberFormat.getIntegerInstance(locale) }
             val numbers = numbers!!
             val percent = current.batteryPercent?.let { numbers.format(kotlin.math.round(it)) + "%" } ?: "—"

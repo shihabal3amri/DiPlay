@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Feedback chooses an upload route without binding the CarPlay process. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Optional, user-authorized startup of the car's own hotspot. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
@@ -64,19 +66,49 @@
              another app's screen on it only when that screen allows embedding; otherwise it moves the whole task back
              to the main display (#463). DiPlayActivity, SameTaskCarPlayHostActivity and CarPlayVideoActivity open
              in DiPlay's own task, so each of them allows it. CarPlayHostActivity, in its own task, does not. -->
+        <activity android:name="com.shilapi.xcertplay.DiPlayLauncherActivity"
+            android:taskAffinity="${applicationId}.launcher"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.Xcertplay.Launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <activity android:name="com.shilapi.xcertplay.DiPlayActivity"
             android:exported="true" android:launchMode="singleTop"
             android:resizeableActivity="true"
             android:allowEmbedded="true"
             android:configChanges="density|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:theme="@style/Theme.Xcertplay">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
+
         </activity>
+        <activity
+            android:name="com.shilapi.xcertplay.feedback.FeedbackActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustPan|stateAlwaysHidden"
+            android:theme="@style/Theme.Xcertplay" />
+        <activity
+            android:name="com.shilapi.xcertplay.feedback.FeedbackDescriptionActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize|stateVisible"
+            android:theme="@style/Theme.Xcertplay" />
+        <activity
+            android:name="com.shilapi.xcertplay.feedback.FeedbackRecordsActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.Xcertplay" />
         <service android:name="com.shilapi.xcertplay.DiPlaySessionService"
             android:exported="false" android:foregroundServiceType="connectedDevice|microphone|location" />
+
+        <activity
+            android:name="com.shilapi.xcertplay.CarMicTestActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.Xcertplay" />
 
         <activity
             android:name="com.shilapi.xcertplay.CarPlayHostActivity"
@@ -86,7 +118,7 @@
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:screenOrientation="fullSensor"
-            android:theme="@style/Theme.Xcertplay"
+            android:theme="@style/Theme.Xcertplay.Connection"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
@@ -106,8 +138,25 @@
             android:resizeableActivity="true"
             android:allowEmbedded="true"
             android:screenOrientation="fullSensor"
-            android:theme="@style/Theme.Xcertplay"
+            android:theme="@style/Theme.Xcertplay.Connection"
             android:windowSoftInputMode="adjustResize" />
+        <!-- Keep normal Android USB selection except on verified root Pioneer firmware. -->
+        <activity-alias
+            android:name="com.shilapi.xcertplay.IphoneUsbAttachActivity"
+            android:targetActivity="com.shilapi.xcertplay.CarPlayHostActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_iphone_device_filter" />
+        </activity-alias>
+        <receiver android:name="com.shilapi.xcertplay.PioneerUsbAttachReceiver"
+            android:enabled="false" android:exported="true">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name="com.shilapi.xcertplay.AdbClusterActivity"
@@ -158,6 +207,8 @@
         <!-- The live dashboard map for launchers that embed it (docs/LAUNCHER_INTEGRATION.md). -->
         <service
             android:name="com.shilapi.xcertplay.MapEmbedService"
+            android:enabled="@bool/map_embed_service_supported"
+            tools:targetApi="30"
             android:exported="true"
             tools:ignore="ExportedService">
             <intent-filter>
@@ -182,9 +233,12 @@
         <receiver
             android:name="com.shilapi.xcertplay.BootReceiver"
             android:enabled="true"
-            android:exported="true">
-            <intent-filter>
+            android:exported="false">
+            <intent-filter android:priority="500">
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>
         </receiver>
 

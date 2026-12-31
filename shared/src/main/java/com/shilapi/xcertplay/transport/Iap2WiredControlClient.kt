@@ -38,6 +38,7 @@ class Iap2WiredControlClient(
             "timeoutMillis must be in 1..$MAX_TIMEOUT_MILLIS or NO_TIMEOUT_MILLIS"
         }
 
+        val routeGuidanceRefresh = Iap2RouteGuidanceRefresh()
         val deadlineNanos = Iap2ControlDeadline(timeoutMillis)
         val identified = identification.withVehicleStatusFrom(vehicleStatusProvider)
         if (identified.vehicleStatusEnabled != identification.vehicleStatusEnabled) {
@@ -86,10 +87,14 @@ class Iap2WiredControlClient(
                         }
                     }
                 }
+                routeGuidanceRefresh.retryIfDue()?.let { attempt ->
+                    send(Iap2ControlMessages.startRouteGuidanceUpdates(), deadlineNanos)
+                    onProgress("iap2 tx=0x5200 start-route-guidance-updates retry count=$attempt")
+                }
                 val pollTimeout = vehicleStatus.pollTimeout(location.pollTimeout(remaining)).let {
                     if (startAgainPending) minOf(it, START_AGAIN_POLL_MILLIS) else it
                 }
-                val incoming = session.recv(pollTimeout)
+                val incoming = session.recv(minOf(pollTimeout, routeGuidanceRefresh.pollTimeoutMillis()?.coerceAtLeast(1L) ?: Long.MAX_VALUE))
                 if (incoming == null) {
                     if (session.isClosed) {
                         return Iap2WiredControlResult(
@@ -110,6 +115,7 @@ class Iap2WiredControlClient(
                     continue
                 }
 
+                routeGuidanceRefresh.onReceivedMessage(incoming.messageId)
                 when (incoming.messageId) {
                     CARPLAY_AVAILABILITY -> {
                         onProgress("iap2 rx=0x4300 carplay-availability")

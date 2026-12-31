@@ -10,6 +10,16 @@ internal object DiagnosticRedactor {
     private val address = Regex("(?<![0-9])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?![0-9])")
     private val namedDevice = Regex("(?i)(phone|device|peer|host)?name[=:]")
     private val ipv6 = Regex("(?i)(?:[0-9a-f]{1,4}:)*[0-9a-f]{0,4}::[0-9a-f:]*(?:%[a-z0-9_.-]+)?|(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}")
+    /** Structured values have already-separated keys; do not confuse verdict "passed" with a password. */
+    fun redactField(value: String): String = value.lineSequence().map { line ->
+        if (Regex("(?i)(pass(word|phrase)?|token|private.?key|certificate|pair.?record|ssid|body|payload|hex)\\s*[:=]").containsMatchIn(line) ||
+            line.contains("TRACE ") || line.contains("PHONE ") || namedDevice.containsMatchIn(line)) "[redacted]"
+        else identifiers(line).take(700)
+    }.joinToString("\n").take(4096)
+
+    private fun identifiers(line: String): String = line.replace(mac, "[address]").replace(identifier, "[identifier]")
+        .replace(address, "[ip]").replace(ipv6, "[ip]")
+
     // logCarBluetoothAudio() logs List.toString() of BluetoothDevice.getName(); keep "connected", drop the names.
     // It never logs MAC lists, so no hex exception is needed: redact every non-empty list, leave
     // "connected=[]" as is; ".+" reaches the last "]" so a "]" in a name cannot expose the rest.

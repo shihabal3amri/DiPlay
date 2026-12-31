@@ -194,7 +194,7 @@ class ExistingWifiManager(
     private fun needsPassword(detail: String) = WirelessStartupException(
         WirelessStartupFailure.HOTSPOT_CONFIGURATION,
         "$detail; iPhones start wireless CarPlay only on a network with a password",
-        ConnectionFailureCause.EXISTING_WIFI_NEEDS_PASSWORD,
+        knownCause = ConnectionFailureCause.EXISTING_WIFI_NEEDS_PASSWORD,
     )
 
     private fun readableSsid(info: WifiInfo?): String? = info?.ssid?.removeSurrounding("\"")

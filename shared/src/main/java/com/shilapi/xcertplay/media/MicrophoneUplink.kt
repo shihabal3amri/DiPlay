@@ -32,6 +32,7 @@ internal class MicrophoneUplink(
     private val config: MicrophoneConfig,
     private val onDiagnostic: (String) -> Unit = {},
     private val speakerphoneCall: Boolean = false,
+    private val applicationPackage: String? = null,
     /** The call's far-end audio; when set, telephony capture runs DiPlay's own echo canceller. */
     private val echoReference: EchoReference? = null,
     private val echoCancellerFactory: (Int, Int, Int) -> CallEchoCanceller? = { frame, rate, tail ->
@@ -64,12 +65,19 @@ internal class MicrophoneUplink(
      */
     private val leaveCommunicationMode: (stillRecording: () -> Boolean) -> Boolean = { false },
 ) : Closeable {
+    private val experiment = com.shilapi.xcertplay.pioneer.PioneerAudioExperiments.current()
+    private val pioneerExperiment get() = vehicleMicrophoneLease != null
+    private val lwipSession = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.sessionId
+    private var portLease: Closeable? = null
+    private var vehicleMicrophoneLease: PioneerMicrophoneLease? = null
     private val running = AtomicBoolean(false)
     /** The stream ended, so a start that comes late must not record: nothing would stop it again (#1442). */
     @Volatile private var closed = false
     private val stats = MicrophoneCaptureStats(config, report = { message ->
         Log.i(TAG, message)
-        onDiagnostic(message)
+        reportDiagnostic(message)
+    }, snapshot = { values ->
+        com.shilapi.xcertplay.pioneer.PioneerDebugRuntime.microphoneUplinkState = org.json.JSONObject(values).toString()
     })
     @Volatile private var recorder: MicrophoneRecorder? = null
     @Volatile private var socket: DatagramSocket? = null
@@ -101,8 +109,20 @@ internal class MicrophoneUplink(
     /** The call left communication mode, so it records like one on the media output: MIC without platform effects. */
     private var leftCommunicationMode = false
 
-    /** False when capture could not start, and always after [close]. */
-    fun start(): Boolean {
+    fun start(): Boolean = try {
+        startCapture().also { if (!it) release() }
+    } catch (error: Exception) {
+        stats.failure(MicrophoneFailureStage.START, error)
+        release()
+        false
+    }
+
+    /** Diagnostics are advisory: a failing reporter must not abort or tear down capture. */
+    private fun reportDiagnostic(message: String) {
+        runCatching { onDiagnostic(message) }
+    }
+
+    private fun startCapture(): Boolean {
         if (!running.compareAndSet(false, true)) return true
         // After the line above: a close() that this misses finds capture running and stops it.
         if (closed) {
@@ -110,7 +130,7 @@ internal class MicrophoneUplink(
             return false
         }
 
-        val channelMask = if (config.channels >= 2) {
+        channelMask = if (config.channels >= 2) {
             AndroidAudioFormat.CHANNEL_IN_STEREO
         } else {
             AndroidAudioFormat.CHANNEL_IN_MONO
@@ -127,8 +147,16 @@ internal class MicrophoneUplink(
             return false
         }
 
-        val source = when {
-            config.audioType == TELEPHONY -> telephonyMicrophoneSource(
+        // Every negotiated input stream needs the Pioneer hardware gate, including Siri
+        // and app recording. Audio type only selects processing, not microphone ownership.
+        vehicleMicrophoneLease = PioneerMicrophoneLease.acquire(applicationPackage, ::reportDiagnostic)
+        source = when {
+            vehicleMicrophoneLease != null -> when (experiment.micSource) {
+                "VOICE_RECOGNITION" -> MediaRecorder.AudioSource.VOICE_RECOGNITION
+                "VOICE_COMMUNICATION" -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                else -> MediaRecorder.AudioSource.MIC
+            }
+            config.audioType == "telephony" -> telephonyMicrophoneSource(
                 speakerphoneCall = speakerphoneCall,
                 carPhoneState = carPhoneState(),
                 geelyHeadUnit = geelyHeadUnit(),
@@ -161,9 +189,7 @@ internal class MicrophoneUplink(
             Log.i(TAG, message)
             runCatching { onDiagnostic(message) }
         }
-        this.channelMask = channelMask
         this.bufferSize = maxOf(minBuffer * 2, config.frameBytes * 4)
-        this.source = source
         // Some head units throw on VOICE_RECOGNITION at build(); VOICE_COMMUNICATION works there.
         val nextRecorder = createRecorder(source)
             ?: if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION) {
@@ -183,7 +209,7 @@ internal class MicrophoneUplink(
         val nextSocket = try {
             DatagramSocket(null).apply {
                 reuseAddress = true
-                bind(InetSocketAddress(InetAddress.getByName("::"), 0))
+                bind(InetSocketAddress(config.bindAddress ?: InetAddress.getByName("::"), 0))
             }
         } catch (error: Exception) {
             Log.e(TAG, "microphone socket creation failed", error)
@@ -198,9 +224,16 @@ internal class MicrophoneUplink(
         socket = nextSocket
         opusEncoder = nextEncoder
         return try {
-            if (config.audioType == TELEPHONY) {
+            portLease = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.registerPort(nextSocket.localPort, true, lwipSession)
+            if (config.audioType == "telephony") {
                 echoCanceller = createEchoCanceller()
                 if (!speakerphoneCall) effects = voiceEffects(nextRecorder.audioSessionId)
+                if (pioneerExperiment && experiment.softwareAec == "ON")
+                    check(echoCanceller != null) { "Forced software AEC unavailable for negotiated format" }
+                if (pioneerExperiment && experiment.platformEffects == "ON") {
+                    check(effects.filterIsInstance<AcousticEchoCanceler>().any { it.enabled }) { "Forced platform AEC unavailable" }
+                    if (NoiseSuppressor.isAvailable()) check(effects.filterIsInstance<NoiseSuppressor>().any { it.enabled }) { "Forced platform NS unavailable" }
+                }
                 if (echoReference != null) {
                     effectDecision("echo canceller enabled=${echoCanceller != null} tail=${ECHO_TAIL_MILLIS}ms")
                 }
@@ -224,6 +257,7 @@ internal class MicrophoneUplink(
             true
         } catch (error: Exception) {
             Log.e(TAG, "microphone recording failed", error)
+            runCatching { onDiagnostic("Audio experiment capture rejected testId=${experiment.testId} reason=${error.message?.take(180)}") }
             stats.failure(MicrophoneFailureStage.RECORDING, error)
             release()
             false
@@ -259,6 +293,7 @@ internal class MicrophoneUplink(
     }
 
     private fun createEchoCanceller(): CallEchoCanceller? {
+        if (pioneerExperiment && (experiment.softwareAec == "OFF" || experiment.platformEffects == "ON")) return null
         val reference = echoReference ?: return null
         if (config.channels != 1 || config.sampleRate != reference.sampleRate) {
             effectDecision("echo canceller skipped rate=${config.sampleRate} channels=${config.channels}")
@@ -267,8 +302,25 @@ internal class MicrophoneUplink(
         return echoCancellerFactory(config.frameBytes / 2, config.sampleRate, ECHO_TAIL_MILLIS)
     }
 
+    private fun effectState(): String = effects.joinToString { effect ->
+        runCatching { "${effect.descriptor.name}:${effect.enabled}" }.getOrDefault("unavailable")
+    }
+
     private fun voiceEffects(sessionId: Int): List<AudioEffect> {
-        if (carPhoneState()) {
+        if (pioneerExperiment && experiment.platformEffects == "OFF") {
+            val disabled = mutableListOf<AudioEffect>()
+            try {
+                if (AcousticEchoCanceler.isAvailable()) disabled += checkNotNull(
+                    configuredEffect("AEC", false) { AcousticEchoCanceler.create(sessionId) }) { "Forced platform AEC OFF rejected" }
+                if (NoiseSuppressor.isAvailable()) disabled += checkNotNull(
+                    configuredEffect("NS", false) { NoiseSuppressor.create(sessionId) }) { "Forced platform NS OFF rejected" }
+                return disabled
+            } catch (error: Throwable) {
+                disabled.forEach(::releaseEffect)
+                throw error
+            }
+        }
+        if (carPhoneState() && !(pioneerExperiment && (experiment.platformEffects == "ON" || experiment.softwareAec == "ON"))) {
             // In the car's phone audio state its own processing handles echo and noise, and was only measured
             // with the platform effects off.
             effectDecision("effects left to the car's phone audio state")
@@ -385,13 +437,37 @@ internal class MicrophoneUplink(
             clock = canceller?.let { CaptureClock(config.sampleRate) }
         }
 
+        var ownershipCheckNs = 0L
+        var ownershipRestores = 0
+        val captureStartedNs = System.nanoTime()
+        var reasserted = false
         try {
             if (!startedRecording) resume(recover(current, "start", sameRecorder = true) ?: return)
             while (running.get()) {
+                val ownershipNow = System.nanoTime()
+                val lease = vehicleMicrophoneLease
+                if (config.audioType == "telephony" && lease != null && experiment.reassertAfterStartMs > 0 && !reasserted &&
+                    ownershipNow - captureStartedNs >= experiment.reassertAfterStartMs * 1_000_000L) {
+                    reasserted = true
+                    check(lease.restoreOwnership(force = true) && restartRecording(current)) { "Vehicle call delayed microphone grant failed" }
+                    clock = canceller?.let { CaptureClock(config.sampleRate) }
+                    filled = 0
+                    reportDiagnostic("Microphone: delayed grant completed testId=${experiment.testId}")
+                }
+                if (config.audioType == "telephony" && lease != null && experiment.ownershipRecovery && ownershipNow - ownershipCheckNs >= experiment.ownershipCheckMs * 1_000_000L) {
+                    ownershipCheckNs = ownershipNow
+                    if (!lease.ownsCurrentToken()) {
+                        check(ownershipRestores++ < experiment.ownershipMaxRestores && lease.restoreOwnership()) { "Vehicle call microphone ownership could not be restored" }
+                        check(restartRecording(current)) { "Vehicle call microphone restart failed" }
+                        clock = canceller?.let { CaptureClock(config.sampleRate) }
+                        filled = 0
+                        reportDiagnostic("Microphone: call capture restarted after ownership change count=$ownershipRestores")
+                    }
+                }
                 stats.reading()
                 val count = current.read(readBuffer, 0, readBuffer.size)
                 stats.read(count)
-                if (count > 0) clock?.read(current, count / 2)
+                if (count > 0) { stats.rawLevel(readBuffer, count); clock?.read(current, count / 2) }
                 if (count < 0) {
                     if (!running.get()) return
                     Log.e(TAG, "microphone read failed code=$count")
@@ -461,6 +537,9 @@ internal class MicrophoneUplink(
                                 restorePlatformEchoCancellation()
                                 canceller = null
                             }
+                        }
+                        if (vehicleMicrophoneLease != null && config.audioType == "telephony") {
+                            CallMicrophoneGain.apply(frame)
                         }
                         stats.level(frame)
                         sendFrame(socket, counters, frame)
@@ -742,11 +821,13 @@ internal class MicrophoneUplink(
     }
 
     private fun sendFrame(socket: DatagramSocket, counters: MicrophoneCounters, frame: ByteArray) {
+        val encodeStarted=System.nanoTime()
         val bodies = if (config.codec == AudioCodecKind.OPUS) {
             opusEncoder?.encode(frame).orEmpty()
         } else {
             listOf(MicrophonePacketizer.toWirePcm(frame))
         }
+        stats.encoding(System.nanoTime()-encodeStarted)
         stats.encoded(bodies.size, if (bodies.isEmpty()) 1 else bodies.count { it.isEmpty() })
         bodies.forEach { body ->
             sendPacket(
@@ -772,7 +853,8 @@ internal class MicrophoneUplink(
             samples = samples,
         )
         try {
-            socket.send(DatagramPacket(packet, packet.size, config.host, config.port))
+            val destination = InetSocketAddress(config.host, config.port)
+            socket.send(DatagramPacket(packet, packet.size, destination))
             stats.sent()
         } catch (error: Exception) {
             stats.sendFailed()
@@ -800,6 +882,11 @@ internal class MicrophoneUplink(
         echoCanceller = null
         current.close()
         if (!running.get()) return // close/release already owns all recorder effects.
+        check(!(pioneerExperiment && experiment.softwareAec == "ON")) { "Forced software AEC failed; refusing fallback to a different test strategy" }
+        if (pioneerExperiment && experiment.platformEffects == "OFF") {
+            reportDiagnostic("Audio experiment: software AEC failed; platform effects remain forced OFF testId=${experiment.testId}")
+            return
+        }
         effects.filterIsInstance<NoiseSuppressor>().forEach { ns ->
             runCatching { ns.setEnabled(true) }
                 .onFailure { Log.w(TAG, "microphone platform NS could not be restored", it) }
@@ -870,6 +957,8 @@ internal class MicrophoneUplink(
         } catch (_: Exception) {
             // Best effort.
         }
+        runCatching { portLease?.close() }; portLease = null
+        runCatching { vehicleMicrophoneLease?.close() }; vehicleMicrophoneLease = null
         val currentEncoder = opusEncoder
         opusEncoder = null
         currentEncoder?.close()
@@ -924,7 +1013,7 @@ internal class CaptureClock(private val sampleRate: Int) {
         samplesRead += samples
         lastReadSamples = samples
         val now = System.nanoTime()
-        val stamped = runCatching { recorder.timestamp(timestamp) }.getOrDefault(false)
+        val stamped = android.os.Build.VERSION.SDK_INT >= 24 && runCatching { recorder.timestamp(timestamp) }.getOrDefault(false)
         lastReadEndNs = if (stamped && timestamp.nanoTime > 0) {
             timestamp.nanoTime + (samplesRead - timestamp.framePosition) * 1_000_000_000L / sampleRate
         } else {

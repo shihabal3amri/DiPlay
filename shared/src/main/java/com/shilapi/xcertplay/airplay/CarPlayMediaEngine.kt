@@ -194,21 +194,26 @@ class CarPlayMediaEngine(
             }
         }
         val frameSink = if (type == STREAM_TYPE_MAIN_SCREEN) mainVideoNotingSink(session) else sink
-        val port = screen.listen(
-            object : ScreenStream.Listener by currentScreenListener(type, frameSink, isCurrent = { streams[streamKey] === screen }) {
-                override fun onClosed(cause: Throwable?) {
-                    // logDebug writes logcat too, so `adb logcat -s xcertplay-usb` still shows the line.
-                    val reason = screen.endReason
-                        ?: cause?.let(StreamEndDiagnostics::describe)
-                        ?: StreamEndDiagnostics.screenPeerEof()
-                    session.logDebug(StreamEndDiagnostics.screenStreamEnded(type, reason))
-                    if (streams.remove(streamKey, screen)) {
-                        sink.onScreenStreamActive(type, false)
-                    }
-                    session.close()
+        val listener = object : ScreenStream.Listener by currentScreenListener(type, frameSink, isCurrent = { streams[streamKey] === screen }) {
+            override fun onClosed(cause: Throwable?) {
+                val reason = screen.endReason ?: cause?.let(StreamEndDiagnostics::describe)
+                    ?: StreamEndDiagnostics.screenPeerEof()
+                session.logDebug(StreamEndDiagnostics.screenStreamEnded(type, reason))
+                if (streams.remove(streamKey, screen)) {
+                    sink.onScreenStreamActive(type, false)
                 }
-            },
-        )
+                session.close()
+            }
+        }
+        // On a firewall-pinned session the screen sockets arrive on the shared event port instead.
+        val muxedPort = if (session.pinsInboundPorts) session.muxedScreenPort() else null
+        val port = if (muxedPort != null) {
+            session.logDebug("airplay screen stream type=$type uses pinned port=$muxedPort")
+            screen.listenOnMuxed(session, session.nextMuxScreenTicket(), listener)
+            muxedPort
+        } else {
+            screen.listen(listener)
+        }
         streams.put(streamKey, screen)?.close()
         sink.onScreenStreamActive(type, true)
         return port
@@ -266,7 +271,13 @@ class CarPlayMediaEngine(
                 pending
             }
         }
-        val audio = AudioStream(key, type, session::logDebug)
+        val audio = AudioStream(
+            key,
+            type,
+            preferredDataPorts = session.firewallAudioUdpPorts(),
+            bindAddress = session.firewallBindAddress(),
+            onDiagnostic = session::logDebug,
+        )
         val (dataPort, controlPort) = audio.listen(
             object : AudioStream.Listener {
                 override fun onStarted(firstSample: Int) {
@@ -455,6 +466,8 @@ class CarPlayMediaEngine(
                     is Inet4Address -> InetAddress.getByName("0.0.0.0")
                     else -> InetAddress.getByName("0.0.0.0")
                 },
+            preferredPorts = session.firewallTcpPorts(),
+
         )
         val bridge = AirPlayIapTunnelStream(session, tunnel)
         val handler = iapTunnelHandler
@@ -686,6 +699,7 @@ class CarPlayMediaEngine(
         val port = (stream["dataPort"] as? Number)?.toInt() ?: return null
         if (port !in 1..65535) return null
         val host = session.remoteAddress ?: return null
+        com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.registerPeerUdp(host, port, session.lwipSession)
         val key = dataStreamKey(session, stream, DATASTREAM_INPUT_KEY) ?: return null
         val formatBits = (stream["audioFormat"] as? Number)?.toLong() ?: 0L
         val framesPerPacket = (stream["framesPerPacket"] as? Number)?.toInt() ?: 0

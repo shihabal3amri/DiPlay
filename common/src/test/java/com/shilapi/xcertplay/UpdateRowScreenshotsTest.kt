@@ -52,6 +52,7 @@ class UpdateRowScreenshotsTest {
         // Cards get the shared Settings spacing only on the Settings page.
         ReflectionHelpers.setField(activity, "page", "settings")
         val release = UpdateRelease(
+            versionCode = 99000000L,
             tagName = "v0.2.23",
             apkName = "DiPlay-0.2.23.apk",
             apkUrl = "https://github.com/shihabal3amri/DiPlay/releases/download/v0.2.23/DiPlay-0.2.23.apk",

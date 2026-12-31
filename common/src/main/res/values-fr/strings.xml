@@ -82,10 +82,10 @@
     <string name="status_attaching_ncm">Connexion au réseau NCM/AirPlay</string>
     <string name="status_failed">Échec : %1$s</string>
     <string name="msg_car_hotspot_off">Le point d’accès de la voiture « %1$s » est désactivé. Activez-le dans les paramètres de la voiture avant de vous connecter.</string>
-    <string name="home_public_preview">PRÉVERSION PUBLIQUE\u0020·\u0020%1$s</string>
+
     <string name="choose_iphone_prefix">Choisir l’iPhone ·\u0020</string>
     <string name="audio_saved_value">Enregistré : %1$d</string>
-    <string name="about_public_preview_prefix">Préversion publique\u0020·\u0020%1$s</string>
+
     <string name="msg_car_hotspot_connect">DiPlay se connecte via le point d’accès de la voiture « %1$s ». Activez-le dans les paramètres de la voiture, puis connectez-vous.</string>
     <string name="edit_saved_hotspot_prefix">Modifier le point d’accès enregistré ·\u0020</string>
     <string name="cluster_adb_multi_device">Si ADB liste plusieurs appareils, utilisez adb -s &lt;ID-appareil-voiture&gt; shell appops set %1$s GET_USAGE_STATS allow. Trouvez l’ID avec adb devices.</string>
@@ -943,7 +943,7 @@
     <string name="update_latest_version">Dernière version disponible : %1$s</string>
     <string name="update_release_notes">Notes de version :</string>
     <string name="update_no_release_notes">Aucune note de version disponible.</string>
-    <string name="update_no_internet">DiPlay n’a pas pu joindre GitHub. Vérifiez la connexion Internet et réessayez.</string>
+    <string name="update_no_internet">DiPlay n’a pas pu joindre le service de mise à jour. Vérifiez la connexion Internet et réessayez.</string>
     <string name="backup_title">Sauvegarder les paramètres</string>
     <string name="backup_open">Sauvegarder ou restaurer sur un téléphone</string>
     <string name="backup_open_description">Affiche un code QR pour qu’un navigateur de téléphone sur le même réseau puisse exporter ou importer les paramètres de DiPlay. Le service s’arrête quand vous quittez la page.</string>

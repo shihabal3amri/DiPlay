@@ -144,7 +144,7 @@ internal class ManualHotspotInterfaces(
         ap
     }.getOrNull()
 
-    override fun close() { publicTethering?.close() }
+    override fun close() { if (Build.VERSION.SDK_INT >= 36) publicTethering?.close() }
 
     companion object {
         /** Interface that carried the car hotspot on the reference QUALCOMM CS11 unit (#573). */

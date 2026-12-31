@@ -24,5 +24,7 @@ internal object AsyncDiagnosticLog {
         runCatching { writer.enqueue(Entry(target, "$timestamp  $safe", afterClose)) }
     }
 
+    val droppedCount: Long get() = writer.droppedCount
+
     internal fun awaitIdle(timeoutMillis: Long): Boolean = writer.awaitIdle(timeoutMillis)
 }

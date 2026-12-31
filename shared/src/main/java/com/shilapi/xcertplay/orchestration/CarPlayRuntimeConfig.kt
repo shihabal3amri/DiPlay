@@ -19,6 +19,7 @@ enum class MfiTarget {
 }
 
 enum class WirelessHotspotMode {
+    PIONEER_VEHICLE,
     WIFI_P2P,
     LOCAL_ONLY_HOTSPOT,
     MANUAL,
@@ -57,6 +58,9 @@ class CarPlayRuntimeConfig(
     val label: String = "xcertplay",
     val hostName: String = "xcertplay",
     val transport: CarPlayTransport = CarPlayTransport.WIRED,
+    /** Snapshot of the manual wired selection; never changed by connection recovery. */
+    val optimizedLwipEnabled: Boolean = false,
+    val wiredBackend: com.shilapi.xcertplay.pioneer.PioneerWiredBackend.Mode? = null,
     val wirelessHotspotMode: WirelessHotspotMode = WirelessHotspotMode.WIFI_P2P,
     val manualHotspotSsid: String? = null,
     val manualHotspotPassphrase: String? = null,
@@ -78,6 +82,8 @@ class CarPlayRuntimeConfig(
     val existingWifiPassphrase: String = "",
     /** Interface override for units whose station LAN runs on an interface Android does not report as Wi-Fi, e.g. a USB NIC on eth1. */
     val existingWifiInterface: String? = null,
+    val waitForBootCompleted: Boolean = false,
+    val reconcileCamryBootHotspot: Boolean = false,
 ) {
     init {
         require(iphoneDevices.all { it.vendorId == APPLE_VENDOR_ID }) {

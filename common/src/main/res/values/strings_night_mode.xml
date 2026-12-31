@@ -24,4 +24,6 @@
     <string name="settings_ambient_sensor_silent">Light sensor: available, but it sends no readings. Choose “%1$s” or “%2$s” instead.</string>
     <string name="settings_ambient_sensor_reading">Light sensor: available, current %1$d lux</string>
     <string name="carplay_night_time_note">When appearance is set to Automatic in CarPlay settings, CarPlay also considers the iPhone time. Even if you select Always day, CarPlay may still appear dark at night.</string>
+    <string name="carplay_night_camry">Follow Camry head unit</string>
+    <string name="carplay_night_camry_hint">Uses the Camry head unit’s day/night state. Reads once when DiPlay opens and listens for changes; the latest state is sent when CarPlay connects. Other devices or unavailable interfaces follow Android. Save and return to CarPlay to apply; no reconnect is required.</string>
 </resources>

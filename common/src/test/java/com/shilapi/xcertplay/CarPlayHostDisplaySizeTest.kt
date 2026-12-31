@@ -695,8 +695,11 @@ class CarPlayHostDisplaySizeTest {
         allowStartup()
         startSession(rotation = Surface.ROTATION_180)
         scheduleSize(1920, 990)
-        activity.javaClass.getDeclaredMethod("restartCarPlay", String::class.java)
-            .apply { isAccessible = true }.invoke(activity, "Test reconnect")
+        activity.javaClass.getDeclaredMethod(
+            "restartCarPlay",
+            String::class.java,
+            Boolean::class.javaPrimitiveType,
+        ).apply { isAccessible = true }.invoke(activity, "Test reconnect", false)
         finishTeardown()
         assertNull(getField("sessionDisplay"))
 

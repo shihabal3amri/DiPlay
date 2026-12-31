@@ -5,7 +5,6 @@ import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -34,11 +33,17 @@ data class AudioFormat(
 class AudioStream(
     private val key: ByteArray,
     private val streamType: Int = -1,
+    /** Firewall ports the RTP data socket should prefer; null keeps an ephemeral port. */
+    private val preferredDataPorts: IntArray? = null,
+    /** The control connection's local address; its family picks the data socket's wildcard. */
+    private val bindAddress: InetAddress? = null,
+    private val exactBindAddress: Boolean = false,
     private val onDiagnostic: (String) -> Unit = {},
 ) : Closeable {
     interface Listener {
         fun onStarted(firstSample: Int) {}
         fun onRtp(rtp: ByteArray, sample: Int) {}
+        fun onClosed(error: Throwable) {}
         fun onPacket(
             wire: ByteArray,
             rtp: ByteArray?,
@@ -47,6 +52,9 @@ class AudioStream(
         ) {}
     }
 
+    private val lwipSession = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.sessionId
+    private var dataLease: Closeable? = null
+    private var controlLease: Closeable? = null
     private val closed = AtomicBoolean(false)
     private val receivedPackets = AtomicInteger()
     private val decryptedPackets = AtomicInteger()
@@ -58,7 +66,9 @@ class AudioStream(
     private var started = false
 
     fun listen(listener: Listener): Pair<Int, Int> {
-        val data = bindAnyPort()
+        // Only the RTP data port handles inbound media; the control port ignores its datagrams, so
+        // it stays ephemeral and never consumes a forwarded firewall port.
+        val data = CarFirewallPorts.udpSocket(bindAddress, preferredDataPorts, exactBindAddress)
         // Keep short Wi-Fi bursts in the kernel while decrypting or scheduling pauses
         // the receive thread. The platform may cap this request; log the actual size.
         val originalBufferBytes = runCatching { data.receiveBufferSize }.getOrDefault(0)
@@ -66,14 +76,20 @@ class AudioStream(
             runCatching { data.receiveBufferSize = AUDIO_RECEIVE_BUFFER_BYTES }
         }
         onDiagnostic("Audio UDP receive buffer type=$streamType original=$originalBufferBytes requested=$AUDIO_RECEIVE_BUFFER_BYTES actual=${runCatching { data.receiveBufferSize }.getOrDefault(0)}")
-        val control = bindAnyPort()
+        val control = try {
+            CarFirewallPorts.udpSocket(if (exactBindAddress) bindAddress else null, null, exactBindAddress)
+        } catch (error: Throwable) { data.close(); throw error }
         dataSocket = data
         controlSocket = control
+        try {
+            dataLease = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.registerPort(data.localPort, true, lwipSession)
+            controlLease = com.shilapi.xcertplay.pioneer.PioneerLwipRuntime.registerPort(control.localPort, true, lwipSession)
+        } catch (error: Throwable) { close(); throw error }
         dataThread = Thread({ runData(data, listener) }, "airplay-audio-rx").apply {
             isDaemon = true
             start()
         }
-        controlThread = Thread({ runControl(control) }, "airplay-rtcp-rx").apply {
+        controlThread = Thread({ runControl(control, listener) }, "airplay-rtcp-rx").apply {
             isDaemon = true
             start()
         }
@@ -84,6 +100,8 @@ class AudioStream(
         if (!closed.compareAndSet(false, true)) return
         dataSocket?.close()
         controlSocket?.close()
+        dataLease?.close(); dataLease = null
+        controlLease?.close(); controlLease = null
         dataThread?.interrupt()
         controlThread?.interrupt()
     }
@@ -99,8 +117,9 @@ class AudioStream(
                 try {
                     stats.reading()
                     socket.receive(packet)
-                } catch (_: Exception) {
-                    if (closed.get()) return else continue
+                } catch (error: Exception) {
+                    if (closed.get()) return
+                    continue
                 }
                 stats.received(
                     size = packet.length,
@@ -137,8 +156,11 @@ class AudioStream(
 
                 val openStart = System.nanoTime()
                 val payload = try {
-                    AirPlayCrypto.chachaOpen(key, nonce, sealed, aad)
+                    AirPlayCrypto.chachaOpen(key, nonce, sealed, aad).also {
+                        com.shilapi.xcertplay.pioneer.PioneerDiagnostics.record(lwipSession, "audio-decrypt-$streamType", System.nanoTime()-openStart)
+                    }
                 } catch (error: Exception) {
+                    com.shilapi.xcertplay.pioneer.PioneerDiagnostics.record(lwipSession, "audio-decrypt-$streamType", System.nanoTime()-openStart, true)
                     val failureNumber = authenticationFailures.incrementAndGet()
                     if (failureNumber == 1) {
                         android.util.Log.w(
@@ -184,22 +206,16 @@ class AudioStream(
         } finally { stats.flush(ended = true) }
     }
 
-    private fun runControl(socket: DatagramSocket) {
+    private fun runControl(socket: DatagramSocket, listener: Listener) {
         val buffer = ByteArray(DATAGRAM_BYTES)
         while (!closed.get()) {
             try {
-                socket.receive(DatagramPacket(buffer, buffer.size))
-            } catch (_: Exception) {
+                val packet = DatagramPacket(buffer, buffer.size)
+                socket.receive(packet)
+            } catch (error: Exception) {
                 if (closed.get()) return
             }
         }
-    }
-
-    private fun bindAnyPort(): DatagramSocket {
-        val socket = DatagramSocket(null)
-        socket.reuseAddress = true
-        socket.bind(InetSocketAddress(InetAddress.getByName("::"), 0))
-        return socket
     }
 
     private fun readU32Be(source: ByteArray, offset: Int): Int =

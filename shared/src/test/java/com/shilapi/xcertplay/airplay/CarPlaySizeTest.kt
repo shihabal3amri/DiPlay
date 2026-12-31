@@ -6,6 +6,12 @@ import org.junit.Test
 
 class CarPlaySizeTest {
     @Test
+    fun `standard head units report medium by default`() {
+        assertEquals(CarPlaySize.MEDIUM, CarPlaySize.DEFAULT)
+        assertEquals(300, CarPlaySize.DEFAULT.widthMillimeters)
+    }
+
+    @Test
     fun `presets map back to themselves`() {
         CarPlaySize.entries.forEach { assertEquals(it, CarPlaySize.exact(it.widthMillimeters)) }
     }

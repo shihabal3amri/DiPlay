@@ -29,6 +29,6 @@ object WifiDirectSupport {
     fun unsupported(cause: Throwable? = null): WirelessStartupException = WirelessStartupException(
         WirelessStartupFailure.HOTSPOT_CONFIGURATION,
         "This head unit does not support Wi-Fi Direct. Choose Built-in car hotspot or Existing Wi-Fi / Same LAN in Connection setup.",
-        ConnectionFailureCause.WIFI_DIRECT_UNSUPPORTED,
+        knownCause = ConnectionFailureCause.WIFI_DIRECT_UNSUPPORTED,
     ).apply { if (cause != null) initCause(cause) }
 }

@@ -126,6 +126,13 @@ data class AirPlayConfig(
      * until the peer or the session closes it, as every earlier version did.
      */
     val limitControlConnections: Boolean = false,
+    /**
+     * The Pioneer head unit's carnetserver firewall only forwards inbound new connections to a fixed
+     * port list, so the wireless path pins every iPhone-initiated CarPlay connection (event channel,
+     * screen streams, iAP tunnel, audio RTP) to a forwarded port. Off for wired/USB where no such
+     * firewall exists.
+     */
+    val pinInboundPorts: Boolean = false,
 )
 
 /** The offer, SETUP and controls must all honor the user's audio-output setting. */

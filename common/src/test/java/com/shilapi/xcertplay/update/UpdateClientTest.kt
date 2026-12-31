@@ -78,6 +78,26 @@ class UpdateClientTest {
     }
 
     @Test
+    fun postJsonSendsTheRequestBody() {
+        server.createContext("/check") { exchange ->
+            assertEquals("POST", exchange.requestMethod)
+            assertEquals("""{"evidence":{"trust":"official"}}""", exchange.requestBody.readBytes().toString(Charsets.UTF_8))
+            val bytes = """{"schemaVersion":2}""".toByteArray()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+
+        assertEquals(
+            """{"schemaVersion":2}""",
+            UpdateClient.postJson(
+                "$root/check",
+                """{"evidence":{"trust":"official"}}""",
+                "DiPlay/test",
+            ),
+        )
+    }
+
+    @Test
     fun downloadWritesTheFileAndReportsProgress() {
         val payload = ByteArray(200 * 1024) { (it % 251).toByte() }
         server.createContext("/apk") { exchange ->

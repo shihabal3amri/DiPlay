@@ -31,3 +31,5 @@ include(":maphost")
 project(":maphost").projectDir = file("samples/maphost")
 include(":home")
 project(":home").projectDir = file("samples/home")
+
+include(":pioneer-adapter", ":pioneer-ceam-stubs")

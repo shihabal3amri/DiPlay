@@ -111,11 +111,11 @@ internal class ManualHotspotReadiness(
         // none either. Only the driver can name it, so the failure says where.
         if (!wifiServicePresent && configuredInterface.isNullOrBlank()) return WirelessStartupException(
             WirelessStartupFailure.HOTSPOT_NOT_READY, ManualHotspotLines.interfaceRequired(),
-            ConnectionFailureCause.HOTSPOT_INTERFACE_REQUIRED,
+            knownCause = ConnectionFailureCause.HOTSPOT_INTERFACE_REQUIRED,
         )
         return WirelessStartupException(
             WirelessStartupFailure.HOTSPOT_NOT_READY, "Hotspot network is not ready",
-            if (last != null && lacksConfiguredInterface(last)) ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND else null,
+            knownCause = if (last != null && lacksConfiguredInterface(last)) ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND else null,
         )
     }
 

@@ -7,6 +7,7 @@ import com.shilapi.xcertplay.iap2.wire.Iap2Frame
 object BydNavigationOutputs {
     /** Recover a journaled interrupted output when the app opens, even before a phone reconnects. */
     fun onAppOpened(context: Context) {
+        PioneerNavigationBridge.onAppOpened(context)
         BydBluetoothSuspend.onAppOpened(context)
         CarMusicLinkDrop.restoreIfNeeded(context)
         BydOemClusterNavi.restoreIfNeeded(context)
@@ -99,6 +100,7 @@ object BydNavigationOutputs {
 
     fun start(context: Context) {
         val app = context.applicationContext
+        PioneerNavigationBridge.start(app)
         val direct = BydStandaloneHudOutput.available(app)
         // The opt-in can change the route while guidance shows; the outputs left behind get no more frames.
         if (direct && !useStandalone) { hud.clear(); cluster.clear() }
@@ -126,6 +128,7 @@ object BydNavigationOutputs {
         }
         if (frame.messageId != BydHudRouteState.ROUTE_GUIDANCE_UPDATE &&
             frame.messageId != BydHudRouteState.ROUTE_GUIDANCE_MANEUVER_UPDATE) return
+        PioneerNavigationBridge.onFrame(frame)
         val owned = frame // Iap2Frame is immutable and defensively copies its payload.
         updateOverlay(owned)
         fceCluster.submit { FceClusterBridge.onFrame(owned) }
@@ -190,6 +193,7 @@ object BydNavigationOutputs {
 
     /** Best effort while alive; Android does not guarantee callbacks before force-stop. */
     fun endNow(preserveTurnOverlay: Boolean = false) {
+        PioneerNavigationBridge.end()
         standalone.clear(); hud.clear(); cluster.clear(); fceCluster.clear(); BydClusterSong.end(); BydCarPlayCall.end()
         // Only a wireless session replacement retains the card. Explicit controller close
         // and wired disconnect still clear it immediately.

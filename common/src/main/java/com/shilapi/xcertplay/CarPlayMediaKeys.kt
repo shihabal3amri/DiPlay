@@ -99,6 +99,7 @@ internal object CarPlayMediaKeys {
         // Read once per connection, as the session's audio setup reads it.
         carBluetoothAudio = AirPlayPersistence.loadCarBluetoothAudio(context.applicationContext)
         if (vehicleMute == null) vehicleMute = VehicleMediaMuteController(context, next)
+        com.shilapi.xcertplay.vehicle.DiPlayVehicleIntegration.attach(context, next)
         GeelyWheelKeys.start(context)
         com.shilapi.xcertplay.media.AmbientMusicController.claimPlaybackOwner(next)
         next.manualMediaControlListener = {
@@ -108,7 +109,10 @@ internal object CarPlayMediaKeys {
             com.shilapi.xcertplay.media.AmbientMusicController.phonePlaybackChanged(next, playing)
             onIphonePlaying(next, playing)
         }
-        next.nowPlayingListener = { _ -> onNowPlayingChanged(next) }
+        next.nowPlayingListener = { update ->
+            com.shilapi.xcertplay.vehicle.DiPlayVehicleIntegration.nowPlaying(next, update)
+            onNowPlayingChanged(next)
+        }
         next.artworkListener = { id, bytes -> onArtworkChanged(next, id, bytes) }
         val retained = next.nowPlayingSnapshot()
         onNowPlayingChanged(next)
@@ -121,6 +125,7 @@ internal object CarPlayMediaKeys {
         if (expected == null || controller !== expected) return
         com.shilapi.xcertplay.media.AmbientMusicController.releasePlaybackOwner(expected)
         expected.manualMediaControlListener = null
+        com.shilapi.xcertplay.vehicle.DiPlayVehicleIntegration.detach(expected)
         expected.playbackListener = null
         expected.nowPlayingListener = null
         expected.artworkListener = null
@@ -383,7 +388,8 @@ internal object CarPlayMediaKeys {
 
     private fun start(context: Context) {
         val expectedController = controller ?: return
-        val focusDisabled = AirPlayPersistence.loadDisableMediaKeyAudioFocus(context)
+        val focusDisabled = AirPlayPersistence.loadDisableMediaKeyAudioFocus(context) ||
+            com.shilapi.xcertplay.vehicle.runtime.VehicleAudioRouting.available
         transientFocusInterrupted = false
         val granted = if (focusDisabled) {
             // Some OEMs route physical volume buttons to the focus owner. Keep an active
@@ -418,6 +424,18 @@ internal object CarPlayMediaKeys {
         }
         Log.i(TAG, "media keys active focusDisabled=$focusDisabled focusGranted=$granted")
         WheelKeyLog.note("media keys active focusDisabled=$focusDisabled focusGranted=$granted")
+    }
+
+    /** Called only after the vehicle has returned to its CarPlay-compatible source. */
+    internal fun restoreVehicleSession(expected: CarPlayController, expectedSession: Any, allowed: () -> Boolean) {
+        mainHandler.post {
+            synchronized(this) {
+                if (controller === expected && expected.activeSessionIdentity() === expectedSession && allowed()) {
+                    session?.isActive = true
+                    publishPlaybackStateLocked()
+                }
+            }
+        }
     }
 
     private fun forwardGrantedFocusLocked() {
@@ -513,6 +531,7 @@ internal object CarPlayMediaKeys {
     }
 
     private fun send(index: Int, source: String) {
+        appContext?.let { com.shilapi.xcertplay.pioneer.PioneerDebugRuntime.log(it, "Audio playback: media-session source=$source command=$index") }
         // While the car's video player is on screen the wheel drives it: a CarPlay play/pause would
         // make the iPhone end the video session.
         if (CarPlayVideo.onMediaKey(index)) {
@@ -520,7 +539,7 @@ internal object CarPlayMediaKeys {
             WheelKeyLog.note("media key $source -> car video player $index")
             return
         }
-        val sent = synchronized(this) { controller }?.sendMediaButton(index) ?: false
+        val sent = synchronized(this) { controller }?.sendMediaButton(index, "media_session:$source") ?: false
         Log.i(TAG, "media key $source -> CarPlay $index sent=$sent")
         WheelKeyLog.note("media key $source -> CarPlay $index sent=$sent")
     }
@@ -558,6 +577,7 @@ internal object CarPlayMediaKeys {
     }
 
     private val callback = CarPlayMediaCallback(
+        vehicleOwnsTrackKeys = { com.shilapi.xcertplay.vehicle.DiPlayVehicleIntegration.ownsTrackKeys },
         experimentalDiLink3Keys = { appContext?.let(BydOutputSettings::carPlayCallControls) == true },
         longPressSeek = { appContext?.let(AirPlayPersistence::loadWheelLongPressSeek) == true },
         seek = ::seek,
@@ -701,6 +721,7 @@ internal class CarPlayMediaCallback(
     private val notUsed: (source: String) -> Unit = {},
     private val notUsedReleased: (source: String, timing: String) -> Unit = { _, _ -> },
     private val uptime: () -> Long = SystemClock::uptimeMillis,
+    private val vehicleOwnsTrackKeys: () -> Boolean = { false },
     private val send: (index: Int, source: String) -> Unit,
 ) : MediaSession.Callback() {
     private val unusedTiming = KeyHoldTiming<Int>(uptime)
@@ -723,6 +744,7 @@ internal class CarPlayMediaCallback(
             }
             return super.onMediaButtonEvent(mediaButtonIntent)
         }
+        if (vehicleOwnsTrackKeys() && (index == CarPlayMediaButton.NEXT || index == CarPlayMediaButton.PREVIOUS)) return true
         if (press) send(index, KeyEvent.keyCodeToString(event.keyCode))
         return true
     }

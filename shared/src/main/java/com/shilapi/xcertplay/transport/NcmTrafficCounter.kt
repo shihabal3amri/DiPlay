@@ -15,6 +15,9 @@ internal class NcmTrafficCounter(private val nanoTime: () -> Long = System::nano
     private var ipv6 = 0L
     private var ipv4 = 0L
     private var toIphone = 0L
+    private var nativeHeaders = false
+    @Synchronized fun sentNative(count: Int) { toIphone += count }
+    @Synchronized fun receivedNative(count: Int) { fromIphone += count; nativeHeaders = true }
     private val synsByPort = LinkedHashMap<Int, Int>()
     private val lastSynNanosByPort = HashMap<Int, Long>()
     private val targets = ArrayList<SynTarget>()
@@ -90,7 +93,8 @@ internal class NcmTrafficCounter(private val nanoTime: () -> Long = System::nano
         val toAirPlay = airPlayPort?.let { synsByPort[it] } ?: 0
         val others = synsByPort.filterKeys { it != airPlayPort }.entries.joinToString(",") { "${it.key}:${it.value}" }
         return "fromIphone=$fromIphone ipv6=$ipv6 ipv4=$ipv4 tcpConnectToAirPlay=$toAirPlay " +
-            "tcpConnectOther=${others.ifEmpty { "none" }} toIphone=$toIphone"
+            "tcpConnectOther=${others.ifEmpty { "none" }} toIphone=$toIphone" +
+            if (nativeHeaders) " headersProcessedInNative=true" else ""
     }
 
     /**

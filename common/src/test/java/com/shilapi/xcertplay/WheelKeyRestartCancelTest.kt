@@ -410,7 +410,7 @@ class WheelKeyRestartCancelTest {
 
     /** The hold ends in a connection seconds later, so the update offer waits for the next time Home is shown. */
     @Test fun theHeldLaunchMakesNoUpdateOffer() {
-        val release = UpdateRelease("v0.2.99", "DiPlay-v0.2.99.apk", "https://example.com/DiPlay-v0.2.99.apk",
+        val release = UpdateRelease("v0.2.99", 99000000L, "DiPlay-v0.2.99.apk", "https://example.com/DiPlay-v0.2.99.apk",
             "https://example.com/SHA256SUMS.txt")
         UpdateAvailability.saveOfferDialogEnabled(app, true)
         UpdateAvailability.save(app, release)

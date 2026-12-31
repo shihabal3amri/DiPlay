@@ -25,21 +25,24 @@ internal object CrashRecord {
     private const val MAX_FRAMES = 12
     private const val MAX_OWN_FRAMES = 6
     private const val MAX_MESSAGE = 120
-    private var installed = false
+    private var installedHandler: Thread.UncaughtExceptionHandler? = null
 
-    @Synchronized fun install(context: Context) {
-        if (installed) return
-        installed = true
+    @Synchronized fun install(context: Context) = ensureOutermost(context)
+
+    /** Record locally before handing the crash to the current process handler. */
+    @Synchronized fun ensureOutermost(context: Context) {
+        val current = Thread.getDefaultUncaughtExceptionHandler()
+        if (current === installedHandler) return
         val file = File(context.applicationContext.filesDir, FILE)
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        installedHandler = Thread.UncaughtExceptionHandler { thread, error ->
             // Recording must never replace the crash itself.
             runCatching {
                 file.parentFile?.mkdirs()
                 file.writeText(format(thread.name, error, System.currentTimeMillis()))
             }
-            previous?.uncaughtException(thread, error)
+            current?.uncaughtException(thread, error)
         }
+        Thread.setDefaultUncaughtExceptionHandler(installedHandler)
     }
 
     internal fun format(threadName: String, error: Throwable, atMillis: Long): String = buildString {

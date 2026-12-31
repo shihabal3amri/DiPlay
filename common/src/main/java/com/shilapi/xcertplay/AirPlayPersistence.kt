@@ -1,5 +1,9 @@
 package com.shilapi.xcertplay
 
+import com.shilapi.xcertplay.airplay.CarPlaySize
+
+import com.shilapi.xcertplay.pioneer.CamryAdaptation
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
@@ -57,6 +61,7 @@ object AirPlayPersistence {
     private const val KEY_WIRELESS_ENABLED = "wireless_enabled"
     private const val KEY_WIRELESS_HOTSPOT_MODE = "wireless_hotspot_mode"
     private const val KEY_WIFI_P2P_PREFERRED_CHANNEL = "wifi_p2p_preferred_channel"
+    private const val KEY_WAIT_FOR_BOOT_COMPLETED = "camry_wait_for_boot_completed"
     /** Read by CarPlayController in the shared module under the same name. */
     const val KEY_WIFI_DIRECT_SCAN_PAUSE = "wifi_direct_scan_pause"
     private const val KEY_WIRELESS_OFFER_ALL_ADDRESSES = "wireless_offer_all_addresses"
@@ -137,6 +142,7 @@ object AirPlayPersistence {
     private const val KEY_RIGHT_HAND_DRIVE = "right_hand_drive"
     private const val KEY_HIDE_TOP_BAR = "hide_top_bar"
     private const val KEY_HIDE_BOTTOM_BAR = "hide_bottom_bar"
+    private const val KEY_SHOW_FREE_SAFETY_NOTICE = "show_free_safety_notice"
     private const val KEY_TEMPORARY_SYSTEM_BARS = "temporary_system_bars"
     private const val KEY_HARMAN_FULLSCREEN = "harman_fullscreen"
     private const val KEY_CARPLAY_SAME_TASK = "carplay_same_task"
@@ -162,7 +168,8 @@ object AirPlayPersistence {
 
     const val DEFAULT_MANUFACTURER = "DiPlay"
     const val DEFAULT_MODEL = "DiPlay"
-    const val DEFAULT_OEM_LABEL = "BYD"
+    private const val LEGACY_DEFAULT_OEM_LABEL = "Toyota"
+    const val DEFAULT_OEM_LABEL = "TOYOTA"
     const val DEFAULT_CAR_BRAND = "default"
     const val DEFAULT_MFI_I2C_PATH = "/dev/i2c-1"
 
@@ -179,6 +186,16 @@ object AirPlayPersistence {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getInt("display_scale_percent", loadDisplayScaleTenths(context) * 10)
             .coerceIn(CarPlayDisplayScale.MIN_PERCENT, CarPlayDisplayScale.MAX_PERCENT)
+
+    fun loadShowFreeSafetyNotice(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_SHOW_FREE_SAFETY_NOTICE, true)
+
+    fun saveShowFreeSafetyNotice(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_SHOW_FREE_SAFETY_NOTICE, enabled)
+            .apply()
+    }
 
     fun saveDisplayScalePercent(context: Context, percent: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -455,13 +472,19 @@ object AirPlayPersistence {
         val stored = prefs.getString(KEY_WIRELESS_HOTSPOT_MODE, null)
         val mode = WirelessHotspotMode.entries.firstOrNull { it.name == stored }
             ?: WirelessHotspotMode.MANUAL
-        val supported = if (mode == WirelessHotspotMode.LOCAL_ONLY_HOTSPOT) WirelessHotspotMode.MANUAL else mode
+        val enabled=com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled()
+        val supported=com.shilapi.xcertplay.vehicle.adapters.pioneer.wireless.PioneerWirelessSelection.resolve(
+            if(mode==WirelessHotspotMode.LOCAL_ONLY_HOTSPOT) WirelessHotspotMode.MANUAL else mode,enabled)
+        if(enabled) return supported // Do not overwrite the ordinary mode while forcing adaptation.
         if (stored != supported.name) saveWirelessHotspotMode(context, supported)
         return supported
     }
 
     fun saveWirelessHotspotMode(context: Context, mode: WirelessHotspotMode) {
-        val supported = if (mode == WirelessHotspotMode.LOCAL_ONLY_HOTSPOT) WirelessHotspotMode.MANUAL else mode
+        if(mode==WirelessHotspotMode.PIONEER_VEHICLE && com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled()) return
+        val supported = if(mode==WirelessHotspotMode.LOCAL_ONLY_HOTSPOT ||
+            mode==WirelessHotspotMode.PIONEER_VEHICLE && !com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled())
+            WirelessHotspotMode.MANUAL else mode
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_WIRELESS_HOTSPOT_MODE, supported.name)
             .apply()
@@ -477,6 +500,16 @@ object AirPlayPersistence {
         require(WifiP2pChannels.isValid(channel))
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_WIFI_P2P_PREFERRED_CHANNEL, channel).apply()
+    }
+
+    fun loadWaitForBootCompleted(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_WAIT_FOR_BOOT_COMPLETED, true)
+
+    fun saveWaitForBootCompleted(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_WAIT_FOR_BOOT_COMPLETED, enabled)
+            .apply()
     }
 
     /** Wi-Fi Direct: pause the car's own Wi-Fi search while CarPlay runs (on by default, needs ADB). */
@@ -668,11 +701,22 @@ object AirPlayPersistence {
 
     fun loadUsbChargingCurrent(context: Context): UsbChargingCurrent = UsbChargingCurrent.fromKey(
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_USB_CHARGING_CURRENT, null),
+        if (CamryAdaptation.enabled(context)) UsbChargingCurrent.REDUCED else UsbChargingCurrent.NORMAL,
     )
 
     fun saveUsbChargingCurrent(context: Context, current: UsbChargingCurrent) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_USB_CHARGING_CURRENT, current.key).apply()
+    }
+
+    /** Firmware-specific vehicle motion feed; never enabled by the general GPS setting alone. */
+    fun loadPioneerVehicleSpeedEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("pioneer_vehicle_speed_enabled", false)
+
+    fun savePioneerVehicleSpeedEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("pioneer_vehicle_speed_enabled", enabled).apply()
     }
 
     fun loadLocationReportingEnabled(context: Context): Boolean =
@@ -709,11 +753,17 @@ object AirPlayPersistence {
             .apply()
     }
 
-    fun loadOemLabel(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun loadOemLabel(context: Context): String {
+        val label = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_OEM_LABEL, DEFAULT_OEM_LABEL)
             // iOS hides the car icon without a label.
             .orEmpty().ifBlank { DEFAULT_OEM_LABEL }
+        if (label == LEGACY_DEFAULT_OEM_LABEL) {
+            saveOemLabel(context, DEFAULT_OEM_LABEL)
+            return DEFAULT_OEM_LABEL
+        }
+        return label
+    }
 
     fun saveOemLabel(context: Context, oemLabel: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -1057,7 +1107,7 @@ object AirPlayPersistence {
         AirPlayDisplaySettings.sanitizeWidthPhysicalMm(
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(
                 KEY_WIDTH_PHYSICAL_MM,
-                com.shilapi.xcertplay.airplay.CarPlaySize.DEFAULT.widthMillimeters,
+                (if (CamryAdaptation.enabled(context)) CarPlaySize.LARGE else CarPlaySize.DEFAULT).widthMillimeters,
             ),
         )
 

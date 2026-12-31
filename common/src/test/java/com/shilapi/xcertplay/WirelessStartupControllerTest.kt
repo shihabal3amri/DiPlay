@@ -113,7 +113,7 @@ class WirelessStartupControllerTest {
         try {
             fail(controller, 0, IOException("Could not establish MANUAL hotspot: Hotspot network is not ready",
                 WirelessStartupException(WirelessStartupFailure.HOTSPOT_NOT_READY, "Hotspot network is not ready",
-                    ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND)))
+                    knownCause = ConnectionFailureCause.HOTSPOT_INTERFACE_NOT_FOUND)))
             shadowOf(Looper.getMainLooper()).idle()
             val failure = statuses.single() as CarPlayStatus.Failed
             assertEquals(WirelessStartupFailure.HOTSPOT_NOT_READY, failure.startupFailure)

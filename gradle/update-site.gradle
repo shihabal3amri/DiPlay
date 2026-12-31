@@ -1,0 +1,11 @@
+// The Android client and the OTA service share one HTTPS origin.
+def base = providers.gradleProperty("diplayUpdateApiBaseUrl")
+    .orElse(providers.environmentVariable("UPDATE_API_BASE"))
+    .orElse(providers.environmentVariable("DIPLAY_UPDATE_API_BASE_URL"))
+    .getOrElse("https://diplay.invalid").trim().replaceAll('/+$', '')
+def uri = new URI(base)
+if (uri.scheme != "https" || !uri.host || uri.userInfo != null || uri.query != null ||
+    uri.fragment != null || uri.rawPath || uri.port != -1 || base != "https://" + uri.host) {
+    throw new GradleException("UPDATE_API_BASE must be an HTTPS origin, e.g. https://your-project.pages.dev")
+}
+ext.diplayUpdateApiBaseUrl = base

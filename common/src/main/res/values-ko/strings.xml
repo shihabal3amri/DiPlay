@@ -81,10 +81,10 @@
     <string name="status_attaching_ncm">NCM/AirPlay 네트워크 연결 중</string>
     <string name="status_failed">실패: %1$s</string>
     <string name="msg_car_hotspot_off">차량 핫스팟 “%1$s”이(가) 꺼져 있습니다. 연결하기 전에 차량 설정에서 켜세요.</string>
-    <string name="home_public_preview">공개 미리보기 · %1$s</string>
+
     <string name="choose_iphone_prefix">iPhone 선택 · </string>
     <string name="audio_saved_value">저장됨: %1$d</string>
-    <string name="about_public_preview_prefix">공개 미리보기 · %1$s</string>
+
     <string name="msg_car_hotspot_connect">DiPlay는 차량 핫스팟 “%1$s”을(를) 통해 연결합니다. 차량 설정에서 핫스팟을 켠 다음 연결하세요.</string>
     <string name="edit_saved_hotspot_prefix">저장된 핫스팟 편집 · </string>
     <string name="cluster_adb_multi_device">ADB에 기기가 여러 대 표시되면 adb -s &lt;car-device-ID&gt; shell appops set %1$s GET_USAGE_STATS allow 명령을 사용하세요. adb devices 명령으로 ID를 확인하세요.</string>
@@ -942,7 +942,7 @@
     <string name="update_latest_version">사용 가능한 최신 버전: %1$s</string>
     <string name="update_release_notes">릴리스 노트:</string>
     <string name="update_no_release_notes">릴리스 노트가 없습니다.</string>
-    <string name="update_no_internet">GitHub에 연결하지 못했습니다. 인터넷 연결을 확인한 후 다시 시도하세요.</string>
+    <string name="update_no_internet">업데이트 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 후 다시 시도하세요.</string>
     <string name="backup_title">설정 백업</string>
     <string name="backup_open">휴대전화에서 백업 또는 복원</string>
     <string name="backup_open_description">같은 네트워크에 연결된 휴대전화 브라우저에서 DiPlay 설정을 내보내거나 가져올 수 있도록 QR 코드를 표시합니다. 페이지를 나가면 서비스가 중지됩니다.</string>

@@ -848,7 +848,7 @@ class AdaptiveSettingsUiTest {
                 candidate.contentDescription == screen.getString(
                     R.string.settings_open_category,
                     screen.getString(R.string.settings_advanced),
-                ) && descendants(candidate).filterIsInstance<TextView>().count() == 2
+                ) && descendants(candidate).filterIsInstance<TextView>().count { it.visibility == View.VISIBLE } == 2
             }
             .performClick()
 
@@ -1970,7 +1970,7 @@ class AdaptiveSettingsUiTest {
             candidate.contentDescription == screen.getString(
                 R.string.settings_open_category,
                 screen.getString(category),
-            ) && descendants(candidate).filterIsInstance<TextView>().count() == 2
+            ) && descendants(candidate).filterIsInstance<TextView>().count { it.visibility == View.VISIBLE } == 2
         }
         val about = categoryCard(R.string.about)
         val diagnostics = categoryCard(R.string.diagnostics)

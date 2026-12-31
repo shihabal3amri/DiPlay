@@ -15,6 +15,7 @@ enum class UsbChargingCurrent(val key: String, val milliAmps: Int) {
     LOW("low", 500);
 
     companion object {
-        fun fromKey(key: String?): UsbChargingCurrent = entries.firstOrNull { it.key == key } ?: NORMAL
+        fun fromKey(key: String?, fallback: UsbChargingCurrent = NORMAL): UsbChargingCurrent =
+            entries.firstOrNull { it.key == key } ?: fallback
     }
 }

@@ -47,7 +47,7 @@ class MediaEvidenceReportTest {
         val header = ByteArray(12).also { it[0] = 0x80.toByte() }
         val packet = header + AirPlayCrypto.chachaSeal(key, ByteArray(12), ByteArray(1416), header.copyOfRange(4, 12)) + ByteArray(8)
         val lines = untilCipherNamed { lines ->
-            val stream = AudioStream(key, 100, lines::add)
+            val stream = AudioStream(key, 100, onDiagnostic = lines::add)
             try {
                 val (port, _) = stream.listen(object : AudioStream.Listener {})
                 DatagramSocket().use { it.send(DatagramPacket(packet, packet.size, InetAddress.getLoopbackAddress(), port)) }

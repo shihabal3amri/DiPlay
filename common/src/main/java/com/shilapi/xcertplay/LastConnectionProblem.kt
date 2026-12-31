@@ -29,6 +29,12 @@ internal sealed interface ConnectionProblem {
             WirelessStartupFailure.HOTSPOT_CONFIGURATION -> R.string.hotspot_network_not_ready
             WirelessStartupFailure.FIRST_TCP_TIMEOUT -> R.string.first_tcp_timeout
             WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT -> R.string.wifi_direct_refused_beside_hotspot
+            WirelessStartupFailure.HOTSPOT_BAND_CONFLICT -> R.string.connection_help_camry_hotspot_band_conflict
+            WirelessStartupFailure.BLUETOOTH_NOT_CONNECTED -> R.string.connection_help_bluetooth_not_connected
+            WirelessStartupFailure.BLUETOOTH_CONFIGURATION_CONFLICT -> R.string.connection_help_bluetooth
+            WirelessStartupFailure.AIRPLAY_SESSION_TIMEOUT,
+            WirelessStartupFailure.AIRPLAY_FIRST_FRAME_TIMEOUT,
+            WirelessStartupFailure.BOOT_COMPLETED_TIMEOUT -> R.string.connection_help_general
             WirelessStartupFailure.BLUETOOTH_UNUSABLE -> R.string.connection_help_bluetooth_unusable
         }
         is UsbNotListed -> if (otherDevice) R.string.car_sees_usb_device_not_iphone else R.string.car_sees_no_usb_device

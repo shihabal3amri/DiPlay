@@ -33,11 +33,17 @@ internal object ConnectionFailureGuidance {
             null -> Unit
         }
         when (failure.startupFailure) {
+            WirelessStartupFailure.BLUETOOTH_NOT_CONNECTED -> return R.string.connection_help_bluetooth_not_connected
+            WirelessStartupFailure.BLUETOOTH_CONFIGURATION_CONFLICT -> return R.string.connection_help_bluetooth
             WirelessStartupFailure.BLUETOOTH_UNUSABLE -> return R.string.connection_help_bluetooth_unusable
             WirelessStartupFailure.WIFI_DIRECT_BESIDE_HOTSPOT -> return R.string.connection_help_wifi_direct_beside_hotspot
+            WirelessStartupFailure.HOTSPOT_BAND_CONFLICT -> return R.string.connection_help_camry_hotspot_band_conflict
             WirelessStartupFailure.HOTSPOT_NOT_READY,
             WirelessStartupFailure.HOTSPOT_CONFIGURATION -> return network(mode)
             WirelessStartupFailure.FIRST_TCP_TIMEOUT -> return iphoneWifi(mode)
+            WirelessStartupFailure.AIRPLAY_SESSION_TIMEOUT,
+            WirelessStartupFailure.AIRPLAY_FIRST_FRAME_TIMEOUT,
+            WirelessStartupFailure.BOOT_COMPLETED_TIMEOUT -> return R.string.connection_help_general
             null -> Unit
         }
 
@@ -83,6 +89,7 @@ internal object ConnectionFailureGuidance {
     /** The network the iPhone joins: the car hotspot, a Wi-Fi Direct group, or a shared Wi-Fi. */
     @StringRes
     private fun network(mode: WirelessHotspotMode): Int = when (mode) {
+        WirelessHotspotMode.PIONEER_VEHICLE -> R.string.connection_help_pioneer_hotspot
         WirelessHotspotMode.MANUAL -> R.string.connection_help_hotspot
         WirelessHotspotMode.EXISTING_WIFI -> R.string.connection_help_existing_wifi
         WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.LOCAL_ONLY_HOTSPOT -> R.string.connection_help_wifi_direct
@@ -91,5 +98,5 @@ internal object ConnectionFailureGuidance {
     /** Only the car hotspot is a network the driver joins on the iPhone. */
     @StringRes
     private fun iphoneWifi(mode: WirelessHotspotMode): Int =
-        if (mode == WirelessHotspotMode.MANUAL) R.string.connection_help_iphone_wifi else network(mode)
+        if (mode == WirelessHotspotMode.MANUAL || mode == WirelessHotspotMode.PIONEER_VEHICLE) R.string.connection_help_iphone_wifi else network(mode)
 }
