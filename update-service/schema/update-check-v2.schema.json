@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schema/update-check-v2.json",
+  "title": "DiPlay update and security check v2",
+  "anyOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "arch": { "type": "string", "pattern": "^[a-z0-9_-]{1,32}$" },
+        "evidence": {
+          "type": "object",
+          "required": ["versionCode", "trust", "reasons"],
+          "additionalProperties": false,
+          "properties": {
+            "clientId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+            "versionCode": { "type": "integer", "minimum": 0 },
+            "trust": { "enum": ["official", "unknown", "untrusted"] },
+            "reasons": {
+              "type": "array",
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_:-]{0,63}$" }
+            }
+          }
+        }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "required": ["id", "title", "message", "severity", "display", "dismissible"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "severity": { "enum": ["info", "warning", "critical"] },
+        "display": { "enum": ["ALWAYS", "ONCE", "ONCE_PER_DAY", "ONCE_PER_VERSION"] },
+        "dismissible": { "type": "boolean" },
+        "action": {
+          "type": "object",
+          "required": ["label", "url"],
+          "additionalProperties": false,
+          "properties": {
+            "label": { "type": "string" },
+            "url": { "type": "string", "format": "uri" }
+          }
+        }
+      }
+    },
+    "response": {
+      "type": "object",
+      "required": ["schemaVersion", "appId", "platform", "channel", "blocked", "notice", "update"],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": { "const": 2 },
+        "appId": { "type": "string" },
+        "platform": { "type": "string" },
+        "channel": { "type": "string" },
+        "blocked": { "type": "boolean" },
+        "notice": {
+          "anyOf": [
+            { "$ref": "#/$defs/notice" },
+            { "type": "null" }
+          ]
+        },
+        "update": {
+          "anyOf": [
+            { "$ref": "latest-response-v1.schema.json" },
+            {
+              "type": "object",
+              "required": ["updateAvailable"],
+              "properties": { "updateAvailable": { "const": false } }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    }
+  }
+}

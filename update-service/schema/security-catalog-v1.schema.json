@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schema/security-catalog-v1.json",
+  "title": "Published security policy catalog v1",
+  "type": "object",
+  "required": ["schemaVersion", "revision", "updatedAt", "enabled", "notices", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "revision": { "type": "integer", "minimum": 0 },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "enabled": { "type": "boolean" },
+    "notices": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/notice" }
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "notice": {
+      "type": "object",
+      "required": ["id", "title", "message", "severity", "display", "dismissible"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "severity": { "enum": ["info", "warning", "critical"] },
+        "display": { "enum": ["ALWAYS", "ONCE", "ONCE_PER_DAY", "ONCE_PER_VERSION"] },
+        "dismissible": { "type": "boolean" },
+        "action": {
+          "type": "object",
+          "required": ["label", "url"],
+          "additionalProperties": false,
+          "properties": {
+            "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://(diplay\\.mgulu\\.com|[^/]+\\.mgulu\\.com)(/.*)?$"
+            }
+          }
+        }
+      }
+    },
+    "conditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trustStates": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": { "enum": ["official", "unknown", "untrusted"] }
+        },
+        "reasons": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_:-]{0,63}$" }
+        },
+        "channels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": { "enum": ["stable", "beta", "alpha"] }
+        },
+        "minVersionCode": { "type": "integer", "minimum": 0 },
+        "maxVersionCode": { "type": "integer", "minimum": 0 },
+        "clientIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50000,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" }
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "required": ["id", "name", "enabled", "priority", "conditions", "blockUpdates"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "enabled": { "type": "boolean" },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "conditions": { "$ref": "#/$defs/conditions" },
+        "blockUpdates": { "type": "boolean" },
+        "noticeId": { "$ref": "#/$defs/id" }
+      }
+    }
+  }
+}
