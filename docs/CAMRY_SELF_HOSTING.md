@@ -34,7 +34,6 @@ Environment secrets 按用途配置，已有值直接沿用。GitHub 不会从�
 | 部署 Pages 与写入 KV | `CLOUDFLARE_API_TOKEN`（Pages Edit + Workers KV Storage Edit） |
 | Cloudflare 账户 | `CLOUDFLARE_ACCOUNT_ID`（旧仓库变量名 `R2_ACCOUNT_ID` 仍兼容） |
 | 签名 | `SIGNING_KEYSTORE_BASE64`、`SIGNING_KEYSTORE_PASSWORD`、`SIGNING_KEY_ALIAS`、`SIGNING_KEY_PASSWORD` |
-| 方向盘 PAL SDK | 将有权使用的独立 JAR 的 HTTPS 下载地址保存为 Secret `PAL_CLIENT_JAR_URL`，将其 SHA-256 保存为环境变量 `PAL_CLIENT_SHA256`。构建先比对摘要再打包。 |
 | CarPlay 身份 | 仅使用已有授权的 `DIPLAY_IDENTITY_PK8_BASE64`、`DIPLAY_CERTIFICATE_P7B_BASE64`，不回传本机。缺失时工作流会停止。身份素材会进入发布 APK，分发前需确认授权范围。 |
 
 不再需要 `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_META_BUCKET`、`R2_ASSETS_BUCKET`。仅用 KV 时也不设置 `CNB_RELEASE_REPO`、`CNB_RELEASE_TOKEN`、`CNB_MIRROR_REQUIRED`。Android 应用不集成使用统计或自动崩溃上报 SDK。Pages 部署根据环境变量生成本地忽略的 `update-service/wrangler.json`，无需提交账户配置。详见 [Pages 配置](https://developers.cloudflare.com/pages/functions/wrangler-configuration/)。
@@ -72,7 +71,7 @@ Environment secrets 按用途配置，已有值直接沿用。GitHub 不会从�
 ./gradlew -PdiplaySourceOnly=true -PdiplayVerifyPal=true :mobile:assembleDebug
 ```
 
-这个验证 APK 不能连接 CarPlay。本地验证和正式构建均需自行提供有权使用的先锋 PAL 客户端库，放在 `shared/libs/pal-client.jar`（Git 忽略）。无需提供或安装爱趣听 APK。库中仅含 `com.tencent.tai.pal` 下的类，来自原构建流程筛选出的 PAL 依赖。
+这个验证 APK 不含离线 CarPlay 认证资料。验证和正式构建默认使用本地 Camry 分支中的 `shared/libs/pal-client.jar`，无需配置 PAL 下载地址或安装爱趣听 APK。库中仅含 `com.tencent.tai.pal` 下的类，来自原构建流程筛选出的 PAL 依赖。公开推送含此库的提交前，请先确认再分发授权。
 
 如需替换 SDK，可在本地提供 `.private/vehicle-runtime-libs/pal-client.jar` 或 `.private/vehicle-runtime-assets/vehicle/pal-client.dex`，前者优先。构建会校验所选 SDK，并将入包用的库生成到 `shared/build/generated/pioneer/pal-client.jar`。实车验收见[方向盘](PIONEER_STEERING_WHEEL.md)和[播放保护](PIONEER_PLAYBACK_PROTECTION.md)。
 

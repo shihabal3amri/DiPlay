@@ -46,6 +46,3 @@ site/assets/downloads.json
 /.signing/
 __pycache__/
 *.py[cod]
-
-# Locally supplied Pioneer SDK
-/shared/libs/pal-client.jar

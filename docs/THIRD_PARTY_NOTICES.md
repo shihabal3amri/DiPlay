@@ -58,4 +58,4 @@ The maneuver PNGs under `shared/src/main/assets/byd-hud-icons` were imported fro
 
 The Pioneer adapter and update service include changes from [DiPlay-for-Camry](https://github.com/ppxpp/DiPlay-for-Camry/tree/e6f19da0c89340ddf08f99d61036f99dcbbd9916).
 The native adapter uses [lwIP 2.2.1](../pioneer-adapter/src/main/cpp/vendor/lwip-STABLE-2_2_1_RELEASE/COPYING) and [Monocypher](../pioneer-adapter/src/main/cpp/vendor/monocypher/LICENCE.md).
-The PAL runtime is supplied separately by the builder.
+The local Camry branch includes the third-party Tencent PAL client at `shared/libs/pal-client.jar` from the local DiPlay-for-Camry project. No redistribution license was found for this SDK. Confirm permission before publishing the library or builds containing it.

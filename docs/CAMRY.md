@@ -21,7 +21,7 @@
 
 ## 构建与发布
 
-见 [构建环境](BUILD.md) 和 [OTA 部署](CAMRY_SELF_HOSTING.md)。源码构建默认不打包认证资料。原车方向盘需要在本地提供 `shared/libs/pal-client.jar`，该 SDK 不随源码分发。下面的检查构建包含 PAL，仍不含私有认证资料。
+见 [构建环境](BUILD.md) 和 [OTA 部署](CAMRY_SELF_HOSTING.md)。普通调试构建默认不打包 PAL 和认证资料。本地 Camry 分支包含方向盘所需的 `shared/libs/pal-client.jar`。下面的检查构建包含 PAL，仍不含私有认证资料。
 
 ```sh
 ./gradlew :mobile:assembleDebug -PdiplayVerifyPal=true
