@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="official_notice_title">Official source and payment notice</string>
+    <string name="official_notice_body_intro">This software is a Camry A navigation adaptation based on the DiPlay project.</string>
+    <string name="official_notice_body_copyright">Copyright belongs to the DiPlay project and its developers. It is free to use.</string>
+    <string name="official_notice_body_terms">The official channel is free and offers no paid versions or activation codes. Paid resale on platforms such as Xianyu, Douyin, and Xiaohongshu is not an official channel. Please stay alert and avoid paying.</string>
+    <string name="official_notice_body_privacy">Modified or cracked builds from unknown sources may contain malware and expose personal data.</string>
+    <string name="official_notice_website">Official website: %1$s</string>
+    <string name="official_notice_qr_hint">Scan to visit the official website</string>
+    <string name="official_notice_ack_seconds">I understand (%1$d s)</string>
+    <string name="official_notice_ack">I understand</string>
+    <string name="official_notice_never_again">Do not show again</string>
+</resources>

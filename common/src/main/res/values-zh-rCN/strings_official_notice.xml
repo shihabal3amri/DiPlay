@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="official_notice_title">官方渠道与收费说明</string>
+    <string name="official_notice_body_intro">本软件是基于 DiPlay 项目、针对凯美瑞 A 导航开发的适配版本。</string>
+    <string name="official_notice_body_copyright">版权归 DiPlay 项目及开发者所有，免费使用。</string>
+    <string name="official_notice_body_terms">官方不收费，也不提供付费版或激活码。闲鱼、抖音、小红书等平台的付费二次售卖均非官方渠道，请提高警惕并避免付款。</string>
+    <string name="official_notice_body_privacy">来源不明的修改版或破解版可能植入恶意程序，造成个人信息泄露。</string>
+    <string name="official_notice_website">官方网站：%1$s</string>
+    <string name="official_notice_qr_hint">扫码访问官网</string>
+    <string name="official_notice_ack_seconds">我已知晓（%1$d 秒）</string>
+    <string name="official_notice_ack">我已知晓</string>
+    <string name="official_notice_never_again">后续不再提示</string>
+</resources>
