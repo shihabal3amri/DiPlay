@@ -53,3 +53,9 @@ The static site layout, CSS and generator adapt DiAuto (AGPL-3.0). The AGPL lice
 Required Notice: Copyright AndyShaman (https://github.com/AndyShaman/BYDMate)
 
 The maneuver PNGs under `shared/src/main/assets/byd-hud-icons` were imported from BYDMate. Its PolyForm Noncommercial 1.0.0 terms and required notice are included alongside the assets. These files are separate from the project code license; upstream describes them as donor assets and their original provenance is not independently established. The validated DiLink5.1 windshield path uses factory turn codes rather than these images.
+
+## Camry A-navigation
+
+The Pioneer adapter and update service include changes from [DiPlay-for-Camry](https://github.com/ppxpp/DiPlay-for-Camry/tree/e6f19da0c89340ddf08f99d61036f99dcbbd9916).
+The native adapter uses [lwIP 2.2.1](../pioneer-adapter/src/main/cpp/vendor/lwip-STABLE-2_2_1_RELEASE/COPYING) and [Monocypher](../pioneer-adapter/src/main/cpp/vendor/monocypher/LICENCE.md).
+The PAL runtime is supplied separately by the builder.

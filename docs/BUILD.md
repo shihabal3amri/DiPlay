@@ -32,6 +32,7 @@ Install these tools:
 - Android SDK Build-Tools 36.0.0.
 - Android SDK Platform-Tools.
 - Android NDK 28.2.13676358.
+- Android SDK CMake 3.10.2.4988404 and Python 3 for the Pioneer build tasks.
 
 Use the Gradle wrapper included in this repository.
 The first build needs an internet connection to download dependencies.
@@ -76,7 +77,7 @@ mobile/build/outputs/apk/debug/mobile-debug.apk
 The debug application ID is `com.shihab.diplay.hudtest`.
 The release application ID is `com.shihab.diplay`.
 
-The source APK contains no accessory identity unless you supply runtime authentication assets.
+The default source APK omits the accessory identity and PAL runtime even when local files exist. Use `-PdiplayVerifyPal=true` to include PAL in a source test build.
 Standalone CarPlay needs these assets to connect to an iPhone.
 Use the car-test procedure below for that purpose.
 The project does not supply these files; see [authentication for source builds](#authentication-for-source-builds).
@@ -151,7 +152,7 @@ The build rejects unexpected credential containers in APK assets.
 2. Run the standalone debug task.
 
 ```sh
-DIPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew :mobile:assembleStandaloneDebug
+DIPLAY_AUTH_ASSETS_DIR=/absolute/path/to/runtime-assets ./gradlew -PdiplaySourceOnly=false :mobile:assembleStandaloneDebug
 ```
 
 The task stops if either required file is absent or empty.
@@ -173,6 +174,8 @@ Set these environment variables locally:
 | Variable | Value |
 | --- | --- |
 | `DIPLAY_AUTH_ASSETS_DIR` | Absolute path to the runtime assets directory |
+| `UPDATE_API_BASE` | HTTPS origin of the [OTA service](CAMRY_SELF_HOSTING.md) |
+| `DIPLAY_OFFICIAL_CERT_SHA256` | SHA-256 digest of the release signing certificate, in hexadecimal |
 | `ANDROID_KEYSTORE_PATH` | Path to your Android signing keystore |
 | `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
 | `ANDROID_KEY_ALIAS` | Signing key alias |
@@ -182,7 +185,7 @@ Keep the keystore and passwords outside Git.
 Run the release checks and build:
 
 ```sh
-./gradlew :shared:testDebugUnitTest :common:testDebugUnitTest :mobile:lintRelease :mobile:assembleRelease
+./gradlew -PdiplaySourceOnly=false :shared:testDebugUnitTest :common:testDebugUnitTest :mobile:lintRelease :mobile:assembleRelease
 ```
 
 The output is `mobile/build/outputs/apk/release/mobile-release.apk`.

@@ -1,4 +1,12 @@
-# DiPlay
+# DiPlay 凯美瑞 A 导航版
+
+本项目基于 DiPlay 0.2.23，适配八代凯美瑞先锋 A 导航车机。车机应用与 OTA 服务在本仓库共同维护。
+
+[车型适配与验收](docs/CAMRY.md) · [构建](docs/BUILD.md) · [部署 OTA](docs/CAMRY_SELF_HOSTING.md)
+
+## 上游 DiPlay 说明
+
+以下内容和下载链接沿用上游比亚迪版，凯美瑞版的包名、固件要求和发布流程见上方文档。
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 

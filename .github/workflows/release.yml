@@ -1,0 +1,562 @@
+name: Publish DiPlay update
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Update channel
+        type: choice
+        options:
+          - stable
+          - beta
+          - alpha
+        default: stable
+      version_name:
+        description: versionName override (required for alpha/beta, e.g. DiPlay凯美瑞A导航适配版_0.6.7-alpha.01)
+        type: string
+        default: ''
+      full_validation:
+        description: Re-run Android unit tests and Debug lint before packaging
+        type: boolean
+        default: false
+      deploy_update_site:
+        description: Also deploy the update website (normally use its separate workflow)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-diplay-android-${{ github.event.inputs.channel || 'stable' }}
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+    env:
+      APP_ID: diplay
+      PLATFORM: android
+      CHANNEL: ${{ github.event.inputs.channel || 'stable' }}
+      DIPLAY_VERSION_NAME: ${{ inputs.version_name }}
+      KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
+      UPDATE_API_BASE: ${{ vars.UPDATE_API_BASE }}
+      PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+      ASSET_BASE_URL: ${{ vars.ASSET_BASE_URL }}
+      CNB_RELEASE_REPO: ${{ vars.CNB_RELEASE_REPO }}
+      CNB_MIRROR_REQUIRED: ${{ vars.CNB_MIRROR_REQUIRED }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check signing configuration
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          DIPLAY_IDENTITY_PK8_BASE64: ${{ secrets.DIPLAY_IDENTITY_PK8_BASE64 }}
+          DIPLAY_CERTIFICATE_P7B_BASE64: ${{ secrets.DIPLAY_CERTIFICATE_P7B_BASE64 }}
+        run: |
+          missing=0
+          for name in SIGNING_KEYSTORE_BASE64 SIGNING_KEYSTORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD DIPLAY_IDENTITY_PK8_BASE64 DIPLAY_CERTIFICATE_P7B_BASE64; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Set $name before publishing a release."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Check publishing configuration
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DEPLOY_UPDATE_SITE: ${{ inputs.deploy_update_site }}
+          CNB_RELEASE_TOKEN: ${{ secrets.CNB_RELEASE_TOKEN }}
+        run: |
+          missing=0
+          if [[ -n "$CNB_RELEASE_REPO" || "$CNB_MIRROR_REQUIRED" == "true" ]] && [[ -z "$CNB_RELEASE_TOKEN" || -z "$CNB_RELEASE_REPO" ]]; then
+            echo "::error::Configure CNB_RELEASE_REPO and CNB_RELEASE_TOKEN together for a CNB mirror."
+            missing=1
+          fi
+          for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN KV_NAMESPACE_ID UPDATE_API_BASE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Set $name before manually publishing a release."
+              missing=1
+            fi
+          done
+          if [ "$DEPLOY_UPDATE_SITE" = true ] && [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN when deploying the update site."
+            missing=1
+          fi
+          if [ "$CHANNEL" = "alpha" ] || [ "$CHANNEL" = "beta" ]; then
+            if ! printf '%s' "$DIPLAY_VERSION_NAME" | grep -Eq "^DiPlay凯美瑞A导航适配版_[0-9]+\.[0-9]+\.[0-9]+-${CHANNEL}\.[0-9]{1,3}$"; then
+              echo "::error::Set version_name like DiPlay凯美瑞A导航适配版_x.y.z-${CHANNEL}.NN for the ${CHANNEL} channel."
+              missing=1
+            fi
+          fi
+          exit "$missing"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.10.2.4988404
+
+      - name: Provision shared signing keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          mkdir -p .signing
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > .signing/repack.keystore
+          {
+            echo "storeFile=.signing/repack.keystore"
+            echo "storePassword=$SIGNING_KEYSTORE_PASSWORD"
+            echo "keyAlias=$SIGNING_KEY_ALIAS"
+            echo "keyPassword=$SIGNING_KEY_PASSWORD"
+          } > .signing/signing.properties
+          chmod 600 .signing/signing.properties
+
+      - name: Resolve official signing certificate digest
+        env:
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          CERT_DER="$RUNNER_TEMP/signing-cert.der"
+          keytool -exportcert \
+            -keystore .signing/repack.keystore \
+            -storepass "$SIGNING_KEYSTORE_PASSWORD" \
+            -alias "$SIGNING_KEY_ALIAS" \
+            -file "$CERT_DER"
+          CERT_SHA256="$(openssl dgst -sha256 "$CERT_DER" | awk '{print $NF}' | tr 'A-F' 'a-f')"
+          printf '%s' "$CERT_SHA256" | grep -Eq '^[0-9a-f]{64}$' || {
+            echo "::error::Could not derive the signing certificate SHA-256 digest"
+            exit 1
+          }
+          echo "OFFICIAL_SIGNING_CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
+          echo "Official signing certificate SHA-256: $CERT_SHA256"
+
+
+      - name: Provision runtime authentication assets
+        env:
+          PAL_CLIENT_JAR_URL: ${{ secrets.PAL_CLIENT_JAR_URL }}
+          PAL_CLIENT_SHA256: ${{ vars.PAL_CLIENT_SHA256 }}
+          IDENTITY_PK8_BASE64: ${{ secrets.DIPLAY_IDENTITY_PK8_BASE64 }}
+          CERTIFICATE_P7B_BASE64: ${{ secrets.DIPLAY_CERTIFICATE_P7B_BASE64 }}
+        run: |
+          umask 077
+          bash scripts/ci/provision_pal.sh
+          mkdir -p .private/runtime-assets/offline-mfi
+          printf '%s' "$IDENTITY_PK8_BASE64" | base64 -d > .private/runtime-assets/offline-mfi/identity.pk8
+          printf '%s' "$CERTIFICATE_P7B_BASE64" | base64 -d > .private/runtime-assets/offline-mfi/certificate.p7b
+          chmod 600 .private/runtime-assets/offline-mfi/identity.pk8 .private/runtime-assets/offline-mfi/certificate.p7b
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Optional Android regression checks
+        if: inputs.full_validation
+        run: >-
+          ./gradlew
+          :pioneer-adapter:testDebugUnitTest :shared:testDebugUnitTest
+          :common:testDebugUnitTest :home:testDebugUnitTest
+          :mobile:lintDebug :home:lintDebug :maphost:lintDebug
+          -PdiplayUpdateChannel="${CHANNEL}" --build-cache --stacktrace
+
+      - name: Build signed release
+        run: >-
+          ./gradlew :mobile:assembleRelease -PdiplaySourceOnly=false
+          -PdiplayOfficialCertSha256="${OFFICIAL_SIGNING_CERT_SHA256}"
+          -PdiplayUpdateApiBaseUrl="${UPDATE_API_BASE}"
+          -PdiplayUpdateChannel="${CHANNEL}" --build-cache --stacktrace
+
+      - name: Read and verify the built version
+        run: |
+          APK="mobile/build/outputs/apk/release/mobile-release.apk"
+          test -f "$APK" || { echo "::error::Release APK was not produced"; exit 1; }
+          BUILD_CONFIG="common/build/generated/source/buildConfig/release/com/shilapi/xcertplay/host/BuildConfig.java"
+          test -f "$BUILD_CONFIG" || { echo "::error::Release BuildConfig was not generated"; exit 1; }
+          grep -Fq "OFFICIAL_SIGNING_CERT_SHA256 = \"${OFFICIAL_SIGNING_CERT_SHA256}\"" "$BUILD_CONFIG" || {
+            echo "::error::The release BuildConfig does not contain the signing certificate digest derived from the keystore"
+            exit 1
+          }
+          grep -Fq "UPDATE_API_BASE_URL = \"${UPDATE_API_BASE%/}\"" "$BUILD_CONFIG" || {
+            echo "::error::The release BuildConfig does not use the production update API"
+            exit 1
+          }
+          APKSIGNER="$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER" || { echo "::error::apksigner was not found"; exit 1; }
+          echo "apksigner: $APKSIGNER ($("$APKSIGNER" version 2>/dev/null | head -n 1))"
+          SIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs -v "$APK" 2>&1)"
+          SIGNER_COUNT="$(printf '%s\n' "$SIGNER_OUTPUT" | sed -n 's/^Number of signers: *//p' | head -n 1)"
+          test "$SIGNER_COUNT" = "1" || {
+            echo "$SIGNER_OUTPUT"
+            echo "::error::Release APK must have exactly one signer, found '$SIGNER_COUNT'"
+            exit 1
+          }
+          # apksigner's human-readable labels differ between build-tools versions,
+          # so take the first 64-hex value on the certificate SHA-256 line.
+          APK_CERT_SHA256="$(printf '%s\n' "$SIGNER_OUTPUT" \
+            | grep -i 'certificate.*SHA-256.*digest' \
+            | grep -oE '[0-9a-fA-F]{64}' \
+            | head -n 1 \
+            | tr 'A-F' 'a-f')"
+          if [ -z "$APK_CERT_SHA256" ]; then
+            echo "$SIGNER_OUTPUT"
+            # Fallback: read the v1 JAR certificate directly; independent of apksigner's text format.
+            APK_CERT_SHA256="$(keytool -printcert -jarfile "$APK" 2>/dev/null \
+              | sed -n 's/^[[:space:]]*SHA256: //p' \
+              | head -n 1 \
+              | tr -d ':' \
+              | tr 'A-F' 'a-f')"
+          fi
+          test "$APK_CERT_SHA256" = "$OFFICIAL_SIGNING_CERT_SHA256" || {
+            echo "::error::Release APK certificate $APK_CERT_SHA256 does not match expected $OFFICIAL_SIGNING_CERT_SHA256"
+            exit 1
+          }
+          AAPT="$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/build-tools" -mindepth 2 -maxdepth 2 -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$AAPT" || { echo "::error::aapt was not found"; exit 1; }
+          BADGING="$("$AAPT" dump badging "$APK")"
+          grep -Fq "package: name='com.gtmc.app.fengyunyx.b819' " <<< "$BADGING" || { echo "::error::Unexpected Camry package"; exit 1; }
+          python3 scripts/check_camry_apk.py "$APK" --dexdump "$(dirname "$AAPT")/dexdump"
+          VERSION_NAME="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p" | head -n 1)"
+          BUILD_CHANNEL="$("$AAPT" dump xmltree "$APK" AndroidManifest.xml \
+            | awk '/com.shilapi.xcertplay.UPDATE_CHANNEL/{seen=1; next} seen && /android:value/{print; exit}' \
+            | sed -n 's/.*="\([^"]*\)".*/\1/p')"
+          test -n "$VERSION_NAME" || { echo "::error::Could not read versionName"; exit 1; }
+          case "$VERSION_NAME" in
+            .|..|*/*) echo "::error::versionName cannot be used as an object key: $VERSION_NAME"; exit 1 ;;
+          esac
+          case "$VERSION_CODE" in
+            ''|*[!0-9]*) echo "::error::Could not read a numeric versionCode: '$VERSION_CODE'"; exit 1 ;;
+          esac
+          test "$BUILD_CHANNEL" = "$CHANNEL" || {
+            echo "::error::APK update channel '$BUILD_CHANNEL' does not match publishing channel '$CHANNEL'"
+            exit 1
+          }
+          # versionCode layout: x*100000000 + y*1000000 + z*10000 + stage*1000 + sequence
+          # (stage: alpha=0, beta=5, stable=9; sequence: alpha/beta NN).
+          VERSION_MAJOR=$((VERSION_CODE / 100000000))
+          VERSION_MINOR=$(((VERSION_CODE / 1000000) % 100))
+          VERSION_PATCH=$(((VERSION_CODE / 10000) % 100))
+          VERSION_STAGE=$(((VERSION_CODE / 1000) % 10))
+          VERSION_SEQ=$((VERSION_CODE % 1000))
+          VERSION_BASE="${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}"
+          case "$VERSION_STAGE" in
+            0) APP_VERSION="${VERSION_BASE}-alpha.$(printf '%02d' "$VERSION_SEQ")" ;;
+            5) APP_VERSION="${VERSION_BASE}-beta.$(printf '%02d' "$VERSION_SEQ")" ;;
+            9) APP_VERSION="${VERSION_BASE}" ;;
+            *)
+              echo "::error::Unknown version stage $VERSION_STAGE in versionCode $VERSION_CODE"
+              exit 1
+              ;;
+          esac
+          case "$VERSION_NAME" in
+            "DiPlay凯美瑞A导航适配版_"*) VERSION_SEMVER="${VERSION_NAME#DiPlay凯美瑞A导航适配版_}" ;;
+            *)
+              echo "::error::versionName must start with DiPlay凯美瑞A导航适配版_: $VERSION_NAME"
+              exit 1
+              ;;
+          esac
+          test "$VERSION_SEMVER" = "$APP_VERSION" || {
+            echo "::error::versionName '$VERSION_NAME' does not match versionCode $VERSION_CODE ($APP_VERSION)"
+            exit 1
+          }
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            case "${GITHUB_REF_NAME}" in
+              "v${APP_VERSION}"|"v${APP_VERSION}"-*) ;;
+              *)
+                echo "::error::Tag ${GITHUB_REF_NAME} does not match version ${APP_VERSION} (versionCode ${VERSION_CODE})"
+                exit 1
+                ;;
+            esac
+          fi
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "Built $VERSION_NAME ($VERSION_CODE) as $APP_VERSION with certificate $APK_CERT_SHA256"
+
+      - name: Ensure versionCode is newer than the published release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          API_URL="${UPDATE_API_BASE%/}/api/v1/apps/${APP_ID}/${PLATFORM}/${CHANNEL}/public-latest"
+          HTTP_CODE="$(curl -sS -o "$RUNNER_TEMP/current-release.json" -w '%{http_code}' "$API_URL" || true)"
+          case "$HTTP_CODE" in
+            404)
+              echo "No published release for ${APP_ID}/${PLATFORM}/${CHANNEL} yet."
+              ;;
+            200)
+              CURRENT_VERSION_CODE="$(jq -r '.versionCode // empty' "$RUNNER_TEMP/current-release.json")"
+              case "$CURRENT_VERSION_CODE" in
+                ''|*[!0-9]*)
+                  echo "::error::The published manifest has no numeric versionCode"
+                  exit 1
+                  ;;
+              esac
+              if [ "$VERSION_CODE" -le "$CURRENT_VERSION_CODE" ]; then
+                echo "::error::versionCode $VERSION_CODE must be greater than the published versionCode $CURRENT_VERSION_CODE"
+                exit 1
+              fi
+              CURRENT_VERSION="$(jq -r '.version // empty' "$RUNNER_TEMP/current-release.json")"
+              if [ -n "$CURRENT_VERSION" ] && [ "$APP_VERSION" = "$CURRENT_VERSION" ]; then
+                echo "::error::Version $APP_VERSION is already published for ${CHANNEL}; bump the version name before publishing."
+                exit 1
+              fi
+              echo "versionCode $CURRENT_VERSION_CODE -> $VERSION_CODE"
+              ;;
+            *)
+              echo "::error::Could not read the published release (HTTP $HTTP_CODE)"
+              exit 1
+              ;;
+          esac
+
+      - name: Prepare release snapshot
+        run: |
+          RELEASE_DIR="$RUNNER_TEMP/release"
+          mkdir -p "$RELEASE_DIR"
+          APK_NAME="${VERSION_NAME}.apk"
+          cp mobile/build/outputs/apk/release/mobile-release.apk "$RELEASE_DIR/$APK_NAME"
+          (
+            cd "$RELEASE_DIR"
+            sha256sum "$APK_NAME" > SHA256SUMS.txt
+          )
+          APK_SHA="$(sha256sum "$RELEASE_DIR/$APK_NAME" | awk '{print $1}')"
+          APK_SIZE="$(stat -c%s "$RELEASE_DIR/$APK_NAME")"
+          ASSET_PREFIX="apps/${APP_ID}/${PLATFORM}/${CHANNEL}/${VERSION_NAME}"
+          jq -n \
+            --arg version "$APP_VERSION" \
+            --arg versionName "$VERSION_NAME" \
+            --argjson versionCode "$VERSION_CODE" \
+            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg name "$APK_NAME" \
+            --arg key "$ASSET_PREFIX/$APK_NAME" \
+            --arg checksumsKey "$ASSET_PREFIX/SHA256SUMS.txt" \
+            --arg sha256 "$APK_SHA" \
+            --argjson size "$APK_SIZE" \
+            '{
+              schemaVersion: 1,
+              version: $version,
+              versionName: $versionName,
+              versionCode: $versionCode,
+              publishedAt: $publishedAt,
+              mandatory: false,
+              management: { enabled: false, mode: "all", notes: "" },
+              artifacts: [{
+                name: $name,
+                arch: "universal",
+                key: $key,
+                checksumsKey: $checksumsKey,
+                sha256: $sha256,
+                size: $size
+              }]
+            }' > "$RELEASE_DIR/${VERSION_NAME}.json"
+          {
+            printf 'DiPlay 凯美瑞A导航适配版 %s\n\n' "$APP_VERSION"
+            printf -- '- versionName: %s\n' "$VERSION_NAME"
+            printf -- '- versionCode: %s\n' "$VERSION_CODE"
+            printf -- '- commit: %s\n' "$GITHUB_SHA"
+          } > "$RELEASE_DIR/RELEASE_NOTES.md"
+          echo "RELEASE_DIR=$RELEASE_DIR" >> "$GITHUB_ENV"
+          echo "RELEASE_MANIFEST=${VERSION_NAME}.json" >> "$GITHUB_ENV"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+          echo "ASSET_PREFIX=$ASSET_PREFIX" >> "$GITHUB_ENV"
+          echo "CNB_RELEASE_TAG=v${APP_VERSION}" >> "$GITHUB_ENV"
+          echo "CNB_ASSET_NAME=diplay-camry-a-${APP_VERSION}.apk" >> "$GITHUB_ENV"
+
+      - name: Upload release assets
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node update-service/scripts/kv-cli.mjs put \
+            --key "${ASSET_PREFIX}/${APK_NAME}" \
+            --file "$RELEASE_DIR/$APK_NAME" \
+            --content-type "application/vnd.android.package-archive"
+          node update-service/scripts/kv-cli.mjs put \
+            --key "${ASSET_PREFIX}/SHA256SUMS.txt" \
+            --file "$RELEASE_DIR/SHA256SUMS.txt" \
+            --content-type "text/plain; charset=utf-8"
+          # CI never moves the delivered version; an admin selects and enables it in /admin/.
+
+      - name: Publish CNB Release
+        id: cnb
+        if: github.event_name == 'workflow_dispatch' && env.CNB_RELEASE_REPO != ''
+        continue-on-error: true
+        env:
+          CNB_RELEASE_TOKEN: ${{ secrets.CNB_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANNEL" = "stable" ]; then
+            prerelease=false
+            make_latest=true
+          else
+            prerelease=true
+            make_latest=false
+          fi
+          CNB_CHECKSUMS_FILE="$RELEASE_DIR/SHA256SUMS.txt" \
+          CNB_CHECKSUMS_ASSET_NAME="SHA256SUMS.txt" \
+          CNB_MANIFEST_FILE="$RELEASE_DIR/$RELEASE_MANIFEST" \
+          CNB_MANIFEST_ASSET_NAME="${APP_VERSION}.json" \
+          CNB_PRERELEASE="$prerelease" \
+          CNB_MAKE_LATEST="$make_latest" \
+            bash scripts/ci/publish_cnb_release.sh \
+              "$RELEASE_DIR/$APK_NAME" "$CNB_RELEASE_TAG" "$VERSION_NAME" \
+              "$RELEASE_DIR/RELEASE_NOTES.md" \
+              > "$RUNNER_TEMP/cnb-release.env"
+          # The script writes shell-quoted KEY='VALUE' lines for `source`; GITHUB_ENV
+          # takes raw values, so unquote them instead of appending the file directly.
+          . "$RUNNER_TEMP/cnb-release.env"
+          : "${DOWNLOAD_URL:?CNB download URL was not reported}"
+          : "${CHECKSUMS_URL:?CNB checksums URL was not reported}"
+          for key in RELEASE_REPO RELEASE_ID RELEASE_TAG ASSET_NAME DOWNLOAD_URL \
+            CHECKSUMS_ASSET_NAME CHECKSUMS_URL FILE_SIZE SHA256; do
+            printf '%s=%s\n' "$key" "${!key}" >> "$GITHUB_ENV"
+          done
+
+      - name: Enforce CNB mirror policy
+        if: github.event_name == 'workflow_dispatch' && steps.cnb.outcome == 'failure'
+        run: |
+          if [ "${CNB_MIRROR_REQUIRED:-false}" = "true" ]; then
+            echo "::error::CNB Release mirror upload failed and CNB_MIRROR_REQUIRED=true"
+            exit 1
+          fi
+          echo "::warning::CNB Release mirror upload failed; publishing without the CNB mirror (R2 only)."
+
+      - name: Patch release manifest with CNB mirror
+        if: github.event_name == 'workflow_dispatch' && steps.cnb.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test -n "${CHECKSUMS_URL:-}" || { echo "::error::CNB checksums URL was not reported"; exit 1; }
+          jq --arg url "$DOWNLOAD_URL" --arg curls "$CHECKSUMS_URL" \
+             --arg repo "$RELEASE_REPO" --arg tag "$RELEASE_TAG" \
+             --arg asset "$ASSET_NAME" \
+             '.artifacts[0].mirrors = [{
+                type: "cnb-release",
+                repo: $repo,
+                tag: $tag,
+                assetName: $asset,
+                url: $url,
+                checksumsUrl: $curls
+              }]' "$RELEASE_DIR/$RELEASE_MANIFEST" > "$RELEASE_DIR/$RELEASE_MANIFEST.tmp"
+          mv "$RELEASE_DIR/$RELEASE_MANIFEST.tmp" "$RELEASE_DIR/$RELEASE_MANIFEST"
+
+      - name: Upload release manifest
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          META_PREFIX="apps/${APP_ID}/${PLATFORM}/${CHANNEL}"
+          node update-service/scripts/kv-cli.mjs put \
+            --key "${META_PREFIX}/releases/$RELEASE_MANIFEST" \
+            --file "$RELEASE_DIR/$RELEASE_MANIFEST" \
+            --content-type "application/json; charset=utf-8"
+
+      - name: Verify the uploaded release manifest
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CNB_MIRROR_EXPECTED: ${{ steps.cnb.outcome == 'success' && 'true' || 'false' }}
+        run: |
+          MANIFEST_KEY="apps/${APP_ID}/${PLATFORM}/${CHANNEL}/releases/${RELEASE_MANIFEST}"
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if BODY="$(node update-service/scripts/kv-cli.mjs get --key "$MANIFEST_KEY")" \
+              && printf '%s' "$BODY" | jq -e --arg version "$APP_VERSION" --arg versionName "$VERSION_NAME" \
+                --arg mirror "$CNB_MIRROR_EXPECTED" \
+                '.version == $version and .versionName == $versionName and .management.enabled == false and
+                 ($mirror != "true" or ((.artifacts[0].mirrors[0].url // "") | startswith("https://cnb.cool/")))' > /dev/null; then
+              echo "Verified ${MANIFEST_KEY} -> ${APP_VERSION} (${VERSION_NAME}); waiting for an admin to publish it"
+              exit 0
+            fi
+            echo "Waiting for ${MANIFEST_KEY} to report ${APP_VERSION} (attempt ${attempt})"
+            sleep 5
+          done
+          echo "::error::The uploaded manifest did not report ${APP_VERSION}"
+          exit 1
+
+      - name: Tag the release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          TAG="v${APP_VERSION}"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]; then
+            echo "Tag ${TAG} already exists; skipping."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${TAG}" -m "DiPlay ${APP_VERSION}"
+          git push origin "refs/tags/${TAG}"
+          echo "Tagged ${TAG} at $(git rev-parse HEAD)"
+
+      - name: Back up the release to GitHub Releases
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v${APP_VERSION}"
+          cp "$RELEASE_DIR/$RELEASE_MANIFEST" "$RELEASE_DIR/release.json"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            args=(--title "DiPlay ${APP_VERSION}" --notes-file "$RELEASE_DIR/RELEASE_NOTES.md"
+              --target "$GITHUB_SHA" --latest=false)
+            if [ "$CHANNEL" != "stable" ]; then args+=(--prerelease); fi
+            gh release create "$TAG" "${args[@]}"
+          fi
+          gh release upload "$TAG" \
+            "$RELEASE_DIR/$APK_NAME" \
+            "$RELEASE_DIR/SHA256SUMS.txt" \
+            "$RELEASE_DIR/release.json" \
+            --clobber
+
+      - name: Prune old KV releases
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npm ci --prefix update-service
+          node update-service/scripts/prune-kv.mjs
+
+      - name: Keep a workflow copy of the release
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiPlay-${{ env.APP_VERSION }}-${{ env.CHANNEL }}
+          path: |
+            ${{ env.RELEASE_DIR }}/${{ env.APK_NAME }}
+            ${{ env.RELEASE_DIR }}/SHA256SUMS.txt
+            ${{ env.RELEASE_DIR }}/${{ env.RELEASE_MANIFEST }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Set up Node for the update site
+        if: inputs.deploy_update_site
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            update-service/package-lock.json
+            update-service/site/package-lock.json
+
+      - name: Deploy the update site
+        if: inputs.deploy_update_site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: |
+          npm ci --prefix update-service
+          npm ci --prefix update-service/site
+          npm --prefix update-service run deploy

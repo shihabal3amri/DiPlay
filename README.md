@@ -1,4 +1,12 @@
-# DiPlay
+# DiPlay for Camry A Navigation
+
+This branch adapts DiPlay 0.2.23 for the eighth-generation Camry Pioneer A Navigation head unit. It includes the Android client and a self-hosted OTA service.
+
+[Camry integration](docs/CAMRY.md) · [Build](docs/BUILD.md) · [OTA deployment](docs/CAMRY_SELF_HOSTING.md)
+
+## Upstream DiPlay documentation
+
+The downloads and compatibility notes below describe the upstream BYD application. See the Camry guide above for the package ID, firmware requirements and release process.
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Français](README.fr.md)
 
