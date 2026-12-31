@@ -6866,7 +6866,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             pendingWireless = false
             appDialogBuilder().setTitle(getString(R.string.wireless_carplay_2))
                 .setMessage(getString(R.string.bluetooth_cannot_open_connections))
-                .setPositiveButton(getString(R.string.got_it), null).showHomeDialog(); return
+                .setPositiveButton(getString(R.string.connect_with_usb)) { _, _ ->
+                    // Wired CarPlay does not depend on Android's Bluetooth adapter.
+                    connect(false)
+                }
+                .setNeutralButton(getString(R.string.open_bluetooth)) { _, _ ->
+                    // Some head units expose their manufacturer-managed Bluetooth screen here,
+                    // even when Android's Bluetooth adapter is unavailable to applications.
+                    openBluetoothSettings()
+                }
+                .setNegativeButton(getString(R.string.save_diagnostic_report)) { _, _ ->
+                    exportDiagnostics()
+                }.showHomeDialog(); return
         }
         if (!adapter.isEnabled) {
             // Back from Bluetooth settings and still off: on some head units the switch will not stay on.
