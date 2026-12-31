@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_camry_hotspot_retention_mode_title">Hotspot after CarPlay disconnects</string>
+    <string name="settings_camry_hotspot_retention_mode_off">Turn off immediately (lowest hotspot use)</string>
+    <string name="settings_camry_hotspot_retention_mode_timed">Keep for a while (balanced speed and hotspot use)</string>
+    <string name="settings_camry_hotspot_retention_mode_never">Keep it on (fastest reconnect, starts in hotspot mode after reboot)</string>
+    <string name="settings_camry_hotspot_retention_title">Hotspot retention duration</string>
+    <string name="settings_camry_hotspot_retention_description">Speeds up the next wireless connection. After CarPlay disconnects, the hotspot can turn off immediately, stay on for a set time, or remain on.</string>
+    <string name="settings_camry_hotspot_retention_summary_immediate">Hotspot turns off after CarPlay disconnects</string>
+    <string name="settings_camry_hotspot_retention_summary_seconds">Hotspot stays on for %1$d seconds after CarPlay disconnects</string>
+    <string name="settings_camry_hotspot_retention_summary_never">Hotspot stays on after CarPlay disconnects</string>
+    <string name="settings_camry_hotspot_retention_seconds">%1$d seconds</string>
+    <string name="waiting_vehicle_bluetooth">Waiting for iPhone to connect to the car’s Bluetooth</string>
+    <string name="connection_help_camry_hotspot_band_conflict">Turn off the existing vehicle hotspot, then retry so DiPlay can start a 5 GHz hotspot.</string>
+</resources>

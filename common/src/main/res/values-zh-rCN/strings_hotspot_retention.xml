@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_camry_hotspot_retention_mode_title">CarPlay 断开后的热点</string>
+    <string name="settings_camry_hotspot_retention_mode_off">立即关闭（断开即关，热点占用最低）</string>
+    <string name="settings_camry_hotspot_retention_mode_timed">保留一段时间（兼顾重连速度与热点占用）</string>
+    <string name="settings_camry_hotspot_retention_mode_never">保持开启（重连最快，重启车机后自动进入热点模式）</string>
+    <string name="settings_camry_hotspot_retention_title">热点保留时长</string>
+    <string name="settings_camry_hotspot_retention_description">用于加快下一次无线连接。CarPlay 断开后，热点可立即关闭、继续保留指定时间，或一直保持开启。</string>
+    <string name="settings_camry_hotspot_retention_summary_immediate">CarPlay 断开后立即关闭热点</string>
+    <string name="settings_camry_hotspot_retention_summary_seconds">CarPlay 断开后保留 %1$d 秒</string>
+    <string name="settings_camry_hotspot_retention_summary_never">CarPlay 断开后保持热点开启</string>
+    <string name="settings_camry_hotspot_retention_seconds">%1$d 秒</string>
+    <string name="waiting_vehicle_bluetooth">等待 iPhone 连接车机蓝牙</string>
+    <string name="connection_help_camry_hotspot_band_conflict">当前车机热点不是 5 GHz。请在车机设置中关闭该热点，然后重试，由 DiPlay 启动 5 GHz 热点。</string>
+</resources>
