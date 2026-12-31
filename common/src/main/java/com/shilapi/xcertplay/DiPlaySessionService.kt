@@ -16,6 +16,8 @@ import com.shilapi.xcertplay.host.R
 
 /** Keeps an explicitly started connection alive when another car app is in the foreground. */
 class DiPlaySessionService : Service() {
+    private var flymeStatusPosted = false
+
     // Before Android 13 the in-app language is a context override, so the notification needs it too.
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
     override fun onBind(intent: Intent?): IBinder? = null
@@ -55,8 +57,56 @@ class DiPlaySessionService : Service() {
             }
             startForeground(1, notification, types)
         } else startForeground(1, notification)
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P) postFlymeStatus(open)
         return START_NOT_STICKY
     }
+
+    // Flyme's RecentAppMonitor ignores the foreground service notification when it
+    // checks a stopped task. Keep a separate return action for this session.
+    @android.annotation.TargetApi(Build.VERSION_CODES.P)
+    private fun postFlymeStatus(open: PendingIntent) {
+        try {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val home = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName ?: return
+            if (home != FlymeSessionPolicy.HOME) return
+            val version = packageManager.getPackageInfo(home, 0).versionName
+            if (!FlymeSessionPolicy.applies(Build.VERSION.SDK_INT, home, version)) return
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            if (!manager.areNotificationsEnabled()) return
+            val channel = manager.getNotificationChannel(CHANNEL) ?: return
+            if (channel.importance == NotificationManager.IMPORTANCE_NONE) return
+
+            // Do not reuse the notification passed to startForeground. It can carry flag 0x40.
+            val status = Notification.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_diplay_notification)
+                .setContentTitle("DiPlay")
+                .setContentText(getString(R.string.session_notification_running))
+                .setContentIntent(open)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true)
+                .build()
+            manager.notify(FLYME_STATUS_TAG, FLYME_STATUS_ID, status)
+            flymeStatusPosted = true
+        } catch (_: PackageManager.NameNotFoundException) {
+            // HOME changed during lookup. Leave the foreground service alone.
+        } catch (error: RuntimeException) {
+            android.util.Log.w("DiPlayFlyme", "Optional session notification unavailable", error)
+        }
+    }
+
+    override fun onDestroy() {
+        try {
+            if (flymeStatusPosted) {
+                getSystemService(NotificationManager::class.java)?.cancel(FLYME_STATUS_TAG, FLYME_STATUS_ID)
+            }
+        } catch (error: RuntimeException) {
+            android.util.Log.w("DiPlayFlyme", "Could not cancel optional notification", error)
+        } finally {
+            super.onDestroy()
+        }
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         // BYD's recents force-stops the package ~10 ms after removing the task: end guidance first.
         com.shilapi.xcertplay.hud.BydNavigationOutputs.endNow()
@@ -66,6 +116,8 @@ class DiPlaySessionService : Service() {
         stopSelf()
     }
     companion object {
+        private const val FLYME_STATUS_TAG = "diplay.flyme.session"
+        private const val FLYME_STATUS_ID = 22
         const val ACTION_STOP = "com.shihab.diplay.DISCONNECT"
         private const val CHANNEL = "diplay_connection"
     }
