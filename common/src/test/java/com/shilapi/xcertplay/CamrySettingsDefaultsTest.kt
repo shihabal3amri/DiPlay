@@ -3,6 +3,7 @@ package com.shilapi.xcertplay
 import android.content.Context
 import com.shilapi.xcertplay.pioneer.CamryAdaptation
 import org.junit.Assert.assertEquals
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +19,10 @@ class CamrySettingsDefaultsTest {
     @Before fun clearPreferences() {
         CamryAdaptation.save(context, CamryAdaptation.Mode.ON)
         context.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    @After fun resetMode() {
+        CamryAdaptation.save(context, CamryAdaptation.Mode.AUTO)
     }
 
     @Test fun freshInstallReports250Millimeters() {

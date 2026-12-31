@@ -1115,7 +1115,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         com.shilapi.xcertplay.pioneer.PioneerDebugRuntime.log(this, "UI_STARTUP host create")
         PioneerDebugIntegration.ensure(this)
         if (AirPlayPersistence.loadWirelessEnabled(this) &&
-            com.shilapi.xcertplay.vehicle.adapters.pioneer.wireless.PioneerVehicleWireless.supported()) {
+            camryHost) {
             // The hotspot request needs the shared root service; boot it while the UI is still starting.
             com.shilapi.xcertplay.pioneer.PioneerRootSession.start(applicationContext)
         }
@@ -5228,7 +5228,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             setPadding(0, dp(8), 0, 0)
         }
         val modes = buildList {
-            if(com.shilapi.xcertplay.vehicle.adapters.pioneer.wireless.PioneerVehicleWireless.supported()) {
+            if (camryHost) {
                 add(WirelessHotspotMode.PIONEER_VEHICLE to getString(R.string.settings_pioneer_wireless_hotspot))
             } else {
                 add(WirelessHotspotMode.MANUAL to getString(R.string.settings_built_in_car_hotspot_recommended))
@@ -5237,7 +5237,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
         }
         val selectedMode=com.shilapi.xcertplay.vehicle.adapters.pioneer.wireless.PioneerWirelessSelection.resolve(
-            wirelessHotspotMode,com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled())
+            wirelessHotspotMode, camryHost)
         var selectedId = View.NO_ID
         for ((mode, label) in modes) {
             val button = RadioButton(this).apply {

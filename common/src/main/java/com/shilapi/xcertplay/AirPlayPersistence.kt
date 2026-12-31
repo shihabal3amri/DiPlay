@@ -3,6 +3,7 @@ package com.shilapi.xcertplay
 import com.shilapi.xcertplay.airplay.CarPlaySize
 
 import com.shilapi.xcertplay.pioneer.CamryAdaptation
+import com.shilapi.xcertplay.vehicle.adapters.pioneer.wireless.PioneerWirelessSelection
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -472,19 +473,23 @@ object AirPlayPersistence {
         val stored = prefs.getString(KEY_WIRELESS_HOTSPOT_MODE, null)
         val mode = WirelessHotspotMode.entries.firstOrNull { it.name == stored }
             ?: WirelessHotspotMode.MANUAL
-        val enabled=com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled()
-        val supported=com.shilapi.xcertplay.vehicle.adapters.pioneer.wireless.PioneerWirelessSelection.resolve(
-            if(mode==WirelessHotspotMode.LOCAL_ONLY_HOTSPOT) WirelessHotspotMode.MANUAL else mode,enabled)
-        if(enabled) return supported // Do not overwrite the ordinary mode while forcing adaptation.
-        if (stored != supported.name) saveWirelessHotspotMode(context, supported)
+        val supported = PioneerWirelessSelection.resolve(
+            requested = if (mode == WirelessHotspotMode.LOCAL_ONLY_HOTSPOT) WirelessHotspotMode.MANUAL else mode,
+            adaptationEnabled = CamryAdaptation.enabled(context),
+        )
+        if (supported != WirelessHotspotMode.PIONEER_VEHICLE && stored != supported.name) {
+            saveWirelessHotspotMode(context, supported)
+        }
         return supported
     }
 
     fun saveWirelessHotspotMode(context: Context, mode: WirelessHotspotMode) {
-        if(mode==WirelessHotspotMode.PIONEER_VEHICLE && com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled()) return
-        val supported = if(mode==WirelessHotspotMode.LOCAL_ONLY_HOTSPOT ||
-            mode==WirelessHotspotMode.PIONEER_VEHICLE && !com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled())
-            WirelessHotspotMode.MANUAL else mode
+        // Vehicle mode is derived. Keep the ordinary choice when saving unrelated settings.
+        if (mode == WirelessHotspotMode.PIONEER_VEHICLE && CamryAdaptation.enabled(context)) return
+        val supported = when (mode) {
+            WirelessHotspotMode.LOCAL_ONLY_HOTSPOT, WirelessHotspotMode.PIONEER_VEHICLE -> WirelessHotspotMode.MANUAL
+            else -> mode
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_WIRELESS_HOTSPOT_MODE, supported.name)
             .apply()

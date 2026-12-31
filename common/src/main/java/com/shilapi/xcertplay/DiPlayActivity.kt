@@ -4948,7 +4948,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun wirelessLinkControls(parent: LinearLayout) {
         val mode = if (pendingCarHotspotSetup) WirelessHotspotMode.MANUAL else AirPlayPersistence.loadWirelessHotspotMode(this)
-        val vehicleWireless = com.shilapi.xcertplay.vehicle.adapters.pioneer.wireless.PioneerVehicleWireless.supported()
+        val vehicleWireless = com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled(this)
         val modes = if (vehicleWireless) listOf(WirelessHotspotMode.PIONEER_VEHICLE) else listOf(WirelessHotspotMode.MANUAL, WirelessHotspotMode.WIFI_P2P, WirelessHotspotMode.EXISTING_WIFI)
         // #1256: some firmware has no Wi-Fi Direct at all, so that choice could never connect.
         val wifiDirect = WifiDirectSupport.available(this)
@@ -5852,7 +5852,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 getString(R.string.wheel_key_role_media_play_pause))
         }
         // Camry uses measured holds, BYD has separate short/long key codes.
-        val camrySiri = com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled() &&
+        val camrySiri = com.shilapi.xcertplay.pioneer.CamryAdaptation.enabled(this) &&
             WheelZoomSettings.siriKey(this) && !WheelZoomSettings.siriDoublePress(this)
         if (byd || camrySiri || WheelZoomSettings.siriLongPressOnly(this)) {
             toggle(card, getString(R.string.wheel_siri_long_press_only), getString(R.string.wheel_siri_long_press_only_description),

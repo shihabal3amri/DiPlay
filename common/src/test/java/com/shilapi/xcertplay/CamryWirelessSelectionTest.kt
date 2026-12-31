@@ -24,6 +24,14 @@ class CamryWirelessSelectionTest {
         CamryAdaptation.save(context,CamryAdaptation.Mode.OFF)
         assertEquals(WirelessHotspotMode.WIFI_P2P,AirPlayPersistence.loadWirelessHotspotMode(context))
     }
+    @Test fun settingsReadTheStoredModeWhileAnEarlierSessionStillUsesVehicleMode() {
+        CamryAdaptation.save(context, CamryAdaptation.Mode.OFF)
+        AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.EXISTING_WIFI)
+        CamryAdaptation.useRequestMode(org.json.JSONObject().put("camryAdaptation", "ON"))
+        assertTrue(CamryAdaptation.enabled())
+        assertEquals(WirelessHotspotMode.EXISTING_WIFI, AirPlayPersistence.loadWirelessHotspotMode(context))
+    }
+
     @Test fun disabledAdaptationCannotSelectVehicleBackend() {
         CamryAdaptation.save(context,CamryAdaptation.Mode.OFF)
         AirPlayPersistence.saveWirelessHotspotMode(context,WirelessHotspotMode.PIONEER_VEHICLE)

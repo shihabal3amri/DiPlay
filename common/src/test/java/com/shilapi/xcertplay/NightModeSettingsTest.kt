@@ -48,6 +48,7 @@ class NightModeSettingsTest {
     }
 
     @After fun tearDown() {
+        com.shilapi.xcertplay.pioneer.CamryAdaptation.save(activity, com.shilapi.xcertplay.pioneer.CamryAdaptation.Mode.AUTO)
         controller.pause().stop().destroy()
         CarPlayBackgroundSession.clear()
     }
