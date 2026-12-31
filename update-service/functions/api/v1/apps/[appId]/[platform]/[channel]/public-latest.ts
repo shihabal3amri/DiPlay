@@ -1,0 +1,46 @@
+import type { Env } from "../../../../../../_shared/management";
+import { jsonWithEtag, resolveArtifactUrls } from "../../../../../../_shared/management";
+import { openReleaseFor } from "../../../../../../_shared/derived";
+import { kvStorageEnv } from "../../../../../../_shared/kv-storage";
+
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ARCH = /^[a-z0-9_-]{1,32}$/;
+const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
+
+export const onRequestGet: PagesFunction<Env> = async ({ request, env, params }) => {
+  env = kvStorageEnv(env);
+  const appId = first(params.appId);
+  const platform = first(params.platform);
+  const channel = first(params.channel);
+  if (!appId || !platform || !channel || ![appId, platform, channel].every((value) => SLUG.test(value))) return jsonWithEtag(request, { error: "invalid_path" }, 400);
+  const base = env.ASSET_BASE_URL?.trim();
+  if (!base) return jsonWithEtag(request, { error: "asset_base_url_not_configured" }, 500);
+
+  // A release held to a whitelist or a partial rollout is delivered only by the
+  // app's own update check, so the public download keeps the newest full release.
+  const stored = await openReleaseFor(env.META, appId, platform, channel);
+  if (!stored) return jsonWithEtag(request, { error: "not_found" }, 404);
+
+  const archParam = new URL(request.url).searchParams.get("arch")?.trim() || null;
+  if (archParam !== null && !ARCH.test(archParam)) return jsonWithEtag(request, { error: "invalid_arch" }, 400);
+  const arch = archParam;
+  const selected = arch ? stored.artifacts.filter((artifact) => !artifact.arch || artifact.arch === "universal" || artifact.arch === arch) : stored.artifacts;
+  if (!selected.length) return jsonWithEtag(request, { error: "artifact_not_found" }, 404);
+  const artifacts = selected.map((artifact) => {
+    const urls = resolveArtifactUrls(base, artifact, env.ASSET_MIRROR_MODE);
+    return {
+      name: artifact.name,
+      ...(artifact.arch ? { arch: artifact.arch } : {}),
+      url: urls.url,
+      checksumsUrl: urls.checksumsUrl,
+      ...(urls.fallbackUrl ? { fallbackUrl: urls.fallbackUrl } : {}),
+      ...(urls.fallbackChecksumsUrl ? { fallbackChecksumsUrl: urls.fallbackChecksumsUrl } : {}),
+      ...(artifact.sha256 ? { sha256: artifact.sha256 } : {}),
+      ...(artifact.size !== undefined ? { size: artifact.size } : {}),
+    };
+  });
+  if (artifacts.some((artifact) => !artifact.url || !artifact.checksumsUrl)) return jsonWithEtag(request, { error: "invalid_manifest" }, 502);
+  return jsonWithEtag(request, { schemaVersion: stored.schemaVersion, appId, platform, channel, version: stored.version,
+    versionName: stored.versionName ?? stored.version, versionCode: stored.versionCode, publishedAt: stored.publishedAt,
+    mandatory: stored.mandatory ?? false, artifacts }, 200, { cacheTtl: 60 });
+};
