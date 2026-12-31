@@ -11,6 +11,7 @@ internal class FirstTcpWatchdog(
     private val nowNanos: () -> Long = System::nanoTime,
     private val timeoutMillis: Long = WirelessStartupPolicy.FIRST_TCP_MILLIS,
     private val log: (String) -> Unit = {},
+    private val onSessionTimeout: (() -> Unit)? = null,
 ) {
     @Volatile var terminated = false
         private set
@@ -23,7 +24,7 @@ internal class FirstTcpWatchdog(
         if (terminated || firstStartNanos != null) return
         firstStartNanos = sentAtNanos
         log("StartSession atNs=$sentAtNanos")
-        if (success || firstAcceptNanos != null) return
+        if (success || (firstAcceptNanos != null && onSessionTimeout == null)) return
         val remaining = (timeoutMillis - (nowNanos() - sentAtNanos) / 1_000_000).coerceAtLeast(0)
         cancelTimer = schedule(remaining, ::expire)
     }
@@ -34,7 +35,7 @@ internal class FirstTcpWatchdog(
             firstAcceptNanos = event.acceptedAtNanos
             log("first TCP atNs=${event.acceptedAtNanos}")
         }
-        cancel()
+        if (onSessionTimeout == null) cancel()
         return true
     }
 
@@ -53,14 +54,26 @@ internal class FirstTcpWatchdog(
         return true
     }
 
+    @Synchronized fun rearmForRetry() {
+        cancel()
+        terminated = false
+        firstStartNanos = null
+        firstAcceptNanos = null
+        success = false
+    }
+
     private fun expire() {
-        synchronized(this) {
-            if (terminated || success || firstAcceptNanos != null || firstStartNanos == null) return
+        val timeout = synchronized(this) {
+            if (terminated || success || firstStartNanos == null) return
+            val waitingForSession = firstAcceptNanos != null
+            val action = if (waitingForSession) onSessionTimeout ?: return else onTimeout
             terminated = true
             cancelTimer = null
-            log("first TCP timeout atNs=${nowNanos()} startNs=$firstStartNanos")
+            val stage = if (waitingForSession) "AirPlay session" else "first TCP"
+            log("$stage timeout atNs=${nowNanos()} startNs=$firstStartNanos")
+            action
         }
-        onTimeout()
+        timeout()
     }
 
     private fun cancel() { cancelTimer?.invoke(); cancelTimer = null }

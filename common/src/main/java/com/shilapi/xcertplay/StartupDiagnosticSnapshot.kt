@@ -6,10 +6,20 @@ import android.content.Context
 internal object StartupDiagnosticSnapshot {
     private const val PREFS = "diplay_startup_diagnostics"
 
+    private fun bootId(): String? = runCatching {
+        java.io.File("/proc/sys/kernel/random/boot_id").readText().trim().takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    fun receivedThisBoot(context: Context): Boolean {
+        val current = bootId() ?: return false
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("receivedBootId", null) == current
+    }
+
     fun received(context: Context, launchEnabled: Boolean) {
         runCatching {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putLong("receivedAt", System.currentTimeMillis())
+                .putString("receivedBootId", bootId())
                 .putBoolean("launchEnabled", launchEnabled)
                 .putString("launchResult", if (launchEnabled) "pending" else "disabled")
                 .remove("failureClass").apply()

@@ -40,14 +40,22 @@ class DiagnosticExportUiTest {
         }
         ReflectionHelpers.setField(activity, "export", missingPicker)
         try {
+            // A startup notice may already own the latest dialog; close it so the export fallback
+            // is what this test observes.
+            val startupDialog = ShadowAlertDialog.getLatestAlertDialog()
+            startupDialog?.dismiss()
+            shadowOf(Looper.getMainLooper()).idle()
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "chooseReportDestination")
+            val reports = File(context.getExternalFilesDir(null)!!, "diagnostic-reports")
             val deadline = System.nanoTime() + 5_000_000_000L
-            while (ShadowAlertDialog.getLatestAlertDialog() == null && System.nanoTime() < deadline) {
+            // getLatestAlertDialog still reports the dismissed startup notice until a newer one is
+            // shown, so wait for both the report file and a dialog that is not that notice.
+            while ((reports.listFiles()?.isEmpty() != false || ShadowAlertDialog.getLatestAlertDialog() === startupDialog) &&
+                System.nanoTime() < deadline) {
                 Thread.sleep(20)
                 shadowOf(Looper.getMainLooper()).idle()
             }
             val saved = requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
-            val reports = File(context.getExternalFilesDir(null)!!, "diagnostic-reports")
             val file = reports.listFiles()!!.single()
             assertTrue(file.name.endsWith(".txt"))
             assertTrue(descendants(saved.window!!.decorView).filterIsInstance<TextView>()

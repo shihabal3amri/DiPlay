@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_camry_section">凯美瑞 A 导航设置</string>
+    <string name="settings_camry_title">是否启用凯美瑞 A 导航车机适配</string>
+    <string name="settings_camry_description">开启后，DiPlay 将按凯美瑞 A 导航车机的方式接管 USB、VPN、音频、麦克风及 HUD。自动识别依据机型判断；识别不到时可选强制启用；其他车型请选不启用。修改后重新连接 CarPlay 生效。 启用时无线连接使用车机专用方案。</string>
+    <string name="settings_camry_auto">自动识别（默认）</string>
+    <string name="settings_camry_on">强制启用</string>
+    <string name="settings_camry_off">不启用</string>
+    <string name="settings_camry_enabled">已强制启用适配</string>
+    <string name="settings_camry_disabled">未启用适配，按普通车机连接</string>
+    <string name="settings_camry_detected">自动识别：当前车机为凯美瑞 A 导航，适配已启用</string>
+    <string name="settings_camry_not_detected">自动识别：当前车机不是凯美瑞 A 导航，适配未启用</string>
+    <string name="settings_camry_wait_for_boot_completed">等待系统开机完成后再创建热点</string>
+    <string name="settings_camry_wait_for_boot_completed_description">车机开机期间先等系统开机完成，再创建热点，减少 Wi-Fi 初始化冲突；系统已完成启动时不会额外等待。下次连接 CarPlay 时生效。</string>
+</resources>

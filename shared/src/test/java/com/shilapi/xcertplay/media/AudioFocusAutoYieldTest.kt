@@ -5,6 +5,8 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import com.shilapi.xcertplay.vehicle.api.AudioRouteController
+import com.shilapi.xcertplay.vehicle.api.DefaultAudioRouteController
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -17,6 +19,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25, 28, 33], manifest = Config.NONE, shadows = [AudioFocusAutoYieldTest.VolumeTrackingAudioTrack::class])
@@ -56,6 +59,108 @@ class AudioFocusAutoYieldTest {
         assertEquals(userVolume, manager.getStreamVolume(AudioManager.STREAM_MUSIC))
     }
 
+    @Config(sdk = [25])
+    @Test fun independentGuidanceKeepsTheMediaSourceFocusUntilMediaStops() {
+        val routing = object : AudioRouteController by DefaultAudioRouteController {
+            override fun focusStream(attributes: AudioAttributes): Int? =
+                attributes.contentType.takeIf { it in 400..401 }
+            override fun independentSpeechFocus(attributes: AudioAttributes) = focusStream(attributes) == 400
+        }
+        val coordinator = AudioFocusCoordinator(context, false, audioRouting = routing)
+            .also(coordinators::add)
+        val media = track(); val navigation = track(); val assistant = track()
+        val mediaAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        val speechAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).build()
+        ReflectionHelpers.setField(mediaAttributes, "mContentType", 401)
+        ReflectionHelpers.setField(speechAttributes, "mContentType", 400)
+
+        coordinator.acquire(media, AudioChannel.MEDIA, mediaAttributes)
+        val mediaFocus = shadowOf(manager).lastAudioFocusRequest
+        assertEquals(401, mediaFocus.streamType)
+        coordinator.acquire(navigation, AudioChannel.NAVIGATION, speechAttributes)
+        val speechFocus = shadowOf(manager).lastAudioFocusRequest
+        assertEquals(400, speechFocus.streamType)
+        assertNull(shadowOf(manager).lastAbandonedAudioFocusListener)
+
+        coordinator.acquire(assistant, AudioChannel.ASSISTANT, speechAttributes)
+        coordinator.release(navigation)
+        assertNull(shadowOf(manager).lastAbandonedAudioFocusListener)
+        coordinator.release(assistant)
+        assertSame(speechFocus.listener, shadowOf(manager).lastAbandonedAudioFocusListener)
+        assertSame(speechFocus, shadowOf(manager).lastAudioFocusRequest)
+        coordinator.release(media)
+        assertSame(speechFocus.listener, shadowOf(manager).lastAbandonedAudioFocusListener)
+        coordinator.close()
+        assertSame(mediaFocus.listener, shadowOf(manager).lastAbandonedAudioFocusListener)
+    }
+
+    @Config(sdk = [25])
+    @Test fun pausedVehicleMediaRetainsFocusAcrossGuidanceWithoutSelectingOrReacquiringSource() {
+        var selections = 0
+        val routing = object : AudioRouteController by DefaultAudioRouteController {
+            override val available = true
+            override fun streamType(channel: AudioChannel): Int? = if (channel == AudioChannel.MEDIA) 401 else 400
+            override fun focusStream(attributes: AudioAttributes): Int? = attributes.contentType.takeIf { it in 400..401 }
+            override fun independentSpeechFocus(attributes: AudioAttributes) = focusStream(attributes) == 400
+            override fun selectMediaSource(report: (String) -> Unit) { selections++ }
+        }
+        val coordinator = AudioFocusCoordinator(context, false, audioRouting = routing).also(coordinators::add)
+        val mediaAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        val speechAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).build()
+        ReflectionHelpers.setField(mediaAttributes, "mContentType", 401)
+        ReflectionHelpers.setField(speechAttributes, "mContentType", 400)
+        val media = track()
+        coordinator.acquire(media, AudioChannel.MEDIA, mediaAttributes)
+        val main = shadowOf(manager).lastAudioFocusRequest
+        coordinator.release(media)
+        assertNull(shadowOf(manager).lastAbandonedAudioFocusListener)
+        assertSame(main, shadowOf(manager).lastAudioFocusRequest)
+        val speech = track()
+        coordinator.acquire(speech, AudioChannel.NAVIGATION, speechAttributes)
+        val guidance = shadowOf(manager).lastAudioFocusRequest
+        coordinator.release(speech)
+        assertSame(guidance.listener, shadowOf(manager).lastAbandonedAudioFocusListener)
+        assertEquals(1, selections)
+        assertTrue(coordinator.recoverVehicleMedia())
+        coordinator.cancelVehicleRecovery()
+        assertSame(guidance.listener, shadowOf(manager).lastAbandonedAudioFocusListener)
+        coordinator.close()
+        assertSame(main.listener, shadowOf(manager).lastAbandonedAudioFocusListener)
+    }
+
+    @Config(sdk = [25])
+    @Test fun speechPreservesSourceOnAcquireAndAfterPacketGapWhileMediaAndCallSelectIt() {
+        var selections = 0
+        val routing = object : AudioRouteController by DefaultAudioRouteController {
+            override val available = true
+            override fun focusStream(attributes: AudioAttributes): Int? =
+                attributes.contentType.takeIf { it in 400..401 }
+            override fun independentSpeechFocus(attributes: AudioAttributes) = focusStream(attributes) == 400
+            override fun selectMediaSource(report: (String) -> Unit) { selections++ }
+        }
+        val coordinator = AudioFocusCoordinator(context, false, audioRouting = routing).also(coordinators::add)
+        val speech = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).build()
+        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        ReflectionHelpers.setField(speech, "mContentType", 400)
+        ReflectionHelpers.setField(media, "mContentType", 401)
+        for (channel in listOf(AudioChannel.NAVIGATION, AudioChannel.ASSISTANT)) {
+            val output = track()
+            coordinator.acquire(output, channel, speech)
+            assertEquals(400, shadowOf(manager).lastAudioFocusRequest.streamType)
+            coordinator.ensureVehicleSource(channel)
+            assertEquals(0, selections)
+            coordinator.release(output)
+        }
+        coordinator.acquire(track(), AudioChannel.MEDIA, media)
+        assertEquals(1, selections)
+        coordinator.ensureVehicleSource(AudioChannel.MEDIA)
+        assertEquals(2, selections)
+        coordinator.acquire(track(), AudioChannel.PHONE, speech)
+        assertEquals(3, selections)
+        coordinator.ensureVehicleSource(AudioChannel.PHONE)
+        assertEquals(4, selections)
+    }
+
     @Test fun newMediaTrackInheritsLossWhilePhoneTrackRemainsAudible() {
         val coordinator = coordinator()
         val first = track(); val second = track(); val phone = track()
@@ -68,6 +173,35 @@ class AudioFocusAutoYieldTest {
         coordinator.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
         assertEquals(listOf(0f, 1f), volumes(first))
         assertEquals(listOf(0f, 1f), volumes(second))
+    }
+
+    @Config(sdk = [25])
+    @Test fun vehicleCallTakesTransientFocusAndKeepsMediaMutedUntilItEnds() {
+        val routing = object : AudioRouteController by DefaultAudioRouteController {
+            override fun focusStream(attributes: AudioAttributes): Int? = attributes.contentType.takeIf { it in 400..401 }
+            override fun independentSpeechFocus(attributes: AudioAttributes) = focusStream(attributes) == 400
+        }
+        val coordinator = AudioFocusCoordinator(context, false, audioRouting = routing).also(coordinators::add)
+        val mediaAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        val callAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).build()
+        ReflectionHelpers.setField(mediaAttributes, "mContentType", 401)
+        ReflectionHelpers.setField(callAttributes, "mContentType", 400)
+        val media = track(); val phone = track(); val secondMedia = track()
+        coordinator.acquire(media, AudioChannel.MEDIA, mediaAttributes)
+        coordinator.acquire(phone, AudioChannel.PHONE, callAttributes)
+        val callRequest = shadowOf(manager).lastAudioFocusRequest
+        assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, callRequest.durationHint)
+        assertEquals(400, callRequest.streamType)
+        assertEquals(listOf(0f), volumes(media))
+        coordinator.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        coordinator.acquire(secondMedia, AudioChannel.MEDIA, mediaAttributes)
+        assertSame(callRequest, shadowOf(manager).lastAudioFocusRequest)
+        assertEquals(listOf(0f), volumes(secondMedia))
+        assertTrue(volumes(phone).isEmpty())
+        coordinator.release(phone)
+        assertEquals(401, shadowOf(manager).lastAudioFocusRequest.streamType)
+        assertEquals(listOf(0f, 1f), volumes(media))
+        assertEquals(listOf(0f, 1f), volumes(secondMedia))
     }
 
     @Test fun duckingAlsoAppliesOnlyToMediaAndNewTracksInheritIt() {
@@ -156,6 +290,29 @@ class AudioFocusAutoYieldTest {
         assertSame(abandoned, shadowOf(manager).lastAbandonedAudioFocusRequest)
         assertEquals(listOf(0f), volumes(first))
         assertTrue(volumes(late).isEmpty())
+    }
+
+
+    @Config(sdk = [25])
+    @Test fun experimentalMixAndNoFocusKeepTheirRequestedMeaning() {
+        context.applicationInfo.flags = context.applicationInfo.flags or android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE
+        val policy = com.shilapi.xcertplay.pioneer.PioneerAudioExperiments
+        val routing = object : AudioRouteController by DefaultAudioRouteController {
+            override fun focusStream(attributes: AudioAttributes): Int? = 402
+        }
+        try {
+            for (mode in listOf("MIX", "NONE")) {
+                policy.command(context, org.json.JSONObject().put("action", "SET").put("configuration",
+                    org.json.JSONObject().put("testId", "focus-test").put("callFocus", mode)))
+                val coordinator = AudioFocusCoordinator(context, false, audioRouting = routing).also(coordinators::add)
+                val previous = shadowOf(manager).lastAudioFocusRequest
+                coordinator.acquire(track(), AudioChannel.PHONE, attributes)
+                if (mode == "MIX") assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
+                    shadowOf(manager).lastAudioFocusRequest.durationHint)
+                else assertSame(previous, shadowOf(manager).lastAudioFocusRequest)
+                coordinator.close()
+            }
+        } finally { policy.command(context, org.json.JSONObject().put("action", "RESET")) }
     }
 
     private fun coordinator(enabled: Boolean = true, autoYield: Boolean = true) =

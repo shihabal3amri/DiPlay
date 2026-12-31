@@ -46,7 +46,9 @@ internal class AirPlayIapTunnelStream(
                         "${cause?.message ?: "no detail"}",
                 )
                 val shouldCloseSession = markFailed(cause)
-                if (shouldCloseSession) session.close()
+                if (shouldCloseSession) {
+                    session.close()
+                }
             }
         },
     )

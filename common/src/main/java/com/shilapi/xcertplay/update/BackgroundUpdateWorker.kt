@@ -3,6 +3,7 @@ package com.shilapi.xcertplay.update
 import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Log
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -38,20 +39,54 @@ internal class BackgroundUpdateWorker(context: Context, parameters: WorkerParame
         val network = runCatching { InternetNetworkSelector.select(connectivity) }
             .onFailure { Log.i(TAG, "network lookup failed", it) }
             .getOrNull() ?: return retryOrGiveUp("no validated network")
-        val installedVersion = applicationContext.packageManager
-            .getPackageInfo(applicationContext.packageName, 0).versionName
-        // A dev build with no parsable version would otherwise show a permanent banner.
-        if (installedVersion == null || UpdateVersion.parse(installedVersion) == null) return Result.success()
+        val packageInfo = applicationContext.packageManager
+            .getPackageInfo(applicationContext.packageName, 0)
+        val installedVersionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+        if (installedVersionCode <= 0L) return Result.success()
+        val installedVersionName = packageInfo.versionName ?: "unknown"
+        val channel = UpdateChannelStore.load(applicationContext)
         return try {
-            val release = UpdateReleaseLookup.latest(
-                installedVersion = installedVersion,
-                userAgent = "DiPlay/$installedVersion",
+            val result = UpdateReleaseLookup.latest(
+                installedVersionCode = installedVersionCode,
+                userAgent = "DiPlay/$installedVersionName",
+                channel = channel,
                 openConnection = network::openConnection,
+                clientId = checkNotNull(StableClientId.get(applicationContext)) { "Update client ID unavailable" },
+                securityEvidence = BuildIntegrity.evidence(applicationContext),
+                mockResponse = { UpdateSecurityMock.response(applicationContext) },
             )
-            if (release == null) UpdateAvailability.clear(applicationContext)
-            else UpdateAvailability.save(applicationContext, release)
             UpdateAvailability.recordAttempt(applicationContext, now)
-            UpdateAvailability.recordResult(applicationContext, now, if (release == null) "up to date" else "found ${release.tagName}")
+            result.securityNotice?.let { notice ->
+                if (UpdateSecurityNoticeStore.shouldShow(applicationContext, notice, installedVersionCode, now)) {
+                    UpdateSecurityNoticeStore.savePending(applicationContext, notice)
+                }
+            }
+            when (result) {
+                is UpdateLookupResult.Available -> {
+                    UpdateAvailability.save(applicationContext, result.release, channel)
+                    UpdateAvailability.recordResult(
+                        applicationContext,
+                        now,
+                        "found ${result.release.tagName} (${channel.apiName})",
+                    )
+                }
+                is UpdateLookupResult.UpToDate -> {
+                    UpdateAvailability.clear(applicationContext)
+                    UpdateAvailability.recordResult(applicationContext, now, "up to date (${channel.apiName})")
+                }
+                is UpdateLookupResult.ChannelUnavailable -> {
+                    UpdateAvailability.clear(applicationContext)
+                    UpdateAvailability.recordResult(applicationContext, now, "${channel.apiName} unavailable")
+                }
+                is UpdateLookupResult.Blocked -> {
+                    UpdateAvailability.clear(applicationContext)
+                    UpdateAvailability.recordResult(
+                        applicationContext,
+                        now,
+                        "blocked by security (${result.securityNotice?.id ?: "no-notice"})",
+                    )
+                }
+            }
             Result.success()
         } catch (failure: Exception) {
             Log.i(TAG, "background update check failed", failure)
