@@ -1,0 +1,31 @@
+{
+  "name": "gtmc-app-updates",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Generic app update manifest service on Cloudflare Pages Functions + R2",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "dev": "npm run build && wrangler pages dev dist",
+    "build": "node scripts/build-site.mjs",
+    "site:dev": "npm --prefix site run dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "configure:pages": "node scripts/configure-pages.mjs",
+    "deploy": "npm run configure:pages && npm run build && wrangler pages deploy dist --branch main",
+    "publish:release": "node scripts/publish-update.mjs",
+    "hash-admin-password": "node scripts/hash-admin-password.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1152.0",
+    "fflate": "^0.8.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.86.0"
+  }
+}
